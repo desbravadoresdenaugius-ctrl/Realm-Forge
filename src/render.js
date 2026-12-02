@@ -1,0 +1,323 @@
+/* RealmForge — render
+   Layer compositing: water, land, terrain, paths, objects, labels, light.
+   Spliced into index.html by tools/build.py; do not edit the built file. */
+
+/* ---------- render (fixed view system) ---------- */
+function drawWorld(g){
+  // E4 — the sheet. Paper goes down first, then everything the map draws is
+  // clipped to the window inside the margin, then the rules and corner ornaments
+  // are drawn on top of the clip edge. Without the clip the sea runs over the
+  // margin and the frame reads as a picture pasted onto a background instead of
+  // a chart printed on paper.
+  const noFrame = (typeof frameMetrics === 'function') && frameMetrics(W, H).none;
+  if (typeof drawPaperMargin === 'function' && !noFrame) {
+    drawPaperMargin(g, W, H);
+    const m = frameMetrics(W, H);
+    // The chart area is clipped for the layers AND for the cartography that
+    // belongs to the chart: the rhumb lines radiate to the edge of the sheet and
+    // would otherwise draw over the paper margin. Measured on the first version:
+    // the web was visible across the border on all four sides.
+    g.save();
+    g.beginPath();
+    g.rect(m.x0, m.y0, m.x1 - m.x0, m.y1 - m.y0);
+    g.clip();
+    drawLayers(g);
+    drawChartCartography(g);
+    g.restore();
+    // The margin rules and corner blocks sit ON the boundary, so they are drawn
+    // after the clip is released.
+    drawMarginRules(g);
+  } else {
+    drawLayers(g);
+    drawChartCartography(g);
+  }
+  drawFrame(g);
+}
+/* The layer stack, unchanged and now separable from the margin, which has to be
+   drawn underneath it. */
+function drawLayers(g){
+  // Layers render child->parent through the stack (top of list = front).
+  for(let li=S.layers.length-1; li>=0; li--){
+    if(S.layers[li].kind==='light') continue;      // composited after the stack
+    const L=S.layers[li];
+    if(!L.visible || L.kind==='group') continue;
+    g.save();
+    g.globalAlpha=Math.max(0,Math.min(1,L.opacity));
+    if(L.blend==='multiply') g.globalCompositeOperation='multiply';
+    else if(L.blend==='screen') g.globalCompositeOperation='screen';
+    else if(L.blend==='overlay') g.globalCompositeOperation='overlay';
+    else if(L.blend==='darken') g.globalCompositeOperation='darken';
+    if(L.filter && L.filter!=='none') g.filter=LAYER_FILTERS[L.filter]||'none';
+    drawLayerKind(g,L.kind,L.id);
+    // Rivers are water, not routes. They belong to the Water layer — the same
+    // place as the Land− that carves them — but they have to sit on top of the
+    // land, so they are painted right after the land pass and gated on the
+    // Water layer's own visibility. Hiding Water now hides the rivers with it.
+    if(L.kind==='land') drawRiversPass(g);
+    g.restore();
+  }
+  drawPathSelection(g);
+  drawMultiSelection(g);
+  drawMarquee(g);
+  // Light sits on top of everything it is meant to affect, but under the frame
+  // and the ageing, so a glow never bleeds onto the border.
+  const LL = layerById('light');
+  if(LL && LL.visible){
+    g.save();
+    g.globalAlpha = Math.max(0, Math.min(1, LL.opacity));
+    if(lightC){ g.globalCompositeOperation='screen';   g.drawImage(lightC,0,0); }
+    if(shadeC){ g.globalCompositeOperation='multiply'; g.drawImage(shadeC,0,0); }
+    g.restore();
+  }
+  drawAgedOverlay(g);
+}
+/* Rivers ride on the Water layer but are drawn above the land it sits under,
+   so they get their own pass instead of a slot in the layer loop. */
+/* The selection ring for a path. It is drawn in map space, over the stroke, with
+   the same dashed yellow the shapes and stamps use — one visual language for
+   "this is the thing you picked", whatever kind of thing it is. */
+/* Every stamp in a multi-selection gets the ring, and the one the property
+   panel is editing gets it brighter — otherwise "select 12 trees" has no
+   on-screen answer to which one the Scale slider will move. */
+function drawMultiSelection(g){
+  const multi = S.selectedMulti || [];
+  if(multi.length < 2) return;
+  g.save();
+  multi.forEach(i=>{
+    const o = S.objects[i]; if(!o) return;
+    const primary = (i === S.selected);
+    const r = o.size * (typeof STAMP_HIT==='number' ? STAMP_HIT : 0.62);
+    g.beginPath(); g.arc(o.x, o.y, r, 0, 7);
+    g.strokeStyle = primary ? '#ffd75a' : 'rgba(255,215,90,.55)';
+    g.lineWidth = primary ? 2 : 1.5;
+    g.setLineDash(primary ? [6,4] : [3,4]);
+    g.stroke();
+  });
+  g.restore();
+}
+function drawMarquee(g){
+  const m = S.marquee;
+  if(!m || !m.active) return;
+  const x0=Math.min(m.x0,m.x1), x1=Math.max(m.x0,m.x1);
+  const y0=Math.min(m.y0,m.y1), y1=Math.max(m.y0,m.y1);
+  g.save();
+  g.fillStyle = 'rgba(255,215,90,.10)';
+  g.strokeStyle = 'rgba(255,215,90,.95)';
+  g.lineWidth = 1.5; g.setLineDash([5,4]);
+  g.fillRect(x0,y0,x1-x0,y1-y0);
+  g.strokeRect(x0,y0,x1-x0,y1-y0);
+  g.restore();
+}
+function drawPathSelection(g){
+  const i = S.selectedPath;
+  const p = (i>=0) ? S.paths[i] : ((S.selectedLine>=0) ? S.lines[S.selectedLine] : null);
+  if(!p || !p.points || p.points.length < 2) return;
+  g.save();
+  g.strokeStyle = '#ffd75a';
+  g.lineWidth = Math.max(2, (p.width||3) + 2.5);
+  g.setLineDash([7,5]);
+  g.globalAlpha = 0.95;
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath();
+  p.points.forEach((pt,k)=> k?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1]));
+  g.stroke();
+  g.restore();
+}
+function drawRiversPass(g){
+  const WL = layerById('water');
+  if(!WL || !WL.visible) return;
+  if(!S.paths.some(p=>p.kind!=='road')) return;
+  g.save();
+  g.globalAlpha *= Math.max(0, Math.min(1, WL.opacity));
+  g.lineCap='round'; g.lineJoin='round';
+  S.paths.forEach(p=>{
+    if(p.kind==='road') return;
+    g.save();
+    g.globalAlpha *= 0.85;
+    g.strokeStyle=p.color; g.lineWidth=p.width;
+    g.beginPath(); p.points.forEach((pt,i)=> i?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1]));
+    g.stroke();
+    g.restore();
+  });
+  g.restore();
+}
+
+const LAYER_FILTERS = {
+  none:'none',
+  sepia:'sepia(0.85) saturate(0.9)',
+  grayscale:'grayscale(1) contrast(1.05)',
+  vintage:'sepia(0.5) contrast(0.9) brightness(0.95)',
+  cold:'saturate(0.8) hue-rotate(-18deg) brightness(1.02)',
+  warm:'saturate(1.15) hue-rotate(12deg)',
+  inky:'contrast(1.35) brightness(0.9)',
+  faded:'opacity(0.75) saturate(0.7)',
+  blur:'blur(2px)',
+  night:'brightness(0.62) saturate(1.25) hue-rotate(-25deg)'
+};
+function drawLayerKind(g, kind, layerId){
+  if(kind==='water'){
+    g.drawImage(waterC,0,0);
+    return;
+  }
+  if(kind==='land'){
+    baseCtx.clearRect(0,0,W,H);
+    baseCtx.drawImage(landMask,0,0);
+    baseCtx.globalCompositeOperation='source-in';
+    const pg = baseCtx.createLinearGradient(0,0,W,H);
+    pg.addColorStop(0,'#efe3c2'); pg.addColorStop(1,'#e2d0a3');
+    baseCtx.fillStyle=pg; baseCtx.fillRect(0,0,W,H);
+    baseCtx.globalCompositeOperation='source-over';
+    // A wide, soft shadow sits under the land like wet paper on a table. A hard
+    // offset shadow with a tight blur stamps a crisp outline around the
+    // silhouette, and a crisp outline is what makes a generated map look like a
+    // cut-out shape rather than a coast.
+    g.save();
+    g.shadowColor='rgba(6,18,28,.38)'; g.shadowBlur=18; g.shadowOffsetY=6;
+    g.drawImage(baseLand,0,0);
+    g.restore();
+    tmpCtx.clearRect(0,0,W,H);
+    tmpCtx.drawImage(terrainC,0,0);
+    tmpCtx.globalCompositeOperation='destination-in';
+    tmpCtx.drawImage(landMask,0,0);
+    tmpCtx.globalCompositeOperation='source-over';
+    g.drawImage(tmpLand,0,0);
+    // E3 — the world's own slopes, lit from the north-west. Inside the land
+    // layer so it inherits the layer's opacity/visibility/blend, and before the
+    // stamps so a castle stands on the hill instead of under its shadow.
+    drawRelief(g);
+    // The soft shelf is baked into the land texture (see the coastal wash in
+    // generateWorld). Drawing an extra blurred composite here cost two seconds
+    // per render and the dashboard renders nine thumbnails at startup.
+    return;
+  }
+  if(kind==='paths'){
+    S.lines.forEach(l=>{
+      g.save(); g.strokeStyle=l.color; g.lineWidth=l.width; g.lineCap='round'; g.lineJoin='round';
+      if(l.stroke==='dashed') g.setLineDash([14,8]);
+      else if(l.stroke==='dotted') g.setLineDash([2,7]);
+      g.globalAlpha*=0.9;
+      g.beginPath(); l.points.forEach((pt,i)=> i?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1]));
+      g.stroke(); g.restore();
+    });
+    S.shapes.forEach(s=>{
+      if(!s.points||s.points.length<3) return;
+      g.save(); g.globalAlpha*=Math.max(0,Math.min(1,(s.fillOp??0.45)));
+      if(s.fill==='texture'){
+        const pat=patternFor(g,s.tex||'grass');
+        if(s.texScale){ pat.setTransform && pat.setTransform(new DOMMatrix([s.texScale/60,0,0,s.texScale/60,0,0])); }
+        g.fillStyle=pat; g.beginPath(); s.points.forEach((pt,i)=> i?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1])); g.closePath(); g.fill();
+      } else if(s.fill==='solid'){
+        g.fillStyle=s.fillColor||'#7fae4c'; g.beginPath(); s.points.forEach((pt,i)=> i?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1])); g.closePath(); g.fill();
+      }
+      g.globalAlpha=1;
+      if(s.stroke!=='none' && s.width>0){
+        g.strokeStyle=s.color; g.lineWidth=s.width; g.lineJoin='round';
+        if(s.stroke==='dashed') g.setLineDash([14,8]);
+        else if(s.stroke==='dotted') g.setLineDash([2,7]);
+        g.beginPath(); s.points.forEach((pt,i)=> i?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1])); g.closePath(); g.stroke();
+      }
+      if(s.__lead){
+        g.save(); g.strokeStyle=s.color; g.lineWidth=Math.max(1,(s.width||3)*0.7); g.setLineDash([6,6]); g.globalAlpha=.7;
+        g.beginPath();
+        const last=s.points[s.points.length-1];
+        g.moveTo(last[0],last[1]); g.lineTo(s.__lead[0],s.__lead[1]);
+        if(s.points.length>1){ g.moveTo(s.__lead[0],s.__lead[1]); g.lineTo(s.points[0][0],s.points[0][1]); }
+        g.stroke(); g.restore();
+      }
+      if(S.selectedShape===S.shapes.indexOf(s)){
+        g.save(); g.strokeStyle='#ffd75a'; g.setLineDash([6,4]); g.lineWidth=2;
+        g.beginPath(); s.points.forEach((pt,i)=> i?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1])); g.closePath(); g.stroke(); g.restore();
+      }
+      g.restore();
+    });
+    S.paths.forEach(p=>{
+      if(p.kind!=='road') return;             // rivers are painted by drawRiversPass
+      g.save(); g.lineCap='round'; g.lineJoin='round';
+      const cls = ROAD_CLASSES[p.roadClass]||ROAD_CLASSES.road;
+
+      // A road is drawn three times: a dark casing underneath, the road surface
+      // on top, then traffic wear. One stroke of beige on green land disappears;
+      // the casing is what makes a road read as a built thing.
+      //
+      // `wobble` offsets the centre line by a fraction of the width using a sine
+      // of the path length, so a cart track meanders and a highway runs straight.
+      // Without it every road is an identical ruled line, which was the complaint.
+      const pts = [];
+      let len = 0;
+      for(let i=0;i<p.points.length;i++){
+        const [x,y]=p.points[i];
+        if(i>0){ const [px,py]=p.points[i-1]; len += Math.hypot(x-px,y-py); }
+        const wob = (p.wobble!=null?p.wobble:cls.wobble);
+        const w = wob * Math.sin(len/26 + (p.seed||0)) * (p.width*0.5 + 2.2);
+        const n = p.points[Math.min(i+1,p.points.length-1)], q = p.points[Math.max(i-1,0)];
+        const dx = n[0]-q[0], dy = n[1]-q[1], d = Math.hypot(dx,dy)||1;
+        pts.push([x + (-dy/d)*w, y + (dx/d)*w]);
+      }
+      const trace = () => { g.beginPath(); pts.forEach((pt,i)=> i?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1])); };
+
+      g.globalAlpha *= (p.alpha!=null?p.alpha:0.95);
+      // casing: a rim, not a sleeve. Only the sides get it, so the road ends
+      // flush instead of poking out of a dark tube.
+      g.strokeStyle='rgba(43,33,24,.5)'; g.lineWidth=p.width+cls.casing*2; g.setLineDash([]);
+      g.lineCap='round'; trace(); g.stroke();
+      // surface
+      g.strokeStyle=p.color; g.lineWidth=p.width;
+      if(cls.dash) g.setLineDash(cls.dash); else g.setLineDash([]);
+      trace(); g.stroke();
+      // traffic wear: a lighter inner line on the busy roads only
+      if(cls.traffic>0.4 && p.width>=3){
+        g.setLineDash([]); g.strokeStyle='rgba(239,227,194,'+(0.10+cls.traffic*0.16).toFixed(2)+')';
+        g.lineWidth=Math.max(1,p.width*0.28); trace(); g.stroke();
+      }
+      g.restore();
+    });
+    return;
+  }
+  if(kind==='objects'){
+    // Only the objects that belong to this band. `band` is not just a label for
+    // the layer list: the draw order is the layer order, so an object must be
+    // filtered here or a Ground stamp would ride on top of an Overlay one.
+    // bandOf() falls back to Props, so every object placed before bands existed
+    // keeps drawing exactly where it used to.
+    S.objects.forEach((o,i)=>{
+      if(layerId && bandOf(o)!==layerId) return;
+      // A coat of arms is its own kind of object: vector, drawn at its own size,
+      // no sprite file. It goes through the same band filter as a stamp so the
+      // layer panel controls it, and through the same selection ring so it can be
+      // picked, moved and deleted like anything else on the map.
+      if(o.type==='heraldry' && o.heraldry){
+        drawHeraldry(g, o.heraldry, o.x, o.y, o.size||34);
+      } else {
+        drawStamp(g,o.type,o.x,o.y,o.size,o.rot,o.flip);
+      }
+      if(S.selected===i){
+        // The ring is the hit area, so it has to be drawn from the same constant
+        // the click tests against — STAMP_HIT — and follow the stamp's rotation.
+        g.save(); g.strokeStyle='#ffd75a'; g.setLineDash([6,4]); g.lineWidth=2;
+        g.translate(o.x,o.y); g.rotate((o.rot||0)*Math.PI/180);
+        const r = o.size * (typeof STAMP_HIT==='number' ? STAMP_HIT : 0.62);
+        g.beginPath(); g.ellipse(0,0,r,r,0,0,7); g.stroke();
+        g.restore();
+      }
+    });
+    return;
+  }
+  if(kind==='labels'){
+    S.texts.forEach((t,i)=>{
+      g.save();
+      g.font = `700 ${t.size}px ${t.font}`;
+      g.textAlign='center'; g.textBaseline='middle';
+      g.lineWidth=Math.max(3,t.size/7); g.strokeStyle='rgba(239,227,194,.85)';
+      g.strokeText(t.text,t.x,t.y);
+      g.fillStyle=t.color; g.fillText(t.text,t.x,t.y);
+      if(S.selectedText===i){ g.strokeStyle='#ffd75a'; g.setLineDash([6,4]); g.lineWidth=2; const w=g.measureText(t.text).width; g.strokeRect(t.x-w/2-8,t.y-t.size/2-6,w+16,t.size+12); }
+      g.restore();
+    });
+    return;
+  }
+  if(kind==='texture'){
+    if(!g.__painted) return;
+  }
+}
+
+

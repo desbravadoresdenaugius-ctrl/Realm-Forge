@@ -1,0 +1,8 @@
+# Generated files are large and single-line-ish; a textual diff of index.html is
+# noise, but we still want it tracked so `git diff` shows that it changed and
+# `build.py --check` remains the source of truth for whether it is current.
+index.html -diff linguist-generated=true
+sprites/**/*.png binary
+fonts/**/*.ttf binary
+fonts/**/*.woff2 binary
+assets/*.jpg binary

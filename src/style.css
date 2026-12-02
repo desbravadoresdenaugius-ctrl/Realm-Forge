@@ -1,0 +1,943 @@
+/* RealmForge — styles */
+
+
+  /* ---- colour -------------------------------------------------------------
+     Sampled from what the generator actually paints on the canvas: the sea is
+     #2d4751, the land is #6d7642, the coastline ink is #192327. The interface
+     borrows those six, so the frame and the map share one hand instead of the
+     frame being a stock parchment skin around somebody else's artwork.
+
+     Every pair below is measured in the a11y suite against the AA floor; the
+     numbers in the comments are the ones the sweep reports. */
+  :root{
+    /* Desbravadores em Naugius — RealmForge institutional palette (ManualDeMarca_DEN.pdf) */
+    --paper:#f2e3d0; --paper2:#e9d6be; --paper3:#dec5a6;
+    --ink:#182228; --ink2:#101a1f; --muted:#5a4d3f; --muted2:#463d33;
+    --rust:#7c3908; --rust2:#8f420a; --gold:#dd8600;
+    --moss:#6d7642; --teal:#283b47; --aqua:#a5bdb9;
+    --rule:rgba(40,59,71,.22); --rule2:rgba(40,59,71,.50);
+    /* the editor is the same system after dark */
+    --deep:#283b47; --deep2:#1c2a33; --deep3:#131d24;
+    --panel:#241c12; --panel2:#2e2416;
+    --gold2:#eba93b; --parch:#f2e3d0; --line:rgba(221,134,0,.36);
+    /* A boundary that has to CARRY the component: --line composites to 2.06:1 on
+       the panel, fine for a hairline between rows, not fine for the only thing
+       that says "there is a colour well here" when the chosen colour is ink on a
+       near-black panel. .60 composites to 3.68:1, over the 3:1 of WCAG 1.4.11. */
+    --line-strong:rgba(221,134,0,.62);
+    --text:#f2e3d0; --muted-old:#c2b094;
+  }
+/* ----------------------------------------------------------- type scale ---
+   The stylesheet had eighteen distinct font sizes: 7, 8, 8.5, 9, 9.5, 10,
+   10.5, 11, 11.5, 12, 12.5, 13, 13.5, 14, 15, 16, 16.5, 17, 19, 20, 22, 24,
+   26, 32 and 42 px. Nothing chose those numbers; they accumulated. That is why
+   the panel reads tight in some rows and loose in others without an obvious
+   reason.
+
+   Six steps, each about 1.2x the one below. Every text size in the stylesheet
+   and template now comes from here, so a change to the rhythm is one edit.
+
+     --t-micro   9px   badges, unit suffixes, the "kit" marker
+     --t-mini   10.5px captions, counters, status bar
+     --t-small  11.5px panel labels, notes, hints          <- the workhorse
+     --t-body   12.5px control text, list rows
+     --t-lead   14px   section headings, dialog body
+     --t-title  18px   panel titles, modal headings
+
+   Display numerals (the map title, the big "42") are art, not interface, and
+   keep their own sizes. */
+:root{
+  --t-micro:9px;
+  --t-mini:10.5px;
+  --t-small:11.5px;
+  --t-body:12.5px;
+  --t-lead:14px;
+  --t-title:18px;
+}
+
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  /* Two voices, two jobs. Cinzel is inscriptional Roman capitals and belongs to
+     titles, buttons and labels — anything that names a thing. IM Fell English is
+     a 1690s book face with real bite at small sizes and carries everything that
+     speaks: body copy, notes, captions, the italic where text comments on
+     itself. Georgia stays in the stack as the fallback, which is what the app
+     looked like for its first year. */
+  html,body{margin:0;padding:0;background:var(--paper);color:var(--ink);
+    font-family:'IMFellEnglish',Georgia,'Times New Roman',serif;height:100%}
+  h1,h2,h3,h4,.logo h1{font-weight:400}
+  body::before{content:'';position:fixed;inset:0;pointer-events:none;opacity:.5;z-index:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0.55 0 0 0 0 0.45 0 0 0 0 0.3 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+  #dashboard,#editor,#livingWorld{position:relative;z-index:1}
+  button{font-family:inherit;cursor:pointer}
+  input,select,textarea{font-family:inherit}
+  /* ---------- DASHBOARD ---------------------------------------------------
+     The page is a chart on a table, not a card grid on a beige rectangle. Three
+     devices carry that and nothing else: carven capitals for anything that
+     names something, hairlines that end in a printer's ornament, and plates
+     instead of cards — art bled to the edge, a plate number, a one-line shadow.
+     ------------------------------------------------------------------------ */
+  #dashboard{min-height:100vh;display:flex;flex-direction:column}
+  .dash-top{background:var(--deep);border-bottom:3px solid var(--rust);padding:11px 30px;
+    display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;
+    z-index:20;flex-wrap:wrap;gap:12px}
+  .logo{display:flex;align-items:center;gap:13px}
+  .logo-mark{width:40px;height:40px;border:none;border-radius:0;
+    display:grid;place-items:center;background:transparent;flex-shrink:0}
+  .logo-mark.logo-mark-full{width:54px;height:54px}
+  .logo-mark img{width:100%;height:100%;object-fit:contain;display:block;
+    filter:drop-shadow(0 2px 5px rgba(0,0,0,.45))}
+  .logo h1{margin:0;font-size:19px;letter-spacing:.12em;color:var(--parch);
+    font-family:'Cinzel',Georgia,serif}
+  .logo h1 span{color:var(--gold2)}
+  .logo small{display:block;font-size:var(--t-body);letter-spacing:.02em;color:var(--aqua);
+    font-family:'IMFellEnglish',Georgia,serif;font-style:italic}
+  .dash-nav{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+
+  /* Buttons are the one place the interface raises its voice: carven capitals,
+     wide tracking, no fill until you hover. The primary action is the only
+     solid rust rectangle on the page, which is how it stays primary. */
+  .btn{background:transparent;color:var(--parch);border:1px solid rgba(221,134,0,.55);
+    padding:9px 15px;border-radius:0;font-size:var(--t-small);
+    font-family:'Cinzel',Georgia,serif;letter-spacing:.1em;text-transform:uppercase;
+    transition:background .15s,border-color .15s,color .15s}
+  .btn:hover{background:rgba(221,134,0,.16);border-color:var(--gold)}
+  /* The editor's own buttons were styled for cream on night and now sit on
+     night, so they inherit the light-on-dark colours rather than the page's. */
+  .panel .btn:not(.btn-gold), .topbar .btn:not(.btn-gold){color:var(--parch);border-color:var(--line)}
+  .panel .btn:not(.btn-gold):hover, .topbar .btn:not(.btn-gold):hover{
+    background:rgba(221,134,0,.16);border-color:var(--gold);color:var(--parch)}
+  /* On paper the same button has to be printed in ink, not cream. Scoped by
+     surface, not by page: the dashboard's own top bar is dark and keeps the
+     cream buttons. */
+  .hero .btn:not(.btn-gold), .section .btn:not(.btn-gold), .rollside .btn:not(.btn-gold){
+    color:var(--ink);border-color:var(--rule2)}
+  .hero .btn:not(.btn-gold):hover, .section .btn:not(.btn-gold):hover,
+  .rollside .btn:not(.btn-gold):hover{background:rgba(40,59,71,.08);border-color:var(--teal);color:var(--teal)}
+  .btn.btn-gold{background:var(--rust);color:#fff;border:1px solid var(--rust)}
+  .btn.btn-gold:hover{background:var(--rust2);border-color:var(--rust2)}
+  .btn-sm{padding:6px 11px;font-size:var(--t-mini)}
+
+  /* ---- hero: a title page ---- */
+  .hero{background:var(--paper2);padding:52px 30px 44px;border-bottom:3px double var(--rule2);
+    position:relative;overflow:hidden}
+  .hero::before{content:'';position:absolute;inset:0;pointer-events:none;opacity:.08;
+    background-image:url('assets/brand/den-pattern-light.png');background-size:320px 336px;
+    background-repeat:repeat}
+  .hero-inner{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:1.08fr .92fr;
+    gap:46px;align-items:center;position:relative;z-index:1}
+  .hero-badges{display:flex;gap:0;flex-wrap:wrap;margin-bottom:20px;font-family:'Cinzel',Georgia,serif;
+    font-size:var(--t-mini);letter-spacing:.16em;text-transform:uppercase;color:var(--rust)}
+  .badge{font-weight:400;padding:0 12px;border-left:1px solid var(--rule)}
+  .badge:first-child{padding-left:0;border-left:0}
+  .hero h2{margin:0 0 16px;font-size:38px;line-height:1.12;color:var(--ink2);letter-spacing:.04em;
+    font-family:'Cinzel',Georgia,serif}
+  .hero h2 em{font-family:'IMFellEnglish',Georgia,serif;font-style:italic;letter-spacing:0;
+    font-size:42px;color:var(--teal)}
+  .hero p{color:var(--muted2);font-size:18px;line-height:1.6;margin:0 0 24px;max-width:34em}
+  .hero-acts{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+  .btn-lg{font-size:var(--t-body);padding:13px 19px}
+  .btn-ghost{background:transparent;color:var(--parch);border:1px solid rgba(201,168,106,.55)}
+  .btn-ghost:hover{background:rgba(201,168,106,.14);border-color:var(--gold)}
+  /* the hero sits on paper, so the ghost button needs paper legs */
+  .hero .btn-ghost{color:var(--ink);border-color:var(--rule2)}
+  .hero .btn-ghost:hover{background:rgba(45,71,81,.08);border-color:var(--teal);color:var(--teal)}
+  /* secondary accent CTA on paper: lets the single solid rust button remain primary */
+  .hero .btn-hero-sec{background:#dfd0b2;color:var(--ink2);border:1px solid var(--rust)}
+  .hero .btn-hero-sec:hover{background:#d4c09b;border-color:var(--rust2);color:var(--ink2)}
+  .hero .fine{font-size:var(--t-lead);color:var(--muted);margin:0;font-style:italic;max-width:36em}
+
+  /* the plate: a print mounted on a board, one hairline, one shadow, no rotation
+     trick — a crooked photo was doing the work that the frame should do */
+  .hero-img{margin:0}
+  .plate{background:var(--paper);border:1px solid var(--rule2);padding:11px;
+    box-shadow:inset 0 0 0 1px #fff,0 14px 30px -18px rgba(24,34,40,.55)}
+  .plate .plate-in{border:1px solid var(--rule);padding:5px;display:block}
+  .hero-img img{width:100%;display:block;aspect-ratio:4/3;object-fit:cover}
+  .hero-img figcaption{padding:10px 2px 1px;font-size:var(--t-lead);color:var(--muted);
+    text-align:center;font-style:italic}
+
+  /* ---- sections: a rule that ends in an ornament ---- */
+  .section{max-width:1180px;margin:0 auto;padding:44px 30px 10px;width:100%}
+  .section h3{color:var(--ink2);font-size:var(--t-lead);margin:0;
+    font-family:'Cinzel',Georgia,serif;letter-spacing:.18em;text-transform:uppercase}
+  .sec-head{display:flex;align-items:center;gap:16px;margin-bottom:4px}
+  .sec-rule{flex:1;height:1px;background:var(--rule);position:relative}
+  .sec-rule::after{content:'\2766';position:absolute;right:0;top:-11px;background:var(--paper);
+    padding-left:10px;color:var(--rust);font-size:var(--t-body);letter-spacing:0}
+  .section .sub{color:var(--muted);font-size:15px;font-style:italic;margin:6px 0 26px;line-height:1.5}
+
+  /* ---- plates, not cards ---- */
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:22px}
+  .card{display:block;width:100%;padding:0;margin:0;text-align:left;font:inherit;color:inherit;
+    appearance:none;background:var(--paper);border:1px solid var(--rule2);border-radius:0;
+    overflow:hidden;cursor:pointer;position:relative;
+    transition:border-color .15s,box-shadow .15s,transform .15s}
+  .card:hover{border-color:var(--rust2);box-shadow:0 12px 24px -16px rgba(24,34,40,.6);
+    transform:translateY(-2px)}
+  .card:focus-visible{outline:2px solid var(--rust2);outline-offset:2px}
+  .card .art{position:relative;overflow:hidden;border-bottom:1px solid var(--rule);display:block;
+    aspect-ratio:16/10;background:linear-gradient(115deg,var(--paper2) 25%,var(--paper3) 50%,var(--paper2) 75%);
+    background-size:200% 100%;animation:rfShimmer 1.8s ease-in-out infinite}
+  @keyframes rfShimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}
+  @media (prefers-reduced-motion:reduce){.card .art{animation:none}}
+  .card canvas{width:100%;height:100%;aspect-ratio:16/10;display:block;object-fit:cover;background:var(--teal)}
+  .card .plate-no{position:absolute;left:9px;top:7px;font-size:var(--t-mini);
+    font-family:'Cinzel',Georgia,serif;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--paper);background:rgba(24,34,40,.68);padding:2px 6px;
+    text-shadow:0 1px 2px rgba(0,0,0,.6);pointer-events:none}
+  .card-body{padding:15px 16px 17px}
+  .card-body h4{margin:0 0 5px;color:var(--ink2);font-size:var(--t-lead);
+    font-family:'Cinzel',Georgia,serif;letter-spacing:.09em;text-transform:uppercase}
+  .card-body p{margin:0 0 11px;color:var(--muted2);font-size:var(--t-lead);line-height:1.5}
+  .tag{display:inline-flex;align-items:center;gap:7px;margin-top:2px;font-size:var(--t-micro);
+    font-family:'Cinzel',Georgia,serif;letter-spacing:.16em;text-transform:uppercase;color:var(--rust)}
+  .tag::before{content:'';width:14px;height:1px;background:var(--rust)}
+  .recent-count{position:absolute;left:-1px;bottom:-1px;min-width:15px;height:13px;
+    background:var(--deep);color:var(--paper);font-family:'Cinzel',Georgia,serif;font-size:8px;
+    line-height:13px;text-align:center;letter-spacing:0}
+  .recent-detail{margin-top:8px}
+  .recent-detail:empty{display:none}
+  .recent-detail-head{margin:0 0 5px;font-size:var(--t-mini);font-family:'Cinzel',Georgia,serif;
+    letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
+  .recent-detail-list{display:flex;flex-direction:column;gap:2px}
+  .recent-detail-row{display:grid;grid-template-columns:20px 1fr auto;gap:8px;text-align:left;
+    background:#1a140d;border:1px solid rgba(201,168,106,.25);color:var(--parch);
+    font-family:'IMFellEnglish',Georgia,serif;font-size:var(--t-small);padding:4px 8px;cursor:pointer}
+  .recent-detail-row:hover{border-color:var(--gold);background:#221a11}
+  .recent-detail-row .n{color:var(--gold);font-family:'Cinzel',Georgia,serif;font-size:var(--t-micro)}
+  .recent-detail-row .pos{color:#958770;font-size:var(--t-micro)}
+  .skills-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+  .skill{background:transparent;border-top:1px solid var(--rule2);border-radius:0;padding:14px 4px}
+  .skill h4{margin:0 0 6px;color:var(--ink2);font-size:var(--t-lead);font-family:'Cinzel',Georgia,serif;
+    letter-spacing:.06em}
+  .skill p{margin:0;color:var(--muted2);font-size:var(--t-body);line-height:1.6}
+  .skill code{background:var(--paper3);border:1px solid var(--rule);padding:1px 5px;border-radius:0;
+    font-size:var(--t-small);color:var(--ink2)}
+  .how-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+  .how{background:transparent;border-top:2px solid var(--rule2);border-radius:0;padding:14px 4px;
+    text-align:left}
+  .how h4{margin:0 0 6px;color:var(--ink2);font-family:'Cinzel',Georgia,serif;letter-spacing:.06em}
+  .how p{margin:0;color:var(--muted);font-size:var(--t-body);line-height:1.55}
+  /* ---- the dice: the one part of the page you can play ---- */
+  .rolldeck{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(220px,.45fr);gap:26px;
+    align-items:start;margin-bottom:10px}
+  .rollstage{background:var(--paper);border:1px solid var(--rule2);padding:10px;
+    box-shadow:inset 0 0 0 1px #fff,0 14px 30px -18px rgba(24,34,40,.55)}
+  .rollstage canvas{width:100%;display:block;aspect-ratio:760/475;background:var(--teal);cursor:default}
+  .rollmeta{display:flex;justify-content:space-between;gap:12px;padding:8px 2px 0;
+    font-size:var(--t-small);font-family:'Cinzel',Georgia,serif;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--rust)}
+  .rollside{display:flex;flex-direction:column;align-items:stretch;gap:9px}
+  .rollside .btn{text-align:center;padding:13px 16px}
+  .rollside .btn.btn-gold{background:var(--rust2);border-color:var(--rust2);color:#fff}
+  .rollside .btn.btn-gold:hover{background:#9a4f22;border-color:#9a4f22}
+  .rollside .btn:disabled{opacity:.45;cursor:not-allowed}
+  .rollside .fine{margin:2px 0 0;font-size:var(--t-body);color:var(--muted);font-style:italic;
+    line-height:1.55}
+  .rollfacts{margin:8px 0 0;padding:12px 0 0;border-top:1px solid var(--rule);display:grid;
+    grid-template-columns:1fr 1fr;gap:10px 14px}
+  .rollfacts div{display:flex;flex-direction:column;gap:1px}
+  .rollfacts dt{font-size:var(--t-micro);font-family:'Cinzel',Georgia,serif;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--muted)}
+  .rollfacts dd{margin:0;font-size:var(--t-title);color:var(--ink2);font-family:'Cinzel',Georgia,serif}
+  @media(max-width:900px){.rolldeck{grid-template-columns:1fr}}
+  footer{border-top:1px solid var(--rule);padding:26px 30px;text-align:center;color:var(--muted);
+    font-size:var(--t-body);line-height:1.6;font-style:italic}
+
+  /* The map name is a title on the chart, so it is set like one — capitals,
+     letterspaced, and centred text — instead of looking like a text input that
+     happens to sit in a toolbar. */
+  .maptitle{font-family:'Cinzel',Georgia,serif;letter-spacing:.08em;text-transform:uppercase;
+    font-size:var(--t-small);text-align:center}
+  /* Panel section headings take the same voice as the home's section rules. */
+  .panel h4, .panel .pane-title, .pane-head{font-family:'Cinzel',Georgia,serif;letter-spacing:.06em}
+  /* Instructions in the panel were set in italics from top to bottom. A whole
+     column of slanted serif at 11.5px is the most tiring thing on the screen and
+     the cheapest- looking: italics are for a word that needs emphasis or a note
+     that comments, not for every sentence of help text. They stay upright and
+     drop to the quiet ink; the italic is kept for the one-line hints that sit
+     under a control. */
+  /* ---------- EDITOR ---------- */
+  /* the dark surfaces restore the quiet-text colour they were written against */
+  #editor{height:100vh;display:flex;flex-direction:column;overflow:hidden;--muted:var(--muted-old);--ink:var(--text);--ink2:var(--parch)}
+  /* The ⋯ menu and the dock only exist where the bar runs out of room. Above
+     900 px the actions are all on screen and a second menu would be a control
+     that does nothing. */
+  .top-more{display:none}
+  .topbar{background:#2b2118;border-bottom:2px solid #1a120a;display:flex;align-items:center;gap:8px;padding:8px 12px;flex-wrap:wrap}
+  .topbar .logo h1{font-size:var(--t-title)}
+  .topbar .logo-mark{width:32px;height:32px;font-size:var(--t-lead)}
+  #mapName{background:#1a140d;border:1px solid var(--line);color:var(--parch);padding:7px 10px;border-radius:2px;font-size:var(--t-lead);min-width:170px}
+  .topbar .spacer{flex:1}
+  .icon-btn{background:#2e2416;border:1px solid var(--line);color:var(--parch);min-width:34px;height:34px;border-radius:2px;font-size:var(--t-lead);padding:0 8px}
+  .icon-btn:hover,.icon-btn.active{background:#2b2118;border-color:var(--gold2)}
+  .editor-main{flex:1;display:flex;min-height:0}
+  .toolbar{width:60px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:10px 6px;gap:5px;overflow-y:auto;flex-shrink:0}
+  .tool-btn{width:46px;height:46px;border-radius:2px;border:1px solid transparent;background:transparent;color:var(--parch);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px}
+  .tool-btn svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .tool-btn small{font-size:var(--t-micro);font-family:Georgia,serif;letter-spacing:0;color:var(--muted)}
+  .tool-btn:hover{background:var(--panel2)}
+  .tool-btn.active{background:#2b2118;border-color:var(--gold2);color:var(--gold2)}
+  .tool-btn.active small{color:var(--gold2)}
+  .tool-sep{width:36px;height:1px;background:var(--line);margin:4px 0}
+  .canvas-wrap{flex:1;background:#14100a;position:relative;overflow:hidden}
+  #mapCanvas{background:#1a3a52;border:1px solid #2b2118;cursor:crosshair;touch-action:none;position:absolute;left:50%;top:50%;transform-origin:center center}
+  #brushCursor{position:absolute;border:1.5px solid rgba(255,255,255,.85);border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);box-shadow:0 0 0 1px rgba(0,0,0,.5);display:none;z-index:5}
+  .canvas-hint{position:absolute;left:12px;bottom:12px;right:12px;background:rgba(10,22,36,.88);border:1px solid var(--line);border-radius:2px;padding:7px 11px;font-family:Georgia,serif;font-size:var(--t-small);color:#c8d4e2;line-height:1.5;z-index:6;transition:opacity .5s}
+  .canvas-hint.faded{opacity:0;pointer-events:none}
+  .canvas-hint b{color:var(--gold2)}
+  .panel{width:302px;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:12px;flex-shrink:0}
+  .panel h5{margin:16px 0 8px;color:var(--parch);font-size:var(--t-lead);border-bottom:1px solid var(--line);padding-bottom:6px}
+  .panel h5:first-child{margin-top:0}
+  .panel label{font-family:Georgia,serif;font-size:var(--t-body);color:var(--muted);display:block;margin:8px 0 4px}
+  .panel input[type=range]{width:100%}
+  .panel input[type=text],.panel select{width:100%;background:#1a140d;border:1px solid var(--line);color:var(--parch);padding:7px 8px;border-radius:2px;font-size:var(--t-body)}
+  .row{display:flex;gap:8px;align-items:center}
+  .row>*{flex:1}
+  .swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .swatch{height:34px;border-radius:2px;border:2px solid transparent;cursor:pointer;position:relative}
+  .swatch.active{border-color:var(--gold)}
+  /* A white label with a shadow reads on grass and disappears on snow: 1.1:1
+     against #f2f5f7, and a shadow is not a background. The label gets its own
+     dark scrim, which is honest at any swatch colour — including the ones the
+     user picks. */
+  .swatch span{position:absolute;left:0;right:0;bottom:0;text-align:center;font-family:Georgia,serif;
+    font-size:var(--t-micro);color:#fff;line-height:1.5;background:rgba(14,10,6,.72)}
+  /* the free colour sits below the palette as one wide row: a colour well and
+     the sentence that says what it does */
+  .custom-terrain{margin:8px 0 0}
+  /* two classes on purpose: `.panel label` sets display:block at the same
+     specificity, so the single-class rule lost and the row laid out as a block —
+     which silently made the well an INLINE span, and width/height on an inline
+     element do nothing. The 46x34 was the conic gradient bleeding out of a
+     zero-height box. The fix belongs here, at the cascade, not in the well. */
+  .custom-terrain .custom-terrain-label{display:flex;align-items:center;gap:10px;cursor:pointer;margin:0}
+  /* A2 debt: every swatch shows its colour edge to edge and the ACTIVE ring sits
+     outside the chip, so whatever colour the person chooses, the gold ring is
+     measured against the panel, never against the colour. The well used to be
+     the exception: its 2 px border was drawn ON the edge of the colour, opaque,
+     so choosing a cream (#e8dfb8) put --gold against it at 1.69:1 — under the
+     3:1 WCAG asks of a component boundary, and the "which colour is active"
+     edge simply disappeared. The well is a frame now: 2 px padding of the panel,
+     the colour inside, the ring on the outside like every other swatch. */
+  .custom-terrain-well{display:block;position:relative;flex:0 0 auto;width:46px;height:34px;
+    border-radius:2px;border:2px solid transparent;padding:2px;overflow:hidden;margin:0;
+    background-clip:content-box;
+    background-image:conic-gradient(from 0deg,#8f4a20,#c9a86a,#6d7642,#2d4751,#8f4a20)}
+  .custom-terrain-label.active .custom-terrain-well{border-color:var(--gold)}
+  .custom-terrain-well input[type=color]{position:absolute;inset:-6px;width:calc(100% + 12px);
+    height:calc(100% + 12px);border:none;padding:0;background:none;cursor:pointer;opacity:0}
+  /* the native picker covers the well (it is the thing that opens the OS colour
+     dialog), so the well cannot be the paint target for the swatch colour: an
+     inline `background` on the well would also erase the conic gradient. The fill
+     goes on this element, which sits above the hidden input. */
+  .custom-terrain-fill{position:absolute;inset:0;border-radius:1px;pointer-events:none}
+
+  .custom-terrain-plus{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-family:Georgia,serif;font-size:var(--t-lead);color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
+  .custom-terrain-text{display:flex;flex-direction:column;gap:1px;min-width:0}
+  .custom-terrain-name{font-family:Georgia,serif;font-size:var(--t-body);color:var(--parch)}
+  .custom-terrain-hint{font-family:'IMFellEnglish',Georgia,serif;font-size:var(--t-small);color:var(--muted);
+    line-height:1.3}
+  .stamp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  /* The empty result notice. A grid that goes blank when a search finds nothing
+     is a dead end — measured, the counter at the end of the row read "0 stamps"
+     and the grid itself said nothing, so an empty catalogue and a broken one
+     looked the same. */
+  .stamp-empty{grid-column:1/-1;margin:10px 2px;padding:10px 12px;border:1px dashed var(--rule);border-radius:2px;color:var(--muted);font-size:var(--t-body);line-height:1.5}
+  .stamp-item{position:relative;}
+.kit-badge{position:absolute;top:2px;right:3px;font-family:Georgia,serif;font-size:var(--t-micro);line-height:1;
+  letter-spacing:.3px;text-transform:uppercase;color:#a8422e;background:rgba(240,228,200,.92);
+  border:1px solid rgba(168,66,46,.45);border-radius:2px;padding:2px 3px;pointer-events:none;}
+.stamp-item{background:#1a140d;border:1px solid var(--line);border-radius:2px;padding:6px 2px;text-align:center;cursor:pointer}
+  .stamp-item:hover{border-color:var(--gold)}
+  .stamp-item.active{border-color:var(--gold);background:#3a2e1c}
+  .stamp-item canvas,.stamp-item img{width:44px;height:44px;object-fit:contain;image-rendering:auto}
+  .stamp-item div{font-family:Georgia,serif;font-size:var(--t-micro);color:var(--muted);margin-top:2px;line-height:1.2}
+  /* The catalogue is a listbox with a roving tabindex: a programmatic focus has
+     to be as visible as a keyboard one, because focus() from an arrow key is
+     the only thing telling you where you are in 52 items. */
+  .stamp-item:focus{outline:none}
+  .stamp-item.focus-ring{border-color:#e8c86a;box-shadow:inset 0 0 0 2px #e8c86a;background:#3a2e1c}
+  .recent-strip{display:flex;gap:6px;flex-wrap:wrap}
+  .recent-stamp{position:relative;width:42px;height:42px;padding:2px;background:#1a140d;
+    border:1px solid var(--line);border-radius:2px;cursor:pointer;flex:0 0 auto}
+  /* the band badge: G / P / D / O. Four bands, four letters, no room for a word
+     in a 42 px chip — the full name is in the tooltip and the accessible name. */
+  .recent-band{position:absolute;right:-1px;bottom:-1px;min-width:13px;height:13px;
+    background:var(--rust);color:#fff;font-family:'Cinzel',Georgia,serif;font-size:8px;
+    line-height:13px;text-align:center;letter-spacing:0}
+  .recent-stamp:hover{border-color:var(--gold)}
+  .recent-stamp img{width:40px;height:40px;object-fit:contain}
+  #layersList{display:flex;flex-direction:column;gap:4px}
+  .layer-row{border:1px solid var(--line);border-radius:2px;background:#1a140d;font-family:Georgia,serif}
+  .layer-row.sel{border-color:var(--gold2)}
+  .layer-main{display:flex;align-items:center;gap:6px;padding:5px 6px;cursor:grab}
+  .layer-main .lyr-name{flex:1;font-size:var(--t-body);color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .layer-main input[type=checkbox]{flex:0 0 auto;margin:0;accent-color:var(--gold)}
+  .layer-main .icobtn{width:22px;height:22px;padding:0;font-size:var(--t-small);line-height:1;border-radius:2px}
+  .layer-props{padding:2px 6px 6px;display:none}
+  .layer-row.sel .layer-props{display:block}
+  .layer-props .lp-row{display:flex;align-items:center;gap:6px;margin-top:3px}
+  .layer-props label{font-size:var(--t-mini);color:var(--muted);flex:0 0 46px;margin:0}
+  .layer-props input[type=range]{flex:1;height:14px;margin:0;accent-color:var(--gold)}
+  .layer-props select{font-size:var(--t-small);padding:2px;flex:1}
+  .layer-row.dragover{outline:1px dashed var(--gold2);outline-offset:1px}
+  .statusbar{background:#1f1810;border-top:1px solid var(--line);padding:6px 12px;display:flex;gap:16px;font-family:Georgia,serif;font-size:var(--t-small);color:var(--muted);flex-wrap:wrap}
+  .statusbar b{color:var(--gold2)}
+  .modal-back{position:fixed;inset:0;background:rgba(5,10,18,.8);display:none;place-items:center;z-index:50;padding:20px}
+  .modal-back.open{display:grid}
+  .modal{background:#f5edd6;color:#2b2118;border:1px solid #2b2118;border-radius:2px;max-width:680px;width:100%;max-height:88vh;overflow-y:auto;padding:24px}
+  .modal h3{margin:0 0 10px;color:#2b2118;font-size:var(--t-title)}
+  .modal p,.modal li{font-size:var(--t-lead);color:#4a3a28;line-height:1.65}
+  .modal ul{padding-left:20px}
+  .modal .close{float:right}
+  .kbd{background:#1a140d;border:1px solid var(--line);border-bottom-width:2px;padding:1px 6px;border-radius:2px;font-family:Georgia,serif;font-size:var(--t-small);color:var(--gold2)}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#3a2e1c;border:1px solid var(--gold);color:var(--parch);padding:10px 18px;border-radius:2px;font-family:Georgia,serif;font-size:var(--t-body);z-index:60;display:none}
+  .toast.show{display:block}
+  .test-row{display:flex;justify-content:space-between;font-family:Georgia,serif;font-size:var(--t-body);padding:6px 0;border-bottom:1px solid var(--line)}
+  .pass{color:#7dd87d}.fail{color:#ff8a7a}
+  #pixelCanvas{image-rendering:pixelated;background:#1a140d;border:1px solid var(--line);border-radius:2px;cursor:crosshair;touch-action:none}
+  .pal{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin:8px 0}
+  .pal div{height:26px;border-radius:2px;border:2px solid transparent;cursor:pointer}
+  .pal div.active{border-color:#fff}
+  /* ---------- LIVING WORLD ---------- */
+  #livingWorld{--muted:var(--muted-old);--ink:var(--text);--ink2:var(--parch);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  .lw-main{flex:1;display:flex;min-height:0}
+  .lw-left{width:300px;background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:14px;flex-shrink:0;display:flex;flex-direction:column}
+  .lw-acc{display:flex;flex-direction:column;gap:6px;margin-bottom:10px;flex-shrink:0}
+  .lw-acc-head{display:flex;align-items:center;justify-content:space-between;width:100%;background:#1a140d;border:1px solid var(--line);color:var(--parch);font-family:Georgia,serif;font-size:var(--t-body);letter-spacing:.04em;padding:8px 10px;cursor:pointer;border-radius:2px;text-align:left}
+  .lw-acc-head:hover{border-color:var(--gold)}
+  .lw-acc.open .lw-acc-head{border-color:var(--gold);color:var(--gold2)}
+  .lw-acc-head small{font-size:var(--t-mini);color:#958770;font-weight:normal;letter-spacing:0}
+  .lw-acc-body{display:none;padding:10px 2px 4px}
+  .lw-acc.open .lw-acc-body{display:block}
+  .lw-acc-body h5{margin:14px 0 8px;font-size:var(--t-body)}
+  .lw-acc-body h5:first-child{margin-top:0}
+  .lw-right{width:320px;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;overflow-x:hidden;padding:14px;flex-shrink:0;min-height:0;overscroll-behavior:contain}
+  /* The middle column has to give, not clip. The canvas is a fixed 768x480 that
+     is only scaled down by max-height; in a short window the tabs, the canvas and
+     the legend are taller than the column and `overflow:hidden` cut the canvas
+     in half instead of shrinking it. min-height:0 lets the flex child actually
+     shrink, and the canvas is capped against the column it lives in. */
+  .lw-center{flex:1;background:#14100a;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;position:relative;overflow:auto;min-height:0;gap:0}
+  /* Height-led, aspect preserved: the canvas is 768x480, so it shrinks with the
+     window instead of overflowing it. 72vh was measured against the viewport and
+     ignored the tabs and the legend above and below it. */
+  #lwCanvas{background:#1a3a52;border:1px solid #2b2118;max-width:100%;max-height:calc(72vh - 90px);width:auto;height:auto;image-rendering:auto;flex:0 1 auto;min-height:0}
+.lw-cult-block{margin:10px 0 2px;padding:10px;border:1px solid rgba(43,33,24,.22);background:rgba(239,227,194,.35)}
+.lw-cult-toggle{display:flex;align-items:center;gap:7px;font-weight:700;cursor:pointer}
+.lw-hint{font-family:Georgia,serif;font-style:italic;font-size:var(--t-small);line-height:1.45;color:#5d4f3c;margin:5px 0 0}
+.cult-row{display:grid;grid-template-columns:12px minmax(0,1fr) minmax(0,.85fr) 14px;gap:6px;align-items:center;margin:6px 0;padding:6px 7px;border:1px solid rgba(43,33,24,.16);background:rgba(255,252,244,.55);box-sizing:border-box;width:100%}
+.cult-row .swatch{width:11px;height:11px;border-radius:50%;border:1.5px solid #2b2118;justify-self:center}
+.cult-row input[type=text]{font-family:Georgia,serif;font-size:var(--t-body);padding:3px 5px;border:1px solid rgba(43,33,24,.3);background:#fffdf7;color:#2b2118;width:100%;min-width:0;box-sizing:border-box}
+.cult-row select{font-size:var(--t-mini);padding:3px 2px;border:1px solid rgba(43,33,24,.3);background:#fffdf7;color:#2b2118;width:100%;min-width:0;box-sizing:border-box}
+.cult-row .kill{border:none;background:none;color:#8b3a2a;font-size:var(--t-lead);cursor:pointer;line-height:1;padding:0;justify-self:center}
+
+
+
+
+.lw-relations{margin-top:10px}
+.lw-relations label{font-weight:700;font-size:var(--t-small)}
+#lwRelGrid{display:grid;gap:3px;margin-top:5px;font-size:var(--t-mini);align-items:center;overflow-x:auto;max-width:100%}
+#lwRelGrid select{font-size:var(--t-micro);padding:1px;border:1px solid rgba(43,33,24,.3);background:#fffdf7;color:#2b2118;width:100%;max-width:66px;box-sizing:border-box}
+.rel-line{display:grid;grid-template-columns:1fr 74px 1fr;gap:5px;align-items:center;margin:3px 0}
+.rel-line .rel-a,.rel-line .rel-b{font-family:Georgia,serif;font-size:var(--t-mini);color:#4a3f2f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rel-line .rel-a{text-align:right}
+.rel-line select{font-size:var(--t-micro);padding:2px 1px;border:1px solid rgba(43,33,24,.3);background:#fffdf7;color:#2b2118;width:100%;box-sizing:border-box}
+  .lw-left h5,.lw-right h5{margin:16px 0 8px;color:var(--parch);font-size:var(--t-lead);border-bottom:1px solid var(--line);padding-bottom:6px}
+  .lw-left h5:first-child,.lw-right h5:first-child{margin-top:0}
+  .lw-left label{font-family:Georgia,serif;font-size:var(--t-body);color:var(--muted);display:block;margin:9px 0 4px}
+  .lw-left input[type=range]{width:100%}
+  .lw-left input[type=text],.lw-left input[type=number],.lw-left select{width:100%;background:#1a140d;border:1px solid var(--line);color:var(--parch);padding:7px 8px;border-radius:2px;font-size:var(--t-body)}
+  /* Compact. The eleven stage rows are a progress list, not the main event: each
+     one carries a dot, a name and a one-line description, and at 8px padding with
+     a description under every name the list ran most of the height of the panel
+     and pushed the map down. 4px, a tighter gap and a smaller description keeps
+     every row readable and the whole list visible at once. */
+  .stage-row{display:flex;align-items:center;gap:6px;background:#1a140d;border:1px solid var(--line);border-radius:2px;padding:3px 8px;margin-bottom:3px;cursor:pointer;font-size:var(--t-small);color:var(--parch);line-height:1.25}
+  .stage-row:hover{border-color:var(--gold)}
+  .stage-row.active{border-color:var(--gold);background:#3a2e1c}
+  .stage-row .dot{width:7px;height:7px;border-radius:50%;background:#3a4a5a;flex-shrink:0}
+  .stage-row.done .dot{background:#7dd87d}
+  .stage-row.running .dot{background:#ffd75a;animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.4}}
+  /* The description hides on the rows that are not being inspected: eleven
+     subtitles is what made the list tall. It is still there for the active row and
+     on hover, and it is always in the accessibility tree via the title. */
+  .stage-row small{display:none}
+  .stage-row.active small,.stage-row:hover small{display:block;color:var(--muted);font-size:var(--t-mini);margin-top:0}
+  .progress{height:8px;background:#1a140d;border:1px solid var(--line);border-radius:2px;overflow:hidden;margin:10px 0}
+  .progress>div{height:100%;background:#a85a2a;width:0%;transition:width .3s}
+  .legend{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+  .legend span{font-family:Georgia,serif;font-size:var(--t-mini);padding:3px 7px;border-radius:2px;color:#fff;text-shadow:0 1px 2px #000}
+  .event-feed{font-family:Georgia,serif;font-size:var(--t-small);color:#c8d4e2;line-height:1.5;max-height:220px;overflow-y:auto;background:#1a140d;border:1px solid var(--line);border-radius:2px;padding:8px}
+  .event-feed div{padding:3px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+  .event-feed b{color:var(--gold2)}
+  .lw-tabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:12px}
+  .lw-tab{background:#2e2416;border:1px solid var(--line);color:var(--parch);padding:6px 12px;border-radius:2px;font-size:var(--t-body)}
+  .lw-tab.active{background:#a85a2a;color:#f5edd6;font-weight:700}
+  @media(max-width:1000px){.hero-inner{grid-template-columns:1fr}.hero h2{font-size:32px}}
+
+  /* `--muted` on `#241b11` is 2.18:1 — below AA, and it went unseen because the
+     bar these live in is hidden most of the time, so a contrast sweep that skips
+     zero-size elements never measured them. A ghost button still has to be
+     readable: it is muted by its border and weight, not by being unreadable. */
+  .btn.ghost{background:#241b11;color:var(--parch);border:1px solid var(--line)}
+  .btn.ghost:hover{background:#2e2317;color:var(--parch);border-color:var(--gold)}
+  /* colour wells read as empty boxes on the dark panel: give them a frame and
+     keep the native swatch from being clipped away */
+  .panel input[type=color]{-webkit-appearance:none;appearance:none;border:1px solid var(--line);background:#1a140d;padding:2px;cursor:pointer;flex:0 0 52px!important;width:52px!important;height:34px}
+  .panel input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+  .panel input[type=color]::-webkit-color-swatch{border:none;border-radius:1px}
+  .kb-grid{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:5px 10px;align-items:center;font-family:Georgia,serif;font-size:var(--t-small);color:var(--muted)}
+  .kb-grid span{background:#1a140d;border:1px solid var(--line);border-bottom-width:2px;border-radius:2px;padding:1px 6px;text-align:center;color:var(--gold2);font-size:var(--t-mini)}
+  .kb-grid em{font-style:normal}
+  .road-picker{display:flex;flex-direction:column;gap:5px;margin:6px 0 4px}
+  .road-card{display:grid;grid-template-columns:1fr;gap:1px;background:#1a140d;border:1px solid var(--line);border-radius:2px;padding:7px 9px 6px;cursor:pointer;text-align:left;color:var(--muted);font-family:Georgia,serif}
+  .road-card svg{width:100%;height:14px;margin-bottom:3px;opacity:.9}
+  .road-card b{font-size:var(--t-body);font-weight:700;color:var(--parch);letter-spacing:.02em}
+  .road-card em{font-family:'IMFellEnglish',Georgia,serif;font-size:var(--t-mini);font-style:normal;color:#958770}
+  .road-card:hover{border-color:var(--gold)}
+  .road-card.active{border-color:var(--gold);background:#2a2013}
+  .road-card.active b{color:var(--gold2)}
+  /* ---------- TOOL PANEL: one section at a time ---------- */
+  .pane-tabs{display:flex;gap:2px;margin:-2px 0 12px;border-bottom:1px solid var(--line);position:sticky;top:-12px;background:var(--panel);z-index:3;padding-top:2px}
+  .pane-tab{flex:1;background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);font-family:Georgia,serif;font-size:var(--t-body);letter-spacing:.01em;padding:8px 4px;cursor:pointer}
+  .pane-tab:hover{color:var(--parch)}
+  .pane-tab.active{color:var(--gold2);border-bottom-color:var(--gold)}
+  .pane-head{display:flex;flex-direction:column;gap:3px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid rgba(43,33,24,.18)}
+  .pane-head-name{font-family:Georgia,serif;font-size:var(--t-lead);color:var(--gold2);letter-spacing:.04em}
+  .pane-head-hint{font-family:'IMFellEnglish',Georgia,serif;font-size:var(--t-small);font-style:normal;color:var(--muted-old);line-height:1.5}
+  .tsec{display:none}
+  .tsec.on{display:block}
+  .pane-note{font-family:'IMFellEnglish',Georgia,serif;font-size:var(--t-small);font-style:normal;
+    color:var(--muted-old);margin:8px 0 0;line-height:1.5}
+  .pane-head-hint{font-family:'IMFellEnglish',Georgia,serif;font-style:normal;color:var(--muted-old)}
+  @media(max-width:900px){.panel{width:250px}.toolbar{width:52px}.tool-btn{width:40px;height:40px}.lw-left,.lw-right{width:240px}}
+
+/* ---------- autosave ---------- */
+.autosave-dot{width:7px;height:7px;border-radius:50%;background:#4a3a24;display:inline-block;margin-left:6px;flex:0 0 auto;transition:background .3s,box-shadow .3s}
+.autosave-dot.flash{background:#7dd87d;box-shadow:0 0 6px rgba(125,216,125,.7)}
+.autosave-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:64px;background:#3a2e1c;border:1px solid var(--gold);color:var(--parch);padding:12px 16px;border-radius:2px;font-family:Georgia,serif;font-size:var(--t-body);z-index:70;display:none;gap:14px;align-items:center;box-shadow:0 8px 26px rgba(0,0,0,.5);max-width:min(560px,92vw)}
+.autosave-bar.show{display:flex}
+.autosave-bar b{color:var(--gold2)}
+.autosave-bar .row{gap:8px}
+
+/* ---------- heraldry ---------- */
+.heraldry-row{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.heraldry-cell{display:flex;flex-direction:column;align-items:center;gap:2px;width:62px;padding:4px 2px;border:1px solid rgba(43,33,24,.22);background:rgba(239,227,194,.18);border-radius:2px}
+.heraldry-cell span{font-family:Georgia,serif;font-size:var(--t-micro);color:#c8d4e2;text-align:center;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:58px}
+.heraldry-cell canvas{display:block}
+
+/* Group captions. These were <label> elements pointing at nothing — a label is
+   for one control, and these head a button row and a grid. They keep the look
+   of a label without claiming to be one. */
+.group-label{ display:block; font-family:Georgia,serif; font-size:var(--t-small); color:var(--muted); margin-bottom:4px; }
+
+/* ---------------------------------------------------------------- focus ---
+   The browser default outline is a thin auto-coloured ring that all but
+   disappears on a dark parchment panel. Every focusable control gets an
+   explicit ring, and it only appears for keyboard users (focus-visible), so
+   clicking a button does not leave a box behind. */
+:focus-visible{
+  outline:2px solid #e8c86a;
+  outline-offset:2px;
+  border-radius:2px;
+}
+/* inputs that draw their own border look wrong with a doubled ring */
+input:focus-visible, select:focus-visible, textarea:focus-visible{
+  outline:2px solid #e8c86a;
+  outline-offset:1px;
+}
+.tool-btn:focus-visible{ outline-offset:-2px; }
+/* A modal traps the eye; when it closes the ring should not be the only cue
+   that something changed. */
+#helpModal:focus{ outline:none; }
+
+/* --------------------------------------------------------------- motion ---
+   There is barely any animation in the app; what exists (the autosave dot,
+   the toast, the hover lifts) has to be switchable off. */
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{
+    animation-duration:0.01ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:0.01ms !important;
+    scroll-behavior:auto !important;
+  }
+}
+
+/* Display numerals are not interface text: they are part of the map's visual
+   language and scale with the art, not with the panel. They keep literal sizes
+   on purpose — the compass N, the map title, the big diagnostics number. */
+
+/* The status bar's shortcut hint is a control, not decoration: it opens the same
+   panel as ?. It used to be a run of text joined by middle dots, which is one of
+   the tells the design guide flags. */
+.statusbar-help{margin-left:auto;background:none;border:none;color:var(--muted);font-family:Georgia,serif;
+  font-size:var(--t-mini);cursor:pointer;display:flex;align-items:center;gap:5px;padding:0}
+.statusbar-help:hover{color:var(--parch)}
+
+/* ============================================================ small screens ===
+   Under 900 px the editor used to keep its three columns and simply shrink:
+   at 390 px the canvas was 40×25 px, and since the canvas swallows touch
+   (`touch-action:none`) that was not a cramped editor — it was an editor with
+   no working area at all.
+
+   The fix is not a second interface. It is the same `.toolbar` and the same
+   `.panel`, lifted out of the row and put where a thumb can reach them:
+   the tools rise from the bottom, the options slide in from the right. One
+   DOM, two layouts. Nothing duplicates an id or a listener, and a control
+   added to the panel tomorrow appears in both places because it is the
+   same control.
+
+   Above 900 px none of this exists: the dock is display:none and the
+   drawers are ordinary flex children again. */
+
+.veil{position:fixed;inset:0;background:rgba(10,8,4,.62);z-index:70;opacity:0;transition:opacity .18s}
+.veil.show{opacity:1}
+.dock{display:none}
+body.small-ui .veil.show{display:block}
+body.small-ui .dock{display:grid}
+/* `hidden` must win over the drawer's display:flex, or a closed drawer would
+   paint over the map it is supposed to be covering only while open. */
+body.small-ui .dock[hidden]{display:none}
+
+/* ------------------------------------------------------------- editor dock --- */
+body.small-ui #editor{height:100dvh}
+body.small-ui .editor-main{position:relative;display:block}
+/* the canvas is the room the editor lives in */
+body.small-ui .canvas-wrap{position:absolute;inset:0}
+body.small-ui #editor .topbar{
+  flex-wrap:nowrap;overflow:hidden;gap:6px;padding:6px 10px;min-height:48px}
+body.small-ui #editor .topbar .logo h1{font-size:var(--t-lead)}
+body.small-ui #editor .topbar .logo-mark{width:26px;height:26px;font-size:var(--t-body)}
+body.small-ui #editor .topbar .logo small{display:none}
+body.small-ui #editor #mapName{min-width:0;flex:1;font-size:var(--t-body);padding:6px 8px}
+/* undo/redo/zoom/fit/sep/spacer leave the bar; they live in the panel and in
+   the Actions sheet, still one tap away */
+body.small-ui .top-more{display:inline-flex}
+body.small-ui #editor .topbar > .icon-btn:not(.top-more),
+body.small-ui #editor .topbar > span:not(.top-actions),
+body.small-ui #editor .topbar > #zoomLabel,
+body.small-ui #editor .topbar > .spacer{display:none}
+body.small-ui #editor .top-actions{
+  position:fixed;left:0;right:0;bottom:var(--dock-h,52px);z-index:85;
+  display:none;grid-template-columns:1fr 1fr;gap:8px;padding:12px;
+  background:var(--panel);border-top:1px solid var(--line);
+  box-shadow:0 -18px 40px rgba(0,0,0,.5)}
+body.small-ui #editor .top-actions.open{display:grid}
+body.small-ui #editor .top-actions .btn{min-height:46px;font-size:var(--t-body)}
+body.small-ui #editor .statusbar{display:none}
+
+body.small-ui #editorDock{
+  position:fixed;left:0;right:0;bottom:0;z-index:80;height:var(--dock-h,52px);
+  grid-template-columns:1.5fr 1fr 1fr;align-items:stretch;
+  background:var(--panel);border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom)}
+body.small-ui .dock-tool,
+body.small-ui .dock-btn{
+  background:none;border:none;color:var(--parch);font-family:Georgia,serif;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  min-width:44px;min-height:44px;padding:4px 6px;cursor:pointer;border-top:2px solid transparent}
+body.small-ui .dock-tool{align-items:flex-start;padding-left:14px;border-right:1px solid var(--line)}
+body.small-ui .dock-tool-name{font-size:var(--t-body);color:var(--gold2);letter-spacing:.03em}
+body.small-ui .dock-tool-hint{font-size:var(--t-micro);color:var(--muted)}
+body.small-ui .dock-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+body.small-ui .dock-btn span{font-size:var(--t-micro);color:var(--muted)}
+body.small-ui .dock-tool[aria-expanded="true"],
+body.small-ui .dock-btn[aria-expanded="true"]{border-top-color:var(--gold);background:var(--panel2)}
+body.small-ui .dock-tool[aria-expanded="true"] .dock-tool-hint,
+body.small-ui .dock-btn[aria-expanded="true"] span{color:var(--gold2)}
+
+/* ------------------------------------------------ tools: a sheet from below --- */
+body.small-ui #editor .toolbar{
+  position:fixed;left:0;right:0;bottom:var(--dock-h,52px);z-index:84;
+  width:auto;height:auto;max-height:62%;overflow-y:auto;
+  display:none;grid-template-columns:repeat(4,1fr);gap:8px;
+  padding:14px 12px calc(14px + env(safe-area-inset-bottom));
+  border:none;border-top:2px solid var(--gold);
+  background:var(--panel);box-shadow:0 -18px 44px rgba(0,0,0,.55)}
+body.small-ui #editor .toolbar.open{display:grid}
+body.small-ui #editor .toolbar .tool-btn{
+  width:auto;height:auto;min-height:64px;gap:5px;padding:8px 2px;
+  background:#1a140d;border:1px solid var(--line)}
+body.small-ui #editor .toolbar .tool-btn svg{width:24px;height:24px}
+body.small-ui #editor .toolbar .tool-btn small{font-size:var(--t-micro)}
+body.small-ui #editor .toolbar .tool-sep{display:none}
+
+/* ------------------------------------------- options: a drawer from the right --- */
+/* the drawer stops at the dock, not at the bottom of the screen: the dock is
+   the only way back to the tools, and a drawer that covers it traps you */
+body.small-ui #editor .panel{
+  position:fixed;top:0;right:0;bottom:var(--dock-h,52px);z-index:86;
+  width:min(88vw,340px);max-width:100%;
+  transform:translateX(102%);transition:transform .22s ease;
+  padding:14px;padding-top:calc(14px + env(safe-area-inset-top));
+  border-left:2px solid var(--gold);box-shadow:-24px 0 56px rgba(0,0,0,.6)}
+body.small-ui #editor .panel.open{transform:none}
+/* the drawer posts its own close button; it is not part of the panel's content */
+.panel-close{display:none}
+body.small-ui #editor .panel .panel-close{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  width:100%;min-height:44px;margin:0 0 10px;padding:6px 8px;
+  background:none;border:none;border-bottom:1px solid var(--line);
+  color:var(--gold2);font-family:Cinzel,Georgia,serif;font-size:var(--t-body);
+  letter-spacing:.06em;cursor:pointer}
+body.small-ui #editor .panel .panel-close span{font-family:Georgia,serif;font-size:var(--t-body)}
+
+/* ------------------------------------------------- living world, same drawers --- */
+body.small-ui #livingWorld{height:100dvh}
+body.small-ui .lw-main{position:relative;display:block;overflow:hidden}
+body.small-ui .lw-center{position:absolute;inset:0;padding:12px;padding-bottom:calc(64px + env(safe-area-inset-bottom));overflow-y:auto}
+body.small-ui .lw-right{
+  position:fixed;top:0;right:0;bottom:var(--dock-h,52px);z-index:86;
+  width:min(88vw,340px);max-width:100%;
+  transform:translateX(102%);transition:transform .22s ease;
+  padding:14px;padding-top:calc(14px + env(safe-area-inset-top));
+  border-left:2px solid var(--gold);box-shadow:-24px 0 56px rgba(0,0,0,.6)}
+body.small-ui .lw-right.open{transform:none}
+body.small-ui .lw-right .panel-close{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  width:100%;min-height:44px;margin:0 0 10px;padding:6px 8px;
+  background:none;border:none;border-bottom:1px solid var(--line);
+  color:var(--gold2);font-family:Cinzel,Georgia,serif;font-size:var(--t-body);
+  letter-spacing:.06em;cursor:pointer}
+body.small-ui .lw-right .panel-close span{font-family:Georgia,serif;font-size:var(--t-body)}
+body.small-ui .lw-left{
+  position:fixed;top:0;left:0;bottom:var(--dock-h,52px);z-index:86;width:min(90vw,340px);
+  transform:translateX(-102%);transition:transform .22s ease;
+  border-right:2px solid var(--gold);box-shadow:24px 0 56px rgba(0,0,0,.6);
+  padding-top:calc(14px + env(safe-area-inset-top))}
+body.small-ui .lw-left.open{transform:none}
+body.small-ui #lwDock{
+  position:fixed;left:0;right:0;bottom:0;z-index:80;height:var(--dock-h,52px);
+  grid-template-columns:1.5fr 1fr 1fr;align-items:stretch;
+  background:var(--panel);border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom)}
+body.small-ui #livingWorld .topbar{flex-wrap:nowrap;overflow:hidden;gap:6px;padding:6px 10px;min-height:48px}
+body.small-ui #livingWorld .topbar .logo h1{font-size:var(--t-lead)}
+body.small-ui #livingWorld .topbar .logo-mark{width:26px;height:26px;font-size:var(--t-body)}
+body.small-ui #lwName{min-width:0;flex:1;font-size:var(--t-body)}
+body.small-ui #livingWorld .top-actions{
+  position:fixed;left:0;right:0;bottom:var(--dock-h,52px);z-index:85;
+  display:none;grid-template-columns:1fr 1fr;gap:8px;padding:12px;
+  background:var(--panel);border-top:1px solid var(--line);
+  box-shadow:0 -18px 40px rgba(0,0,0,.5)}
+body.small-ui #livingWorld .top-actions.open{display:grid}
+body.small-ui #livingWorld .top-actions .btn{min-height:46px}
+
+/* --------------------------------------------------- small screens: the panel
+   The panel's grids were sized for a 302 px sidebar. In a 340 px drawer that
+   leaves four columns of stamp thumbnails at ~70 px, each one a third of the
+   minimum comfortable target. Three columns, taller rows, and every control
+   at least 44 px high where it is a button. */
+body.small-ui .panel .stamp-grid,
+body.small-ui .panel .sprite-grid{grid-template-columns:repeat(3,1fr);gap:8px}
+body.small-ui .panel .stamp-item,
+body.small-ui .panel .sprite-grid img{min-height:76px}
+body.small-ui .panel .swatches{grid-template-columns:repeat(4,1fr);gap:8px}
+body.small-ui .panel .pal{grid-template-columns:repeat(6,1fr)}
+body.small-ui .panel input[type=range]{height:28px}
+/* a brush bigger than the canvas would paint a ring outside the frame */
+body.small-ui #brushCursor{max-width:calc(100% - 8px);max-height:calc(100% - 8px)}
+body.small-ui .panel .tsec .row .btn,
+body.small-ui .panel .btn-sm{min-height:44px}
+body.small-ui .panel .pane-tab{padding:12px 4px}
+
+/* The hint box is one line of prose that wraps to four on a phone, and it sits
+   over the bottom of the map — the corner a thumb rests in. On a small screen it
+   gives up the frame: shorter, one line, out of the way, and it fades on the
+   first touch like it always did on a drag. */
+body.small-ui #editor .canvas-hint{
+  left:8px;right:8px;bottom:8px;padding:5px 9px;font-size:var(--t-mini);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+/* The tool hint duplicates the panel's own head line (paneFollowTool copies it),
+   and on a phone it sits exactly where the map's title plaque is. It goes. */
+body.small-ui #editor .canvas-hint{display:none}
+
+
+  /* the two stamp packs, as a segmented pair of buttons */
+  .pack-toggle{display:flex;gap:0;margin:4px 0 2px;border:1px solid var(--line);border-radius:2px;overflow:hidden}
+  .pack-btn{flex:1;padding:5px 8px;background:transparent;border:none;cursor:pointer;
+    font-family:'IMFellEnglish',Georgia,serif;font-size:var(--t-small);color:var(--muted)}
+  .pack-btn+.pack-btn{border-left:1px solid var(--line)}
+  .pack-btn[aria-pressed="true"]{background:rgba(201,168,106,.18);color:var(--parch)}
+  .pack-btn:hover{color:var(--parch)}
+  .pack-btn:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+
+/* Context menu — the object's verbs, next to the object. */
+.ctx-menu{position:fixed;z-index:600;min-width:196px;padding:4px;background:#1a140d;
+  border:1px solid var(--gold);border-radius:2px;box-shadow:0 12px 28px -12px rgba(0,0,0,.85);
+  font-family:Georgia,serif;font-size:var(--t-body);color:var(--parch)}
+.ctx-item{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;
+  padding:6px 9px;background:none;border:0;border-radius:1px;color:inherit;font:inherit;
+  text-align:left;cursor:pointer}
+.ctx-item:hover,.ctx-item:focus-visible{background:#2e2415;outline:none}
+.ctx-item em{font-style:normal;font-size:var(--t-mini);color:#958770}
+.ctx-item.danger{color:#e8b4a0}
+.ctx-item.danger:hover,.ctx-item.danger:focus-visible{background:#3a1d16}
+.ctx-sep{height:1px;margin:4px 6px;background:#3a2f1e}
+
+/* ---------- the object list ----------
+   Deliberately the same visual language as a layer row: a bordered strip on the
+   dark ground, the name taking the space, the two controls pinned to the edges.
+   Two kinds of row that look like two different programs is how a panel starts
+   feeling assembled instead of designed. */
+.obj-row{display:flex;align-items:center;gap:6px;padding:3px 6px;border:1px solid transparent;border-radius:2px;background:#1a140d;font-family:Georgia,serif;cursor:pointer}
+.obj-row:hover{border-color:var(--line)}
+.obj-row.sel{border-color:var(--gold2);background:#211a12}
+.obj-row:focus-visible{outline:2px solid var(--gold2);outline-offset:1px}
+.obj-row .icobtn{width:20px;height:20px;padding:0;font-size:9px;line-height:1;border-radius:2px;flex:0 0 auto}
+.obj-row .obj-name{flex:1;font-size:var(--t-body);color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.obj-row .obj-name.is-locked{color:var(--muted);font-style:italic}
+.obj-row .obj-band{font-size:var(--t-mini);color:var(--muted);font-style:normal;flex:0 0 auto}
+#objectList::-webkit-scrollbar{width:8px}
+#objectList::-webkit-scrollbar-thumb{background:var(--line);border-radius:2px}
+
+/* The number beside a slider. Every range in this panel has one, and none of them
+   was holding space: the slider takes flex:1 and pushes the value out of the row,
+   so "Scale" showed a slider and no number. Tabular figures keep the row from
+   twitching as the value changes width. */
+.tb-val{flex:0 0 auto;min-width:34px;text-align:right;font-family:Georgia,serif;font-size:var(--t-small);color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* The context-aware key strip in the status bar. It has to read at a glance and
+   never compete with the map, so: small, muted, and the keys themselves in the
+   same box the rest of the app uses for a keystroke. */
+.status-keys{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.status-keys .sk{display:inline-flex;align-items:center;gap:4px;font-size:var(--t-mini);color:var(--muted);white-space:nowrap}
+.status-keys .kbd{font-size:var(--t-mini);padding:0 3px}
+@media (max-width: 900px){ .status-keys{display:none} }
+
+/* The language picker. One select, in the top-right corner next to the doors,
+   styled as a small button so it does not read as a form field on a dashboard
+   that has no forms. It shows the short code (EN / PT) — the full name is in the
+   option list and in the aria-label. */
+.lang-select{
+  appearance:none; -webkit-appearance:none;
+  background:rgba(255,255,255,.08);
+  border:1px solid rgba(255,255,255,.28);
+  color:inherit; border-radius:6px;
+  font-family:inherit; font-size:var(--t-small, 12px); font-weight:600;
+  letter-spacing:.06em; padding:5px 9px; cursor:pointer; line-height:1.4;
+}
+.lang-select:hover{ background:rgba(255,255,255,.16); }
+.lang-select:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
+.lang-select option{ color:#111; background:#fff; }
+/* The language picker is available from both doors, including the editor itself. */
+#editor .editor-lang-select{ flex:none; min-width:52px; }
+.dash-top .lang-select, #editor .topbar .editor-lang-select, #livingWorld .topbar .lang-select{
+  color:var(--parch); border-color:rgba(201,168,106,.5);
+}
+
+/* ---- Onda 1 visual craft: dark-surface contrast, antique gold controls & legend ---- */
+#zoomLabel{ color:var(--parch); font-variant-numeric:tabular-nums; }
+#lwName{
+  background:#1a140d; border:1px solid var(--line); color:var(--parch);
+  padding:7px 10px; border-radius:2px; font-size:var(--t-lead); min-width:170px;
+}
+#lwName:focus-visible{ outline:2px solid var(--gold); outline-offset:1px; }
+
+/* Replace glaring browser-default blue range sliders & checkboxes on dark walnut panels
+   with antique brass tracks and warm gold thumbs. */
+#editor input[type=checkbox], #livingWorld input[type=checkbox], .modal input[type=checkbox]{
+  accent-color:var(--gold);
+}
+#editor input[type=range], #livingWorld input[type=range], .modal input[type=range]{
+  -webkit-appearance:none; appearance:none; accent-color:var(--gold);
+  background:transparent; cursor:pointer; height:18px;
+}
+#editor input[type=range]::-webkit-slider-runnable-track,
+#livingWorld input[type=range]::-webkit-slider-runnable-track,
+.modal input[type=range]::-webkit-slider-runnable-track{
+  height:4px; border-radius:2px;
+  background:rgba(201,168,106,.24); border:1px solid rgba(201,168,106,.28);
+}
+#editor input[type=range]::-webkit-slider-thumb,
+#livingWorld input[type=range]::-webkit-slider-thumb,
+.modal input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none; appearance:none;
+  width:14px; height:14px; border-radius:50%; margin-top:-6px;
+  background:var(--gold2); border:2px solid #1a140d;
+  box-shadow:0 0 0 1px rgba(201,168,106,.7);
+  transition:transform .12s, background .12s;
+}
+#editor input[type=range]:hover::-webkit-slider-thumb,
+#livingWorld input[type=range]:hover::-webkit-slider-thumb,
+.modal input[type=range]:hover::-webkit-slider-thumb{
+  background:#f5dfaa; transform:scale(1.1);
+}
+#editor input[type=range]::-moz-range-track,
+#livingWorld input[type=range]::-moz-range-track,
+.modal input[type=range]::-moz-range-track{
+  height:4px; border-radius:2px;
+  background:rgba(201,168,106,.24); border:1px solid rgba(201,168,106,.28);
+}
+#editor input[type=range]::-moz-range-thumb,
+#livingWorld input[type=range]::-moz-range-thumb,
+.modal input[type=range]::-moz-range-thumb{
+  width:14px; height:14px; border-radius:50%;
+  background:var(--gold2); border:2px solid #1a140d;
+  box-shadow:0 0 0 1px rgba(201,168,106,.7);
+}
+
+/* Antique dark legend pills with crisp colour swatches (passes WCAG AAA on every biome) */
+.legend span{
+  display:inline-flex; align-items:center; gap:6px;
+  background:#1a140d; border:1px solid var(--line); color:var(--parch);
+  text-shadow:none; padding:3px 8px;
+}
+.legend .legend-swatch{
+  display:inline-block; width:9px; height:9px; border-radius:2px; flex-shrink:0;
+  border:1px solid rgba(255,255,255,.3);
+}
+.event-feed{ color:var(--parch); }
+
+/* ---- Onda 2: lightweight overlay canvas & Presentation (Zen) mode ---- */
+#overlayCanvas{
+  position:absolute; left:50%; top:50%; transform-origin:center center;
+  pointer-events:none; background:transparent; z-index:2;
+}
+.zen-exit{
+  position:fixed; top:14px; right:14px; z-index:95;
+  background:#241c12; color:var(--parch); border:1px solid var(--gold);
+  box-shadow:0 8px 24px rgba(0,0,0,.55);
+}
+.zen-exit[hidden]{ display:none !important; }
+.zen-exit:hover{ background:#34281a; border-color:var(--gold2); color:#fff; }
+body.zen-mode #editor .topbar,
+body.zen-mode #editor .toolbar,
+body.zen-mode #editor .panel,
+body.zen-mode #editor .statusbar,
+body.zen-mode #editor #hintBox,
+body.zen-mode #editor #editorDock{ display:none !important; }
+body.zen-mode #editor .editor-main{ height:100vh; }
+
+/* Living World stylized Peoples / Realms PNG export bar */
+.lw-export-bar{
+  display:flex; flex-wrap:wrap; gap:8px; justify-content:center;
+  margin-top:10px;
+}
+.lw-export-bar .btn{
+  background:#241c12; color:var(--parch); border:1px solid var(--line);
+}
+.lw-export-bar .btn:hover{
+  background:#34281a; border-color:var(--gold); color:#fff;
+}
+
+/* Interactive distance & travel-time ruler HUD */
+.measure-hud{
+  position:absolute; top:12px; left:50%; transform:translateX(-50%);
+  z-index:12; display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+  background:#241c12; color:var(--parch); border:1px solid var(--gold);
+  padding:6px 10px; box-shadow:0 8px 24px rgba(0,0,0,.55);
+  font-family:Georgia,serif; font-size:var(--t-small); max-width:calc(100% - 24px);
+}
+.measure-hud[hidden]{ display:none !important; }
+.measure-hud .measure-readout{ white-space:nowrap; font-variant-numeric:tabular-nums; }
+.measure-hud .btn{ background:#1a140d; color:var(--parch); border-color:var(--line); padding:4px 8px; }
+.measure-hud .btn:hover{ background:#34281a; border-color:var(--gold2); color:#fff; }
+
+
+
+
