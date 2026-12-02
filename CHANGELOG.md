@@ -3301,4 +3301,6 @@ de idioma não é um gerador.
   - Validado em **5 seeds de ilha pequena + 1 continente** (`onda3-packs-labels-test.mjs`): **0 sobreposições, 0 fora da moldura, 0 na bússola, 0 reinos perdidos**.
 - **Localização EN + PT-BR (`src/lang.js`):**
   - Botões (`Exportar pacote`, `Importar pacote`, `Exportar preset`, `Importar preset`) e todas as 7 novas mensagens de toast traduzidos.
+- **Corrida de preview no Living World corrigida (`src/livingworld.js`):**
+  - `lwGenerate()` e `lwCancel()` agora limpam `lwPreviewTimer`, evitando que um preview agendado dispare uma segunda geração fantasma em CPUs rápidas logo após o término do clique explícito em Gerar; `LW.genSeq` adicionado para sincronização determinística nas suítes CI.
 

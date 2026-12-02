@@ -196,8 +196,9 @@ check('Living World #lwScale updates tectonic plates & land presets for island p
   scalePreset.scale === 'island' && scalePreset.plates === 7 && scalePreset.land === 24,
   `scale=${scalePreset.scale}, plates=${scalePreset.plates}, land=${scalePreset.land}`);
 
+const prevSeq = await page.evaluate(() => LW.genSeq || 0);
 await page.click('#lwGenerateBtn');
-await page.waitForFunction(() => typeof LW !== 'undefined' && LW.complete === true && !LW.running, { timeout: 25000 });
+await page.waitForFunction((seq) => typeof LW !== 'undefined' && LW.complete === true && !LW.running && (LW.genSeq || 0) > seq, prevSeq, { timeout: 25000 });
 await page.click('#lwToEditorBtn');
 await page.waitForTimeout(500);
 const lwEd = await page.evaluate(() => {

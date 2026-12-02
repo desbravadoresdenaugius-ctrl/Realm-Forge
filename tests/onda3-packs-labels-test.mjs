@@ -240,8 +240,9 @@ const seedSummaries = [];
 for (const tc of testCases) {
   await page.selectOption('#lwScale', tc.scale);
   await page.fill('#lwSeed', String(tc.seed));
+  const prevSeq = await page.evaluate(() => LW.genSeq || 0);
   await page.click('#lwGenerateBtn');
-  await page.waitForFunction(() => typeof LW !== 'undefined' && LW.complete === true && !LW.running, null, { timeout: 30000 });
+  await page.waitForFunction((seq) => typeof LW !== 'undefined' && LW.complete === true && !LW.running && (LW.genSeq || 0) > seq, prevSeq, { timeout: 30000 });
   await page.click('#lwToEditorBtn');
   await page.waitForTimeout(350);
 

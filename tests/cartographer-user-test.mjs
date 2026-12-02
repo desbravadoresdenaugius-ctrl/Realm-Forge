@@ -126,8 +126,9 @@ for (const sc of SCALES) {
   await page.waitForTimeout(200);
   await page.selectOption('#lwScale', sc);
   await page.fill('#lwSeed', '424242');
+  const prevSeq = await page.evaluate(() => LW.genSeq || 0);
   await page.click('#lwGenerateBtn');
-  await page.waitForFunction(() => typeof LW !== 'undefined' && LW.complete === true && !LW.running, { timeout: 25000 });
+  await page.waitForFunction((seq) => typeof LW !== 'undefined' && LW.complete === true && !LW.running && (LW.genSeq || 0) > seq, prevSeq, { timeout: 25000 });
   await page.click('#lwToEditorBtn');
   await page.waitForTimeout(600);
 

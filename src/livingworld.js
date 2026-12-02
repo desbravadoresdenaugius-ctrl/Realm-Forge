@@ -249,6 +249,7 @@ function lwFirstTouchPreview(){
    be killed by the first run's check. */
 let lwRunToken = 0;
 function lwCancel(){
+  clearTimeout(lwPreviewTimer); lwPreviewTimer = null;
   if(!LW.running) return false;
   lwCancelled = true;
   lwRunToken++;                 // every await in flight now belongs to a dead run
@@ -265,6 +266,7 @@ function lwCancel(){
 }
 
 async function lwGenerate(){
+  clearTimeout(lwPreviewTimer); lwPreviewTimer = null;
   if(LW.running) return;
   lwCancelled = false;      // an explicit press is a request; take it
   LW.running=true;
@@ -1053,6 +1055,8 @@ async function lwGenerate(){
   lwUpdateSummary(cfg); lwUpdateEvents();
   status(t('lw.status.done', {name:cfg.name}));
   LW.complete=true;
+  LW.genSeq=(LW.genSeq||0)+1;
+  LW.lastScale=cfg.scale;
   LW.running=false;
 }
 
