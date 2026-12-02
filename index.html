@@ -983,7 +983,6 @@ body.zen-mode #editor .editor-main{ height:100vh; }
         <div class="hero-acts">
           <button class="btn btn-gold btn-lg" onclick="openEditor('fantasy')" data-i18n="hero.cta.create">Create a world map</button>
           <button class="btn btn-ghost btn-lg" onclick="randomMap()" title="A fresh world, generated now, with a name of its own" data-i18n="hero.cta.roll">Roll a world</button>
-          <button class="btn btn-hero-sec btn-lg" id="heroBtn" onclick="makeHero()" title="A finished 4096 px map, named and downloaded — one press" data-i18n="hero.cta.hero">Draw a hero</button>
         </div>
         <p class="fine" data-i18n="hero.footnote">Original map maker. Every coastline, glyph and label is drawn in code — no shared art, nothing uploaded.</p>
       </div>
@@ -1425,7 +1424,6 @@ body.zen-mode #editor .editor-main{ height:100vh; }
               <option value="square">Square</option>
               <option value="diamond">Diamond (45° rhombus)</option>
               <option value="hex">Hexagon</option>
-              <option value="bubble">Bubble (round)</option>
             </select>
           </label>
           <label class="row" style="font-size:var(--t-small);margin:4px 0" for="gridSize">Grid size
@@ -1588,9 +1586,6 @@ body.zen-mode #editor .editor-main{ height:100vh; }
         <label class="btn btn-sm" style="text-align:center;margin:0;cursor:pointer" for="importJsonInput">Load JSON<input type="file" id="importJsonInput" accept="application/json,.json" hidden></label>
       </div>
       <div class="row" style="margin-top:6px">
-        <label class="btn btn-sm" style="text-align:center;margin:0;cursor:pointer" for="importHeightInput">Import Heightmap<input type="file" id="importHeightInput" accept="image/png,image/jpeg,image/webp" hidden></label>
-      </div>
-      <div class="row" style="margin-top:6px">
         <button class="btn btn-sm" id="exportPresetBtn" type="button">Export Preset</button>
         <label class="btn btn-sm" style="text-align:center;margin:0;cursor:pointer" for="importPresetInput">Import Preset<input type="file" id="importPresetInput" accept="application/json,.json" hidden></label>
       </div>
@@ -1643,7 +1638,6 @@ body.zen-mode #editor .editor-main{ height:100vh; }
     <span class="top-actions" id="lwActions">
       <button class="btn btn-sm" id="lwShareBtn" data-i18n="lw.copyshare">Copy Share Code</button>
       <button class="btn btn-sm" id="lwExportMapBtn" data-i18n="lw.exportmap">Export Map PNG</button>
-      <button class="btn btn-sm" id="lwHeightBtn" data-i18n="lw.exportheight">Export Heightmap</button>
       <button class="btn btn-gold btn-sm" id="lwToEditorBtn" data-i18n="lw.openeditor">Open in Editor →</button>
       <button class="btn btn-sm" id="lwBackBtn" data-i18n="lw.back">← Dashboard</button>
     </span>
@@ -5869,17 +5863,6 @@ function drawGrid(g){
           k ? g.lineTo(px,py) : g.moveTo(px,py);
         }
         g.closePath(); g.stroke();
-      }
-    }
-  } else {
-    // bubble: circles on a square lattice, alternating rows half a step over,
-    // so the arcs touch like a soap-film without the geometry of a hex
-    const rows = Math.ceil(H/step)+2, cols = Math.ceil(W/step)+2;
-    for(let r=0;r<rows;r++){
-      for(let c=0;c<cols;c++){
-        const cx = c*step + (r&1 ? step/2 : 0);
-        const cy = r*step;
-        g.beginPath(); g.arc(cx,cy,step*0.5,0,7); g.stroke();
       }
     }
   }
@@ -13831,7 +13814,7 @@ document.getElementById('lwBackBtn').onclick=()=>{
 };
 
 document.getElementById('lwToEditorBtn').onclick=lwToEditor;
-document.getElementById('lwHeightBtn').onclick=lwExportHeightmap;
+{ const _hb=document.getElementById('lwHeightBtn'); if(_hb) _hb.onclick=lwExportHeightmap; }
 {
   const em = document.getElementById('lwExportMapBtn');
   const ep = document.getElementById('lwExportPeoplesBtn');

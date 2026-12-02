@@ -56,17 +56,6 @@ function drawGrid(g){
         g.closePath(); g.stroke();
       }
     }
-  } else {
-    // bubble: circles on a square lattice, alternating rows half a step over,
-    // so the arcs touch like a soap-film without the geometry of a hex
-    const rows = Math.ceil(H/step)+2, cols = Math.ceil(W/step)+2;
-    for(let r=0;r<rows;r++){
-      for(let c=0;c<cols;c++){
-        const cx = c*step + (r&1 ? step/2 : 0);
-        const cy = r*step;
-        g.beginPath(); g.arc(cx,cy,step*0.5,0,7); g.stroke();
-      }
-    }
   }
   g.restore();
 }

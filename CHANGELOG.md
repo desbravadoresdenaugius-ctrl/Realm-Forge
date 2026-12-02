@@ -3304,3 +3304,6 @@ de idioma não é um gerador.
 - **Corrida de preview no Living World corrigida (`src/livingworld.js`):**
   - `lwGenerate()` e `lwCancel()` agora limpam `lwPreviewTimer`, evitando que um preview agendado dispare uma segunda geração fantasma em CPUs rápidas logo após o término do clique explícito em Gerar; `LW.genSeq` adicionado para sincronização determinística nas suítes CI.
 
+
+## Remoções (grade Bolhas, Desenhar Herói, Mapa de Altura)
+- Removidos da UI: grade "Bubble", botão "Draw a hero" (home), "Import Heightmap" (editor) e "Export Heightmap" (Living World). Funções internas ficam inertes; testes que referenciam esses botões (lang, living-world, onda3-ruler-heightmap) precisam de ajuste.

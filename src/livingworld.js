@@ -2261,7 +2261,7 @@ document.getElementById('lwBackBtn').onclick=()=>{
 };
 
 document.getElementById('lwToEditorBtn').onclick=lwToEditor;
-document.getElementById('lwHeightBtn').onclick=lwExportHeightmap;
+{ const _hb=document.getElementById('lwHeightBtn'); if(_hb) _hb.onclick=lwExportHeightmap; }
 {
   const em = document.getElementById('lwExportMapBtn');
   const ep = document.getElementById('lwExportPeoplesBtn');
