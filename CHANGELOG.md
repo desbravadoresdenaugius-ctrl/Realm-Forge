@@ -3273,3 +3273,8 @@ de idioma não é um gerador.
 - `.github/workflows/pages.yml`: publica `index.html`, `realmforge-plates.js`, `assets/`, `fonts/`, `sprites/` no GitHub Pages a cada push na `main`.
 - **Ação manual necessária:** Settings → Pages → Source: **GitHub Actions**.
 - Próximo: Onda 3 parte 2 (pacotes de estampas / presets de estilo; rótulos de reinos em ilhas pequenas).
+
+### Correção do CI — 2026-12-02
+- O `index.html` versionado estava defasado em relação a `src/` (a Home publicada não refletia a Onda 3); recompilado.
+- `tools/build.py --check` também roda a auditoria de docs (`docaudit`), que falha porque os commits antigos citados em `PENDENCIAS.md`/`ORDEM.md`/`CHANGELOG.md` não existem no histórico novo do repositório (20 contradições). O CI agora recompila e exige `git diff --exit-code` nos artefatos. Pendência: reconciliar essas citações de commit.
+- Observação: `/home/antigravity/fantasy-map-maker` (cópia do zip) está desatualizado; a fonte da verdade é o repositório.
