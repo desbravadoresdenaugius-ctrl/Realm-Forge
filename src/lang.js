@@ -854,10 +854,21 @@ Object.assign(UI_TEXT, {
   'Click points on the map to measure distance':'Clique em pontos no mapa para medir a distância',
   'Exit ruler (Esc / M)':'Sair da régua (Esc / M)',
   'Done':'Concluir',
-  'Import Heightmap':'Importar mapa de altura'
+  'Import Heightmap':'Importar mapa de altura',
+  'Export Pack':'Exportar pacote',
+  'Import Pack':'Importar pacote',
+  'Export Preset':'Exportar preset',
+  'Import Preset':'Importar preset'
 });
 T['toast.k.heightmap_imported'] = { en:'Heightmap imported — coastline & relief sculpted', pt:'Mapa de altura importado — litoral e relevo esculpidos' };
 T['toast.k.heightmap_invalid']  = { en:'That file could not be read as a heightmap image', pt:'Não foi possível ler esse arquivo como imagem de mapa de altura' };
+T['toast.k.stamp_pack_empty']    = { en:'Upload or draw at least one custom stamp before exporting a pack', pt:'Envie ou desenhe ao menos uma estampa personalizada antes de exportar o pacote' };
+T['toast.k.stamp_pack_exported'] = { en:'Stamp pack exported ({count} custom stamps)', pt:'Pacote de estampas exportado ({count} estampas personalizadas)' };
+T['toast.k.stamp_pack_imported'] = { en:'Imported {count} custom stamp(s) from pack', pt:'{count} estampa(s) personalizada(s) importada(s) do pacote' };
+T['toast.k.stamp_pack_invalid']  = { en:'Could not read that stamp pack — export a pack from RealmForge and try again', pt:'Não foi possível ler este pacote de estampas — exporte um pacote pelo RealmForge e tente novamente' };
+T['toast.k.preset_exported']     = { en:'Style preset exported: {name}', pt:'Preset de estilo exportado: {name}' };
+T['toast.k.preset_imported']     = { en:'Style preset applied: {name}', pt:'Preset de estilo aplicado: {name}' };
+T['toast.k.preset_invalid']      = { en:'Could not read that style preset — export a preset from RealmForge and try again', pt:'Não foi possível ler este preset de estilo — exporte um preset pelo RealmForge e tente novamente' };
 T['measure.prompt'] = { en:'Click points on the map to measure distance', pt:'Clique em pontos no mapa para medir a distância' };
 T['measure.readout'] = { en:'{dist} {unit} · Foot {foot} · Horse {horse} · Ship {ship}', pt:'{dist} {unit} · A pé {foot} · Cavalo {horse} · Navio {ship}' };
 T['measure.days'] = { en:'{n} d', pt:'{n} d' };

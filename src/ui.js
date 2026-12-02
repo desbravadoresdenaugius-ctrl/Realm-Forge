@@ -374,7 +374,7 @@ function syncLandOpts(){
   if(lo) lo.style.display=(S.tool==='light'||S.tool==='lightErase')?'block':'none';
 }
 document.getElementById('fontSize').addEventListener('input',e=>document.getElementById('fontSizeVal').textContent=e.target.value);
-document.getElementById('styleSelect').addEventListener('change',e=>{S.style=e.target.value;paintWater();render();pushHistory()});
+document.getElementById('styleSelect').addEventListener('change',e=>{S.style=e.target.value;S.customPalette=null;paintWater();if(typeof paintShelf==='function')paintShelf();render();pushHistory()});
 // E4b — frame style is a named model, not a line weight. The old select had three
 // values that only changed the stroke; these four change the margin, the paper,
 // the rules and the corners together. `S.border` is kept in step because the
@@ -888,6 +888,235 @@ function importHeightmapImage(img, seaOverride){
   });
 }
 
+/* ---------- Style Presets (Onda 3 part 2) ---------- */
+const _HEX6_RE = /^#[0-9a-f]{6}$/i;
+function exportStylePreset(opts){
+  opts = opts || {};
+  const st = typeof activeStyle === 'function' ? activeStyle() : (STYLES[S.style] || STYLES.fantasy);
+  const mapNameEl = document.getElementById('mapName');
+  const presetName = String(opts.name || (mapNameEl && mapNameEl.value.trim()) || st.name || S.style).trim().slice(0, 64);
+  const C = typeof compassState === 'function' ? compassState() : (S.compass || { r: 0.088, rot: 0, rhumb: true });
+  const preset = {
+    format: 'realmforge-style-preset',
+    version: 1,
+    name: presetName,
+    createdAt: new Date().toISOString(),
+    style: S.style,
+    palette: {
+      waterTop: st.waterTop,
+      waterBot: st.waterBot,
+      waterDeep: st.waterDeep,
+      border: st.border
+    },
+    frame: typeof frameStyle === 'function' ? frameStyle() : (S.frame || 'none'),
+    aged: !!S.aged,
+    showCompass: !!S.showCompass,
+    compass: { r: Number(C.r) || 0.088, rot: Number(C.rot) || 0, rhumb: C.rhumb !== false },
+    showTitle: !!S.showTitle,
+    showScale: !!S.showScale,
+    scaleWidth: Number(S.scaleWidth) || 1000,
+    scaleUnit: S.scaleUnit || 'mi',
+    grid: { show: !!S.showGrid, shape: S.gridShape || 'square', size: Number(S.gridSize) || 100 },
+    terrainKey: S.terrain
+  };
+  const json = JSON.stringify(preset, null, 2);
+  if(!opts.noDownload){
+    const slug = presetName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'style';
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = `realmforge-preset-${slug}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  toast(t('toast.k.preset_exported', { name: preset.name }));
+  return json;
+}
+function importStylePreset(rawOrObj){
+  let parsed;
+  try {
+    parsed = typeof rawOrObj === 'string' ? JSON.parse(rawOrObj) : rawOrObj;
+  } catch(e){
+    toast(t('toast.k.preset_invalid'));
+    return false;
+  }
+  if(!parsed || typeof parsed !== 'object' || parsed.format !== 'realmforge-style-preset' || typeof parsed.style !== 'string' || !STYLES[parsed.style]){
+    toast(t('toast.k.preset_invalid'));
+    return false;
+  }
+  S.style = parsed.style;
+  const base = STYLES[S.style];
+  if(parsed.palette && typeof parsed.palette === 'object'){
+    const p = parsed.palette;
+    const ok = ['waterTop','waterBot','waterDeep','border'].every(k => typeof p[k] === 'string' && _HEX6_RE.test(p[k]));
+    if(ok){
+      const differs = ['waterTop','waterBot','waterDeep','border'].some(k => p[k].toLowerCase() !== base[k].toLowerCase());
+      S.customPalette = differs ? { waterTop: p.waterTop, waterBot: p.waterBot, waterDeep: p.waterDeep, border: p.border } : null;
+    } else {
+      S.customPalette = null;
+    }
+  } else {
+    S.customPalette = null;
+  }
+  if(typeof parsed.frame === 'string' && typeof FRAME_STYLES !== 'undefined' && FRAME_STYLES[parsed.frame]){
+    S.frame = parsed.frame;
+    S.border = parsed.frame === 'none' ? 'none' : parsed.frame === 'ink' ? 'thin' : 'gold';
+  }
+  if(typeof parsed.aged === 'boolean') S.aged = parsed.aged;
+  if(typeof parsed.showCompass === 'boolean') S.showCompass = parsed.showCompass;
+  if(parsed.compass && typeof parsed.compass === 'object'){
+    const C = typeof compassState === 'function' ? compassState() : Object.assign({ x:0.72, y:0.66, r:0.088, rot:0, rhumb:true }, S.compass);
+    if(typeof parsed.compass.r === 'number' && isFinite(parsed.compass.r)) C.r = Math.max(0.03, Math.min(0.20, parsed.compass.r));
+    if(typeof parsed.compass.rot === 'number' && isFinite(parsed.compass.rot)) C.rot = Math.max(-180, Math.min(180, Math.round(parsed.compass.rot)));
+    if(typeof parsed.compass.rhumb === 'boolean') C.rhumb = parsed.compass.rhumb;
+    S.compass = C;
+  }
+  if(typeof parsed.showTitle === 'boolean') S.showTitle = parsed.showTitle;
+  if(typeof parsed.showScale === 'boolean') S.showScale = parsed.showScale;
+  if(typeof parsed.scaleWidth === 'number' && isFinite(parsed.scaleWidth) && parsed.scaleWidth >= 10 && parsed.scaleWidth <= 50000) S.scaleWidth = Math.round(parsed.scaleWidth);
+  if(typeof parsed.scaleUnit === 'string' && ['mi','km','leagues'].includes(parsed.scaleUnit)) S.scaleUnit = parsed.scaleUnit;
+  if(parsed.grid && typeof parsed.grid === 'object'){
+    if(typeof parsed.grid.show === 'boolean') S.showGrid = parsed.grid.show;
+    if(typeof parsed.grid.shape === 'string' && ['square','hex'].includes(parsed.grid.shape)) S.gridShape = parsed.grid.shape;
+    if(typeof parsed.grid.size === 'number' && isFinite(parsed.grid.size)) S.gridSize = Math.max(20, Math.min(400, Math.round(parsed.grid.size)));
+    const gs = document.getElementById('gridShape'), gz = document.getElementById('gridSize'), gv = document.getElementById('gridSizeVal'), cg = document.getElementById('showGrid');
+    if(gs) gs.value = S.gridShape;
+    if(gz) gz.value = S.gridSize;
+    if(gv) gv.textContent = S.gridSize;
+    if(cg) cg.checked = S.showGrid;
+  }
+  if(typeof parsed.terrainKey === 'string' && (TERRAINS[parsed.terrainKey] || (typeof isCustomTerrain === 'function' && isCustomTerrain(parsed.terrainKey)))){
+    S.terrain = parsed.terrainKey;
+    if(typeof syncCustomTerrain === 'function') syncCustomTerrain();
+  }
+  const stSel = document.getElementById('styleSelect');
+  if(stSel) stSel.value = S.style;
+  if(typeof syncFrameUI === 'function') syncFrameUI();
+  if(typeof syncGridNote === 'function') syncGridNote();
+  paintWater();
+  if(typeof paintShelf === 'function') paintShelf();
+  render();
+  pushHistory();
+  const label = String(parsed.name || base.name || S.style).trim().slice(0, 64);
+  toast(t('toast.k.preset_imported', { name: label }));
+  return true;
+}
+{
+  const ep = document.getElementById('exportPresetBtn');
+  if(ep) ep.onclick = () => exportStylePreset();
+  const ip = document.getElementById('importPresetInput');
+  if(ip) ip.addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = () => importStylePreset(String(reader.result || ''));
+    reader.readAsText(file);
+  });
+}
+
+/* ---------- Custom Stamp Packs (Onda 3 part 2) ---------- */
+const _IMG_DATAURL_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+function _imgToDataUrl(img){
+  try {
+    if(img && typeof img.src === 'string' && _IMG_DATAURL_RE.test(img.src)) return img.src;
+    if(img && img.naturalWidth > 0 && img.naturalHeight > 0){
+      const c = makeCanvas(img.naturalWidth, img.naturalHeight), g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      return c.toDataURL('image/png');
+    }
+  } catch(e){}
+  return null;
+}
+function exportStampPack(opts){
+  opts = opts || {};
+  const stamps = [];
+  const seen = new Set();
+  if(typeof customSprites !== 'undefined'){
+    Object.values(customSprites).forEach(cs => {
+      if(!cs || !cs.id || !cs.dataUrl) return;
+      seen.add(cs.id);
+      stamps.push({ id: cs.id, name: cs.name, cat: cs.cat || 'Custom', tags: cs.tags || 'custom', dataUrl: cs.dataUrl });
+    });
+  }
+  Object.keys(spriteImages).forEach(id => {
+    if(seen.has(id) || SPRITE_IDS.includes(id)) return;
+    const dataUrl = _imgToDataUrl(spriteImages[id]);
+    if(!dataUrl) return;
+    const meta = SPRITE_META[id] || { name: id, cat: 'Custom', tags: 'custom' };
+    stamps.push({ id, name: meta.name, cat: meta.cat || 'Custom', tags: meta.tags || 'custom', dataUrl });
+  });
+  if(!stamps.length){
+    toast(t('toast.k.stamp_pack_empty'));
+    return null;
+  }
+  const packName = String(opts.name || 'Custom Stamp Pack').trim().slice(0, 64) || 'Custom Stamp Pack';
+  const payload = {
+    format: 'realmforge-stamp-pack',
+    version: 1,
+    name: packName,
+    createdAt: new Date().toISOString(),
+    stamps
+  };
+  const json = JSON.stringify(payload, null, 2);
+  if(!opts.noDownload){
+    const slug = packName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'stamps';
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = `realmforge-pack-${slug}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  toast(t('toast.k.stamp_pack_exported', { count: stamps.length }));
+  return json;
+}
+async function importStampPack(rawOrObj){
+  let parsed;
+  try {
+    parsed = typeof rawOrObj === 'string' ? JSON.parse(rawOrObj) : rawOrObj;
+  } catch(e){
+    toast(t('toast.k.stamp_pack_invalid'));
+    return { imported: 0, ids: [], error: true };
+  }
+  if(!parsed || typeof parsed !== 'object' || parsed.format !== 'realmforge-stamp-pack' || !Array.isArray(parsed.stamps) || !parsed.stamps.length){
+    toast(t('toast.k.stamp_pack_invalid'));
+    return { imported: 0, ids: [], error: true };
+  }
+  const valid = parsed.stamps.slice(0, 200).filter(st =>
+    st && typeof st === 'object' && typeof st.dataUrl === 'string' &&
+    st.dataUrl.length <= 7_000_000 && _IMG_DATAURL_RE.test(st.dataUrl)
+  );
+  if(!valid.length){
+    toast(t('toast.k.stamp_pack_invalid'));
+    return { imported: 0, ids: [], error: true };
+  }
+  const loaded = await Promise.all(valid.map(st => registerCustomSprite({
+    id: st.id, name: st.name, cat: st.cat || 'Custom', tags: st.tags || 'custom', dataUrl: st.dataUrl
+  })));
+  const ids = loaded.filter(Boolean);
+  if(!ids.length){
+    toast(t('toast.k.stamp_pack_invalid'));
+    return { imported: 0, ids: [], error: true };
+  }
+  S.stamp = 'png:' + ids[0];
+  buildSpriteCatSelect(true);
+  buildSpriteGrid();
+  setTool('stamp');
+  render();
+  toast(t('toast.k.stamp_pack_imported', { count: ids.length }));
+  return { imported: ids.length, ids, error: false };
+}
+{
+  const epack = document.getElementById('exportPackBtn');
+  if(epack) epack.onclick = () => exportStampPack();
+  const ipack = document.getElementById('importPackInput');
+  if(ipack) ipack.addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = () => { importStampPack(String(reader.result || '')); };
+    reader.readAsText(file);
+  });
+}
+
 /* map shape */
 document.getElementById('ratioSelect').addEventListener('change',e=>{
   const r=e.target.value; if(r===MAP_RATIO) return;
@@ -905,19 +1134,23 @@ document.getElementById('ratioSelect').addEventListener('change',e=>{
 
 /* sprite upload */
 document.getElementById('spriteUpload').addEventListener('change', e=>{
-  const file=e.target.files[0]; if(!file) return;
+  const file=e.target.files[0];
+  e.target.value = '';
+  if(!file) return;
+  const rawName = (file.name || '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+  const displayName = rawName ? rawName.replace(/\b\w/g, c => c.toUpperCase()) : '';
   const reader=new FileReader();
   reader.onload=()=>{
-    const img=new Image();
-    img.onload=()=>{
-      customCount++;
-      const id='custom'+customCount;
-      spriteImages[id]=img;
-      S.stamp='png:'+id;
+    const dataUrl = String(reader.result || '');
+    customCount++;
+    const id = 'custom' + customCount;
+    registerCustomSprite({ id, name: displayName || ('Custom ' + customCount), cat: 'Custom', tags: 'custom upload ' + rawName.toLowerCase(), dataUrl }).then(regId => {
+      if(!regId) return;
+      S.stamp = 'png:' + regId;
+      buildSpriteCatSelect(true);
       buildSpriteGrid(); setTool('stamp');
       toast(t('toast.k.sprite_uploaded'));
-    };
-    img.src=reader.result;
+    });
   };
   reader.readAsDataURL(file);
 });
@@ -972,17 +1205,16 @@ function pixelToDataURL(){
 }
 document.getElementById('pixelSave').onclick=()=>{
   const url=pixelToDataURL();
-  const img=new Image();
-  img.onload=()=>{
-    customCount++;
-    const id='custom'+customCount;
-    spriteImages[id]=img;
-    S.stamp='png:'+id;
+  customCount++;
+  const id='custom'+customCount;
+  registerCustomSprite({ id, name:'Pixel Stamp ' + customCount, cat:'Custom', tags:'custom pixel', dataUrl:url }).then(regId => {
+    if(!regId) return;
+    S.stamp='png:'+regId;
+    buildSpriteCatSelect(true);
     buildSpriteGrid(); setTool('stamp');
     closeModal('pixelModal');
     toast(t('toast.k.pixel_sprite_saved_click_the_map_t'));
-  };
-  img.src=url;
+  });
 };
 document.getElementById('pixelDownload').onclick=()=>{
   const a=document.createElement('a'); a.href=pixelToDataURL(); a.download='realmforge-sprite.png'; a.click();
@@ -1204,8 +1436,12 @@ function spriteCategories(){
   const cats=[...new Set(Object.values(SPRITE_META).map(m=>m.cat))].sort();
   return ['All', ...cats];
 }
-function buildSpriteCatSelect(){
-  const sel=document.getElementById('spriteCat'); if(!sel||sel.dataset.built) return;
+function buildSpriteCatSelect(force){
+  const sel=document.getElementById('spriteCat'); if(!sel) return;
+  const alreadyBound = !!sel.dataset.built;
+  if(alreadyBound && !force) return;
+  const prevVal = sel.value || 'All';
+  sel.innerHTML = '';
   /* "Forest (8)" instead of "Forest": the question "how many trees are there"
      should not need a filter and a scroll to answer. Inkarnate's catalogue does
      this and it costs one pass over SPRITE_META. The counts are per ART PACK —
@@ -1225,11 +1461,14 @@ function buildSpriteCatSelect(){
     counts[c] = (counts[c]||0)+1;
     counts.__all = (counts.__all||0)+1;
   });
-  spriteCategories().forEach(c=>{
+  const cats = spriteCategories();
+  cats.forEach(c=>{
     const o=document.createElement('option'); o.value=c;
     o.textContent = c + ' (' + (c==='All' ? (counts.__all||0) : (counts[c]||0)) + ')';
     sel.appendChild(o);
   });
+  sel.value = cats.includes(prevVal) ? prevVal : 'All';
+  if(alreadyBound) return;
   sel.dataset.built='1';
   sel.addEventListener('change',buildSpriteGrid);
   document.getElementById('spriteSearch').addEventListener('input',buildSpriteGrid);

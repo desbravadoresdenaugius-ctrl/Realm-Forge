@@ -2012,17 +2012,202 @@ function lwToEditor(){
     if(typeof syncCompassUI==='function') syncCompassUI();
   }
 
-  // labels: realms + cities
-  S.texts=[];
-  LW.realms.forEach(rm=>{
-    const cap=LW.cultures[rm.id]&&LW.cultures[rm.id].capital;
-    if(cap) S.texts.push({text:rm.name,x:cap.x/GW*W,y:cap.y/GH*H-30,size:34,font:'Georgia',color:INK});
-  });
-  LW.settlements.filter(s=>s.type==='city'||s.type==='capital').forEach(s=>{
-    S.texts.push({text:s.name,x:s.x/GW*W,y:s.y/GH*H+34,size:20,font:'Georgia',color:INK});
-  });
+  // Fine-tuned cartographic labels: realms + capitals/cities with zero overlap
+  // (respecting frame margins, compass rose, heraldry shields, and small islands).
+  S.texts = placeLwEditorLabels(scaleCfg);
   paintWater(); paintShelf(); render(); pushHistory();
   toast(t('toast.k.living_world_opened_in_editor_scul'));
+}
+
+function placeLwEditorLabels(scaleCfg){
+  const texts = [];
+  const placed = []; // { x, y, hw, hh }
+  const mCv = typeof makeCanvas === 'function' ? makeCanvas(8, 8) : null;
+  const mG = mCv ? mCv.getContext('2d') : null;
+  const measureBox = (text, size) => {
+    let w;
+    if(mG){
+      mG.font = `700 ${size}px Georgia`;
+      w = mG.measureText(text).width;
+    } else {
+      w = text.length * size * 0.57;
+    }
+    return { hw: w / 2, hh: size * 0.58 };
+  };
+  const fm = typeof frameMetrics === 'function' ? frameMetrics(W, H) : { x0: 44, y0: 44, x1: W - 44, y1: H - 44 };
+  const cs = typeof compassState === 'function' ? compassState() : (S.compass || { x: 0.72, y: 0.66, r: 0.064 });
+  const compX = cs.x * W, compY = cs.y * H, compR = cs.r * W;
+  const shields = S.objects.filter(o => o.band === 'stampHeraldry');
+  const majorStamps = S.objects.filter(o => o.band !== 'stampHeraldry' && /castle|city|town|village|capital|mountain|snowpeak/.test(String(o.type || '')));
+
+  const inFrame = (x, y, hw, hh) =>
+    x - hw >= fm.x0 + 12 && x + hw <= fm.x1 - 12 &&
+    y - hh >= fm.y0 + 10 && y + hh <= fm.y1 - 10;
+
+  const overlapsPlaced = (x, y, hw, hh) =>
+    placed.some(b => Math.abs(b.x - x) < b.hw + hw + 14 && Math.abs(b.y - y) < b.hh + hh + 10);
+
+  const hitsCompass = (x, y, hw, hh) => {
+    if(!S.showCompass) return false;
+    const dx = Math.max(0, Math.abs(x - compX) - hw);
+    const dy = Math.max(0, Math.abs(y - compY) - hh);
+    return Math.hypot(dx, dy) < compR + 14;
+  };
+
+  const clampToFrame = (x, y, hw, hh) => [
+    Math.max(fm.x0 + 14 + hw, Math.min(fm.x1 - 14 - hw, x)),
+    Math.max(fm.y0 + 12 + hh, Math.min(fm.y1 - 12 - hh, y))
+  ];
+
+  const stampPenalty = (x, y, hw, hh) => {
+    let pen = 0;
+    for(let i = 0; i < shields.length; i++){
+      const o = shields[i], r = (o.size || 38) * 0.62;
+      if(Math.abs(o.x - x) < hw + r + 4 && Math.abs(o.y - y) < hh + r + 4) pen += 180;
+    }
+    for(let i = 0; i < majorStamps.length; i++){
+      const o = majorStamps[i], r = (o.size || 44) * 0.42;
+      if(Math.abs(o.x - x) < hw + r && Math.abs(o.y - y) < hh + r * 0.7) pen += 38;
+    }
+    return pen;
+  };
+
+  // Precompute realm territory centroids & interior samples from LW.realm
+  const realmInfo = LW.realms.map(rm => {
+    const cap = LW.cultures[rm.id] && LW.cultures[rm.id].capital;
+    let sx = 0, sy = 0, count = 0;
+    const cells = [];
+    for(let gy = 0; gy < GH; gy++){
+      for(let gx = 0; gx < GW; gx++){
+        if(LW.realm[lwIdx(gx, gy)] === rm.id){
+          sx += gx; sy += gy; count++;
+          if(((gx + gy) & 3) === 0) cells.push([gx / GW * W, gy / GH * H]);
+        }
+      }
+    }
+    const capX = cap ? cap.x / GW * W : (count ? (sx / count) / GW * W : W / 2);
+    const capY = cap ? cap.y / GH * H : (count ? (sy / count) / GH * H : H / 2);
+    const cx = count ? (sx / count) / GW * W : capX;
+    const cy = count ? (sy / count) / GH * H : capY;
+    // Pick up to 14 evenly distributed territory sample points
+    const samples = [];
+    if(cells.length){
+      const step = Math.max(1, Math.floor(cells.length / 14));
+      for(let i = 0; i < cells.length && samples.length < 14; i += step) samples.push(cells[i]);
+    }
+    return { rm, cap, capX, capY, cx, cy, area: count, samples };
+  }).filter(info => info.cap || info.area > 0);
+
+  // Largest realms claim primary territory first
+  realmInfo.sort((a, b) => b.area - a.area);
+
+  const scaleKey = S.mapScale || 'continent';
+  const baseRealmSize = scaleKey === 'island' ? (realmInfo.length >= 5 ? 24 : 26)
+                      : scaleKey === 'archipelago' ? 28
+                      : scaleKey === 'regional' ? 29
+                      : scaleKey === 'world' ? 34 : 32;
+  const realmSizes = [baseRealmSize, Math.max(20, baseRealmSize - 4), Math.max(18, baseRealmSize - 8)];
+
+  // 1. Place realm names
+  realmInfo.forEach(info => {
+    // Outward push direction away from nearest neighbor realm (helps separate cramped islands)
+    let pushX = 0, pushY = -1;
+    let minD = Infinity;
+    realmInfo.forEach(other => {
+      if(other === info) return;
+      const d = Math.hypot(info.cx - other.cx, info.cy - other.cy);
+      if(d < minD && d > 0.1){
+        minD = d;
+        pushX = (info.cx - other.cx) / d;
+        pushY = (info.cy - other.cy) / d;
+      }
+    });
+    const baseAngle = Math.atan2(pushY, pushX);
+    const anchorX = info.area > 20 ? info.cx * 0.62 + info.capX * 0.38 : info.capX;
+    const anchorY = info.area > 20 ? info.cy * 0.62 + (info.capY - 34) * 0.38 : info.capY - 34;
+
+    let chosen = null;
+    for(const sz of realmSizes){
+      const { hw, hh } = measureBox(info.rm.name, sz);
+      const candidates = [
+        [anchorX, anchorY],
+        [info.capX, info.capY - 36],
+        [info.cx, info.cy],
+        [anchorX + pushX * 42, anchorY + pushY * 36],
+        ...info.samples
+      ];
+      const rings = [28, 56, 88, 124, 164, 208, 256, 310];
+      for(const r of rings){
+        for(let k = 0; k < 16; k++){
+          const a = baseAngle + (k * Math.PI * 2) / 16;
+          candidates.push([anchorX + Math.cos(a) * r, anchorY + Math.sin(a) * r * 0.85]);
+        }
+      }
+      let best = null, bestScore = Infinity;
+      for(let i = 0; i < candidates.length; i++){
+        const [lx, ly] = clampToFrame(candidates[i][0], candidates[i][1], hw, hh);
+        if(!inFrame(lx, ly, hw, hh)) continue;
+        if(overlapsPlaced(lx, ly, hw, hh)) continue;
+        if(hitsCompass(lx, ly, hw, hh)) continue;
+        const gx = Math.max(0, Math.min(GW - 1, Math.floor(lx / W * GW)));
+        const gy = Math.max(0, Math.min(GH - 1, Math.floor(ly / H * GH)));
+        const cellRid = LW.realm[lwIdx(gx, gy)];
+        const onOwn = cellRid === info.rm.id;
+        const onAnyLand = LW.height[lwIdx(gx, gy)] > LW.seaLevel;
+        const dist = Math.hypot(lx - anchorX, ly - anchorY);
+        const terrPen = onOwn ? 0 : (onAnyLand ? 34 : 52);
+        const score = dist + terrPen + stampPenalty(lx, ly, hw, hh);
+        if(score < bestScore){
+          bestScore = score;
+          best = { x: lx, y: ly, hw, hh, size: sz };
+        }
+      }
+      if(best){ chosen = best; break; }
+    }
+    if(chosen){
+      placed.push({ x: chosen.x, y: chosen.y, hw: chosen.hw, hh: chosen.hh });
+      texts.push({ text: info.rm.name, x: Math.round(chosen.x), y: Math.round(chosen.y), size: chosen.size, font: 'Georgia', color: INK });
+    }
+  });
+
+  // 2. Place capitals first, then major cities (never overlapping realm or other city labels)
+  const baseCitySize = scaleKey === 'island' ? 17 : scaleKey === 'archipelago' || scaleKey === 'regional' ? 18 : scaleKey === 'world' ? 20 : 19;
+  const citySizes = [baseCitySize, Math.max(14, baseCitySize - 3)];
+  const settlements = LW.settlements
+    .filter(s => s.type === 'capital' || s.type === 'city')
+    .sort((a, b) => (a.type === 'capital' ? 0 : 1) - (b.type === 'capital' ? 0 : 1));
+
+  settlements.forEach(s => {
+    const sx = s.x / GW * W, sy = s.y / GH * H;
+    let chosen = null;
+    for(const sz of citySizes){
+      const { hw, hh } = measureBox(s.name, sz);
+      // Preferred positions around the settlement (capitals have a heraldry shield at sy + 46)
+      const offsets = s.type === 'capital'
+        ? [[0, -34], [0, -48], [hw + 28, -8], [-(hw + 28), -8], [hw + 26, 16], [-(hw + 26), 16], [0, 86], [0, -64], [hw + 34, -34], [-(hw + 34), -34], [0, 104]]
+        : [[0, 30], [0, -30], [hw + 24, 0], [-(hw + 24), 0], [hw + 20, 22], [-(hw + 20), 22], [hw + 20, -22], [-(hw + 20), -22], [0, 48], [0, -48]];
+      let best = null, bestScore = Infinity;
+      for(let i = 0; i < offsets.length; i++){
+        const [lx, ly] = clampToFrame(sx + offsets[i][0], sy + offsets[i][1], hw, hh);
+        if(!inFrame(lx, ly, hw, hh)) continue;
+        if(overlapsPlaced(lx, ly, hw, hh)) continue;
+        if(hitsCompass(lx, ly, hw, hh)) continue;
+        const dist = Math.hypot(lx - sx, ly - sy);
+        const score = dist + i * 6 + stampPenalty(lx, ly, hw, hh);
+        if(score < bestScore){
+          bestScore = score;
+          best = { x: lx, y: ly, hw, hh, size: sz };
+        }
+      }
+      if(best){ chosen = best; break; }
+    }
+    if(chosen){
+      placed.push({ x: chosen.x, y: chosen.y, hw: chosen.hw, hh: chosen.hh });
+      texts.push({ text: s.name, x: Math.round(chosen.x), y: Math.round(chosen.y), size: chosen.size, font: 'Georgia', color: INK });
+    }
+  });
+
+  return texts;
 }
 function openLivingWorld(){
   // Same reason as openEditor: a plate finishing behind this screen would reset

@@ -325,6 +325,10 @@
         <label class="btn btn-sm" style="text-align:center;margin:0;cursor:pointer" for="spriteUpload">Upload Sprite<input type="file" id="spriteUpload" accept="image/*" hidden></label>
         <button class="btn btn-sm" id="pixelEditorBtn">Pixel Editor</button>
       </div>
+      <div class="row" style="margin-top:6px">
+        <button class="btn btn-sm" id="exportPackBtn" type="button">Export Pack</button>
+        <label class="btn btn-sm" style="text-align:center;margin:0;cursor:pointer" for="importPackInput">Import Pack<input type="file" id="importPackInput" accept="application/json,.json" hidden></label>
+      </div>
       <div id="stampProps" style="display:none;margin-top:8px">
         <div id="stampActionsLabel" class="group-label">Selected stamp</div>
         <!-- The name and the lock. A generated world has eighty stamps and no
@@ -635,6 +639,10 @@
       </div>
       <div class="row" style="margin-top:6px">
         <label class="btn btn-sm" style="text-align:center;margin:0;cursor:pointer" for="importHeightInput">Import Heightmap<input type="file" id="importHeightInput" accept="image/png,image/jpeg,image/webp" hidden></label>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button class="btn btn-sm" id="exportPresetBtn" type="button">Export Preset</button>
+        <label class="btn btn-sm" style="text-align:center;margin:0;cursor:pointer" for="importPresetInput">Import Preset<input type="file" id="importPresetInput" accept="application/json,.json" hidden></label>
       </div>
       <p style="font-family:Georgia;font-size:var(--t-small);color:var(--muted)">Save stores to this browser. Changing map shape resizes the canvas and clears the current drawing. Uploaded custom sprites persist for this session.</p>
       </div>

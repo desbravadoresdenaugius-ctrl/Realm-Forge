@@ -56,7 +56,7 @@ function rosePoint(g, r, n, w, ang, dark, light){
 /* The rose. `x`,`y` is its centre, `r` its radius in map pixels. */
 function drawCompassRose(g, x, y, r, opts){
   opts = opts || {};
-  const gold = STYLES[S.style].border;
+  const gold = activeStyle().border;
   // Opaque, not translucent. Measured on the first version: 0.4% of the rose's
   // box read as gold against the reference's 15%, because every fill was at 0.85
   // alpha over dark sea — the rose was there and the water ate it. A chart

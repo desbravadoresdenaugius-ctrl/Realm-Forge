@@ -3278,3 +3278,27 @@ de idioma não é um gerador.
 - O `index.html` versionado estava defasado em relação a `src/` (a Home publicada não refletia a Onda 3); recompilado.
 - `tools/build.py --check` também roda a auditoria de docs (`docaudit`), que falha porque os commits antigos citados em `PENDENCIAS.md`/`ORDEM.md`/`CHANGELOG.md` não existem no histórico novo do repositório (20 contradições). O CI agora recompila e exige `git diff --exit-code` nos artefatos. Pendência: reconciliar essas citações de commit.
 - Observação: `/home/antigravity/fantasy-map-maker` (cópia do zip) está desatualizado; a fonte da verdade é o repositório.
+
+---
+
+## Onda 3 (parte 2) + Correção Definitiva do CI — 2026-12-02
+**Suítes verificadas:** `onda3-packs-labels` **16/16**, `cartographer-user` **10/10**, `onda3-ruler-heightmap` **15/15**, `a11y` **31/31**, `lang` **48/48**, `living-world` **35/35**, `labels` **7/7**, `onda2-canvas-ux` **19/19** (0 erros de console ou página).
+
+- **Correção definitiva do CI (`tools/build.py`, `.github/workflows/ci.yml`):**
+  - **Causa raiz do erro no CI:** `build_font_css()` em `tools/build.py` gerava o hash de cache de `src/fonts.woff2.css` usando `st_mtime_ns` (timestamp do filesystem). Em cada `git checkout` no GitHub Actions o mtime mudava, causando cache miss e fallback sem `pyftsubset` (`index.html` caía de ~851 KB para ~775 KB, quebrando `git diff --exit-code`).
+  - **Solução:** hash determinístico pelo conteúdo SHA-1 dos `.ttf` + `SUBSET`; verificado localmente com `PATH=/usr/bin:/bin python3 tools/build.py` (match byte-a-byte sem `pyftsubset`).
+  - **Servidor no mesmo step:** `ci.yml` agora inicia o `http.server 8001` com `trap` e espera ativa no mesmo step que executa `cartographer-user-test.mjs`, `onda3-ruler-heightmap-test.mjs` e `onda3-packs-labels-test.mjs`.
+- **Pacotes de Estampas Customizadas (`src/sprites.js`, `src/ui.js`, `src/history.js`, `src/world.js`, `src/template.html`):**
+  - Registro unificado `customSprites` + `registerCustomSprite()` para uploads (`#spriteUpload`), Editor de Pixels (`#pixelSave`) e pacotes importados; `smallFor()`/`hiResFor()` não disparam mais requisições 404 para estampas customizadas, e `setArtPack()` preserva estampas customizadas.
+  - Dropdown `#spriteCat` agora atualiza dinamicamente a categoria `Custom (N)` (`buildSpriteCatSelect(true)`).
+  - **`Export Pack` / `Import Pack`** (`#exportPackBtn`, `#importPackInput`, formato `realmforge-stamp-pack` v1): validação estrita de schema e data URLs bitmap seguras (`png`/`jpeg`/`webp`/`gif`), rejeição de SVGs/esquemas inválidos, persistência de `customSprites` também no `Save JSON` (`snapshot()`/`restore()`).
+- **Presets de Estilo (`src/00-core.js`, `src/terrain.js`, `src/compass.js`, `src/ornament.js`, `src/ui.js`, `src/history.js`, `src/template.html`):**
+  - Novo `S.customPalette` + helper `activeStyle()` aplicado em água, prateleira costeira, rosa dos ventos, moldura e cartela.
+  - **`Export Preset` / `Import Preset`** (`#exportPresetBtn`, `#importPresetInput`, formato `realmforge-style-preset` v1): exporta e aplica estilo base, paleta customizada (água/borda), moldura, envelhecimento, rosa dos ventos, barra de escala, grade e terreno ativo — integrado ao histórico com **`Ctrl+Z` (Desfazer/Refazer)**.
+- **Melhorias finas de rótulos no Living World → Editor (`placeLwEditorLabels` em `src/livingworld.js`):**
+  - Substituiu a colocação fixa por algoritmo cartográfico com medição real em negrito (`700 ${size}px Georgia`), centroide e amostras do território de cada reino (`LW.realm`), repulsão do reino vizinho mais próximo, redução gradual de tamanho em ilhas apertadas e busca em anéis.
+  - Regras rígidas: **0 sobreposições** entre rótulos (reino–reino, reino–cidade, cidade–cidade), respeito estrito às margens da moldura (`frameMetrics`), afastamento da rosa dos ventos e penalização sobre brasões de heráldica e estampas principais.
+  - Validado em **5 seeds de ilha pequena + 1 continente** (`onda3-packs-labels-test.mjs`): **0 sobreposições, 0 fora da moldura, 0 na bússola, 0 reinos perdidos**.
+- **Localização EN + PT-BR (`src/lang.js`):**
+  - Botões (`Exportar pacote`, `Importar pacote`, `Exportar preset`, `Importar preset`) e todas as 7 novas mensagens de toast traduzidos.
+

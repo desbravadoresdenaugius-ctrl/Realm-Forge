@@ -281,3 +281,7 @@ Registrado para não ser rediscutido:
   - Histórico incremental com cache de camadas de pixel, `#overlayCanvas` com prévia fantasma de estampa, gizmo direto de escala/rotação no canvas e Modo Apresentação (`F`/`Esc`) (`onda2-canvas-ux` 19/19).
   - 6 estilos realmente distintos no gerador + 6 pranchas fixas pré-renderizadas (`tools/make_plates.py` → `assets/plates/`) mantendo edição completa ao clicar.
   - Exportação estilizada em PNG (`1600×1000`) de **Povos**, **Reinos**, **História** e **Mapa Final** no Living World (`lwExportStyledMap`).
+- **Onda 3 parte 2 + CI determinístico (2026-12-02):**
+  - Exportar/Importar **Pacotes de Estampas Customizadas** (`realmforge-stamp-pack` v1) e **Presets de Estilo** (`realmforge-style-preset` v1 com paleta customizada e Undo/Redo completo), localizados em EN + PT-BR.
+  - Colocação cartográfica de rótulos em `lwToEditor()` (`placeLwEditorLabels`) com **0 sobreposições** em ilhas pequenas e continentes (`onda3-packs-labels` 16/16).
+  - Build determinístico de fontes em `tools/build.py` (hash por conteúdo SHA-1) e CI em `.github/workflows/ci.yml` executando build check + `cartographer-user` + `onda3-ruler-heightmap` + `onda3-packs-labels`.

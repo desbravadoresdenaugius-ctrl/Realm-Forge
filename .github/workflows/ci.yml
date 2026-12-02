@@ -19,10 +19,16 @@ jobs:
       - name: Verify index.html is current
         run: |
           python3 tools/build.py
-          git diff --exit-code -- index.html realmforge-plates.js
-      - name: Serve
+          git diff --exit-code -- index.html realmforge-plates.js src/fonts.woff2.css
+      - name: Run Playwright verification suites
         run: |
           python3 -m http.server 8001 >/dev/null 2>&1 &
-          sleep 2
-      - name: Usuário Teste
-        run: node tests/cartographer-user-test.mjs http://127.0.0.1:8001/index.html
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8001/index.html >/dev/null && break
+            sleep 0.5
+          done
+          node tests/cartographer-user-test.mjs http://127.0.0.1:8001/index.html
+          node tests/onda3-ruler-heightmap-test.mjs
+          node tests/onda3-packs-labels-test.mjs

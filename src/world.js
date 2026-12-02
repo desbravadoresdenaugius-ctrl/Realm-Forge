@@ -806,7 +806,7 @@ function setArtPack(P){
   if(P === ART_PACK) return true;
   ART_PACK = P;
   try{ localStorage.setItem(ART_PACK_KEY, P); }catch(e){}
-  Object.keys(spriteImages).forEach(k=>delete spriteImages[k]);
+  Object.keys(spriteImages).forEach(k=>{ if(spriteSource[k] !== 'custom') delete spriteImages[k]; });
   Object.keys(spriteHiRes).forEach(k=>delete spriteHiRes[k]);
   ['smallSprites','smallWanted','hiWanted','spriteLoading'].forEach(n=>{
     const o = { smallSprites, smallWanted, hiWanted, spriteLoading }[n];
@@ -821,10 +821,11 @@ function setArtPack(P){
    callers ask "are the buttons in sync" and must get an answer, not a throw. */
 function syncPackButtons(){ /* no buttons to sync */ }
 
-window.__rf = { S, spriteImages, spriteSource, spriteHiRes, stampDef, STAMPS,
+window.__rf = { S, spriteImages, spriteSource, spriteHiRes, customSprites, stampDef, STAMPS,
   get LW(){ return LW; }, get lwTheme(){ return lwTheme; }, get lwTemper(){ return lwTemper; },
   generateWorld, render, fitView, runSelfTest, objCount:()=>S.objects.length,
   get artPack(){ return ART_PACK; }, setArtPack,
+  activeStyle: ()=> typeof activeStyle==='function' ? activeStyle() : STYLES[S.style],
   get W(){return W}, get H(){return H}, get ratio(){return MAP_RATIO}, get layers(){return S.layers},
   snapshot, restore, paintLand, paintLight,
   historyStats: ()=> typeof historyStats==='function' ? historyStats() : null,
@@ -834,6 +835,10 @@ window.__rf = { S, spriteImages, spriteSource, spriteHiRes, stampDef, STAMPS,
   setMeasureMode: (on)=> typeof setMeasureMode==='function' && setMeasureMode(on),
   measureStats: ()=> typeof measureDistanceInfo==='function' ? measureDistanceInfo() : null,
   importHeightmapImage: (img, sea)=> typeof importHeightmapImage==='function' ? importHeightmapImage(img, sea) : false,
+  exportStampPack: (o)=> typeof exportStampPack==='function' ? exportStampPack(o) : null,
+  importStampPack: (raw)=> typeof importStampPack==='function' ? importStampPack(raw) : Promise.resolve({ imported:0, ids:[], error:true }),
+  exportStylePreset: (o)=> typeof exportStylePreset==='function' ? exportStylePreset(o) : null,
+  importStylePreset: (raw)=> typeof importStylePreset==='function' ? importStylePreset(raw) : false,
   lwExportStyledMap: (v, o)=> typeof lwExportStyledMap==='function' ? lwExportStyledMap(v, o) : null,
   get overlayCanvas(){ return overlayCanvas; },
   get lightCtx(){return lightCtx}, get shadeCtx(){return shadeCtx}, get landCtx(){return landCtx}, get terrainCtx(){return terrainCtx} };
