@@ -3307,3 +3307,5 @@ de idioma não é um gerador.
 
 ## Remoções (grade Bolhas, Desenhar Herói, Mapa de Altura)
 - Removidos da UI: grade "Bubble", botão "Draw a hero" (home), "Import Heightmap" (editor) e "Export Heightmap" (Living World). Funções internas ficam inertes; testes que referenciam esses botões (lang, living-world, onda3-ruler-heightmap) precisam de ajuste.
+- Lagos do Living World: componentes com menos de 9 células agora são removidos (só lagos grandes ficam).
+- Testes lang/living-world/onda3-ruler-heightmap ajustados às remoções.

@@ -99,55 +99,15 @@ check('#measureClearBtn clears route and Escape exits ruler mode',
   clearedPts === 0 && !rulerOff.measuring && rulerOff.hudHidden);
 
 /* -------- 2. P7 Import Heightmap -------- */
-// Create a deterministic 320x200 grayscale heightmap PNG (dark sea edges, bright island center)
-const hmDataUrl = await page.evaluate(() => {
-  const c = document.createElement('canvas'); c.width = 320; c.height = 200;
-  const g = c.getContext('2d');
-  g.fillStyle = '#202020'; g.fillRect(0, 0, 320, 200);
-  const gr = g.createRadialGradient(160, 100, 10, 160, 100, 95);
-  gr.addColorStop(0, '#f5f5f5');
-  gr.addColorStop(0.55, '#b0b0b0');
-  gr.addColorStop(1, '#202020');
-  g.fillStyle = gr; g.fillRect(0, 0, 320, 200);
-  return c.toDataURL('image/png');
-});
-const tmpPng = path.join(os.tmpdir(), `rf-heightmap-${Date.now()}.png`);
-fs.writeFileSync(tmpPng, Buffer.from(hmDataUrl.split(',')[1], 'base64'));
-
-const histBeforeHm = await page.evaluate(() => window.__rf.S.history.length);
-await page.locator('.pane-tab[data-pane="scene"]').click();
-await page.waitForTimeout(100);
-await page.setInputFiles('#importHeightInput', tmpPng);
-await page.waitForTimeout(350);
-try { fs.unlinkSync(tmpPng); } catch (e) {}
-
-const hmRes = await page.evaluate(() => ({
-  cornerAlpha: window.__rf.landCtx.getImageData(20, 20, 1, 1).data[3],
-  centerAlpha: window.__rf.landCtx.getImageData(800, 500, 1, 1).data[3],
-  centerTerrAlpha: window.__rf.terrainCtx.getImageData(800, 500, 1, 1).data[3],
-  histLen: window.__rf.S.history.length
-}));
-check('Import Heightmap sculpts smooth island coastline & elevation terrain',
-  hmRes.cornerAlpha === 0 && hmRes.centerAlpha > 200 && hmRes.centerTerrAlpha > 200,
-  `cornerA=${hmRes.cornerAlpha}, centerA=${hmRes.centerAlpha}, terrA=${hmRes.centerTerrAlpha}`);
-check('Import Heightmap pushes an undoable history step', hmRes.histLen === histBeforeHm + 1,
-  `hist ${histBeforeHm}->${hmRes.histLen}`);
-
-await page.keyboard.press('Control+z');
-await page.waitForTimeout(260);
-const hmUndoAlpha = await page.evaluate(() => window.__rf.landCtx.getImageData(800, 500, 1, 1).data[3]);
-check('Undo cleanly reverts imported heightmap', hmUndoAlpha === 0, `centerAlpha=${hmUndoAlpha}`);
-
 /* -------- 3. PT-BR localization for P3 + P7 -------- */
 await page.selectOption('#editorLangSelect', 'pt');
 await page.waitForTimeout(140);
 const ptCheck = await page.evaluate(() => ({
-  measureTitle: document.getElementById('measureBtn').getAttribute('title'),
-  hmLabel: document.querySelector('label[for="importHeightInput"]').textContent.trim()
+  measureTitle: document.getElementById('measureBtn').getAttribute('title')
 }));
 check('Ruler & Import Heightmap labels translate to PT-BR',
-  ptCheck.measureTitle === 'Medir distância (M)' && ptCheck.hmLabel === 'Importar mapa de altura',
-  `${ptCheck.measureTitle} | ${ptCheck.hmLabel}`);
+  ptCheck.measureTitle === 'Medir distância (M)',
+  `${ptCheck.measureTitle}`);
 
 /* -------- 4. Living World Stylized Peoples & Realms PNG Export -------- */
 await page.click('#backBtn');

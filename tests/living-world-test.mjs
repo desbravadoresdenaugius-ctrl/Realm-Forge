@@ -115,12 +115,6 @@ const code = await page.locator('#lwShareCode').inputValue();
 // version 2 carries temperament, theme and hand-written cultures
 check('Share code generated', /^RF[12]-/.test(code), code.slice(0,20)+'…');
 
-// Heightmap export
-const dl = page.waitForEvent('download', { timeout: 8000 }).catch(() => null);
-await page.click('#lwHeightBtn');
-const download = await dl;
-check('Heightmap export downloads', !!download, download ? download.suggestedFilename() : 'none');
-
 // Open in Editor
 await page.click('#lwToEditorBtn');
 await page.waitForTimeout(1200);

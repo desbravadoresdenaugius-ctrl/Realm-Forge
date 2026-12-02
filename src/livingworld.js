@@ -589,6 +589,22 @@ async function lwGenerate(){
         }
       }
     }
+    // Only large lakes stay: drop connected water bodies under LAKE_MIN cells
+    {
+      const LAKE_MIN=9, seen=new Uint8Array(GN);
+      for(let i=0;i<GN;i++){
+        if(!LW.lake[i]||seen[i]) continue;
+        const comp=[i]; seen[i]=1;
+        for(let k=0;k<comp.length;k++){
+          const c=comp[k], x=c%GW, y=(c/GW)|0;
+          [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]].forEach(([dx,dy])=>{
+            const nx=x+dx, ny=y+dy; if(nx<0||ny<0||nx>=GW||ny>=GH) return;
+            const j=lwIdx(nx,ny); if(LW.lake[j]&&!seen[j]){ seen[j]=1; comp.push(j); }
+          });
+        }
+        if(comp.length<LAKE_MIN) comp.forEach(c=>{ LW.lake[c]=0; });
+      }
+    }
     for(let i=0;i<GN;i++) if(LW.height[i]>LW.seaLevel && LW.flow[i]>18) LW.riverCell[i]=1;
     // riverCell marks every upstream cell with enough accumulated flow, which
     // leaves thousands of one-cell marks scattered across the slopes. On the map
