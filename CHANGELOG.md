@@ -3265,3 +3265,11 @@ de idioma não é um gerador.
   - **Bosques e florestas em agrupamentos orgânicos multi-estampa** (núcleo denso de `forest`/`jungle` + bordas suaves de `tree`/`pine`) em vez de árvores isoladas.
   - **Bússola proporcional e discreta** (`seaSpotForCompass(targetR)`): segue `MAP_SCALES[scale].compassR` e prioriza águas abertas nas bordas/cantos para não obstruir a visão geral do mapa.
   - Pranchas fixas (`assets/plates/plate-*.jpg`) e imagem do Hero (`assets/hero-map.jpg`) regeradas com o novo motor.
+
+---
+
+## CI + Publicação (GitHub Actions / Pages) — 2026-12-02
+- `.github/workflows/ci.yml`: a cada push na `main` e em PRs → `npm ci`, Chromium do Playwright, `tools/build.py --check` (index.html atualizado) e `tests/cartographer-user-test.mjs` (Usuário Teste).
+- `.github/workflows/pages.yml`: publica `index.html`, `realmforge-plates.js`, `assets/`, `fonts/`, `sprites/` no GitHub Pages a cada push na `main`.
+- **Ação manual necessária:** Settings → Pages → Source: **GitHub Actions**.
+- Próximo: Onda 3 parte 2 (pacotes de estampas / presets de estilo; rótulos de reinos em ilhas pequenas).

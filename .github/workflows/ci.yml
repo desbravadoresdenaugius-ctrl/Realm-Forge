@@ -1,0 +1,26 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Verify index.html is current
+        run: python3 tools/build.py --check
+      - name: Serve
+        run: |
+          python3 -m http.server 8001 >/dev/null 2>&1 &
+          sleep 2
+      - name: Usuário Teste
+        run: node tests/cartographer-user-test.mjs http://127.0.0.1:8001/index.html
