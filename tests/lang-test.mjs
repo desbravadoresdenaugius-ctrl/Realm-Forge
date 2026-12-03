@@ -54,7 +54,7 @@ console.log('\n— Which language the page picks —');
 
   const c = await pageIn('de-DE', '?lang=pt');
   const r3 = await c.p.evaluate(() => ({ lang: getLang(), nav: document.querySelector('.dash-nav button').textContent.trim() }));
-  check('?lang=pt beats the browser', r3.lang === 'pt' && r3.nav === 'Habilidades', JSON.stringify(r3));
+  check('?lang=pt beats the browser', r3.lang === 'pt' && r3.nav === 'Ajuda', JSON.stringify(r3));
   await c.ctx.close();
 }
 
@@ -73,7 +73,7 @@ console.log('\n— The picker switches, and is remembered —');
     aria: document.getElementById('langSelect').getAttribute('aria-label'),
   }));
   check('switching the picker repaints without a reload',
-    after.lang === 'pt' && after.nav[0] === 'Habilidades' && after.html === 'pt-BR', JSON.stringify(after.nav));
+    after.lang === 'pt' && after.nav[0] === 'Ajuda' && after.html === 'pt-BR', JSON.stringify(after.nav));
   check('…and the choice is stored', after.stored === 'pt', String(after.stored));
   check('…and the picker is labelled in the chosen language', after.aria === 'Idioma', after.aria);
   await p.goto(URL, { waitUntil: 'load', timeout: 120000 });   // no ?lang this time

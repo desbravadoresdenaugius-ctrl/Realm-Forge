@@ -57,9 +57,9 @@ const T = {
   'app.tagline':            { en: 'Fantasy map maker',                    pt: 'Gerador de mapas de fantasia' },
   'app.title':              { en: 'RealmForge — a fantasy map maker that draws its own art',
                               pt: 'RealmForge — um gerador de mapas de fantasia que desenha a própria arte' },
-  'nav.skills':             { en: 'Skills',        pt: 'Habilidades' },
+  'nav.skills':             { en: 'Built with',    pt: 'Feito com' },
   'nav.help':               { en: 'Help',          pt: 'Ajuda' },
-  'nav.selftest':           { en: 'Self-test',     pt: 'Autoteste' },
+  'nav.selftest':           { en: 'Self-test',     pt: 'Diagnóstico' },
   'nav.livingworld':        { en: 'Living world',  pt: 'Mundo vivo' },
   'nav.newmap':             { en: '+ New map',     pt: '+ Novo mapa' },
 
@@ -659,7 +659,8 @@ T['lw.scale.regional'] = { en: 'Regional — valleys, provinces & roads', pt: 'R
 T['lw.scale.island']   = { en: 'Island — single isolated landmass', pt: 'Ilha — massa principal isolada' };
 T['lw.scale.archipelago'] = { en: 'Archipelago — island chains & straits', pt: 'Arquipélago — cadeia de ilhas e estreitos' };
 T['lw.scale.world']    = { en: 'World — multiple continents & oceans', pt: 'Mundo — vários continentes e oceanos' };
-T['lw.plates']         = { en: 'Continents',        pt: 'Continentes' };
+T['lw.plates']         = { en: 'Tectonic plates',   pt: 'Placas tectônicas' };
+T['lw.plates.hint']    = { en: 'More plates means more, smaller land masses. The number of continents you get is shown in the summary.', pt: 'Mais placas significam mais massas de terra, menores. O número de continentes obtido aparece no resumo.' };
 T['lw.land']           = { en: 'Land coverage',     pt: 'Cobertura de terra' };
 T['lw.tect']           = { en: 'Mountain building', pt: 'Formação de montanhas' };
 T['lw.ero']            = { en: 'Weathering',        pt: 'Intemperismo' };
@@ -714,6 +715,7 @@ T['toast.k.pixel_sprite_saved_click_the_map_t'] = { en: 'Pixel sprite saved, cli
 T['toast.k.random_world_generated_edit_it_fre'] = { en: 'Random world generated, edit it freely!', pt: 'Mundo sorteado, edite à vontade!' };
 T['toast.k.label_removed_ctrl_z_brings_it_bac'] = { en: 'Label removed — Ctrl+Z brings it back', pt: 'Rótulo removido — Ctrl+Z traz de volta' };
 T['toast.k.line_removed_ctrl_z_brings_it_back'] = { en: 'Line removed — Ctrl+Z brings it back', pt: 'Linha removida — Ctrl+Z traz de volta' };
+T['toast.k.compass_move_armed'] = { en: 'Drag anywhere on the map to place the compass', pt: 'Arraste em qualquer ponto do mapa para posicionar a rosa dos ventos' };
 T['toast.k.compass_moved_to_the_open_sea'] = { en: 'Compass moved to the open sea', pt: 'Rosa dos ventos movida para o mar aberto' };
 T['toast.k.no_autosave_draft_to_restore'] = { en: 'No autosave draft to restore', pt: 'Não há rascunho para restaurar' };
 T['toast.k.could_not_draw_the_hero'] = { en: "Could not draw the hero: ", pt: "Não foi possível desenhar o herói: " };
@@ -780,7 +782,7 @@ const UI_TEXT = {
   'Light & Shadow':'Luz e sombra','Open':'Visível','Blend':'Mesclagem','Normal':'Normal','Multiply':'Multiplicar','Screen':'Tela','Overlay':'Sobrepor','Darken':'Escurecer','Filter':'Filtro','None':'Nenhum','Sepia':'Sépia','Grayscale':'Escala de cinza','Vintage':'Antigo','Cold':'Frio','Warm':'Quente','Inky':'Tinta','Faded':'Desbotado','Soft blur':'Desfoque suave','Night':'Noite','Labels':'Rótulos','Rivers & Roads':'Rios e estradas','Land & Terrain':'Terra e terreno','Water':'Água','+ Add layer':'+ Adicionar camada','Drag to reorder. Click a layer to select it, then set opacity and blending.':'Arraste para reordenar. Clique numa camada para selecioná-la e ajuste opacidade e mesclagem.',
   'Objects':'Objetos','Everything':'Tudo','Stamps':'Estampas','Roads & rivers':'Estradas e rios','Nothing on the map yet. Pick a tool and click the map.':'Ainda não há nada no mapa. Escolha uma ferramenta e clique no mapa.',
   'Frame':'Moldura','Gold — warm paper, scroll corners':'Dourada — papel quente, cantos enrolados','Ink — narrow, printed, corner ticks':'Tinta — estreita, impressa, cantos marcados','Plate mark — wide cream, fine double rule':'Prancha — creme larga, filete duplo','None — the map runs to the edge':'Nenhuma — o mapa vai até a borda','Choose a frame to set the paper margin as well as the rules — your drawing area changes with it.':'Escolha uma moldura para definir as margens do papel e os filetes — a área de desenho também muda.',
-  'Compass size:':'Tamanho da bússola:','% of the width':'% da largura','Compass rotation:':'Rotação da bússola:','Rhumb lines':'Linhas de rumo','Drag the rose on the map to move it. It stays inside the frame.':'Arraste a rosa dos ventos no mapa para movê-la. Ela permanece dentro da moldura.','Place at the open sea':'Posicionar em mar aberto','Grid: off. Turn it on with the Grid tool in the toolbar.':'Grade: desligada. Ative-a na ferramenta Grade da barra de ferramentas.','Compass rose':'Rosa dos ventos','Map title cartouche':'Cartucho do título do mapa','Aged parchment (grain, folds, stains)':'Pergaminho envelhecido (textura, dobras, manchas)',
+  'Compass size:':'Tamanho da bússola:','% of the width':'% da largura','Compass rotation:':'Rotação da bússola:','Rhumb lines':'Linhas de rumo','With the Select tool, drag the ring of the rose. With any other tool, press "Move on the map" and drag anywhere. It stays inside the frame.':'Com a ferramenta Selecionar, arraste o anel da rosa. Com qualquer outra ferramenta, toque em "Mover no mapa" e arraste em qualquer ponto. Ela permanece dentro da moldura.','Move on the map':'Mover no mapa','Compass position X:':'Posição X da rosa:','Compass position Y:':'Posição Y da rosa:','Place at the open sea':'Posicionar em mar aberto','Grid: off. Turn it on with the Grid tool in the toolbar.':'Grade: desligada. Ative-a na ferramenta Grade da barra de ferramentas.','Compass rose':'Rosa dos ventos','Map title cartouche':'Cartucho do título do mapa','Aged parchment (grain, folds, stains)':'Pergaminho envelhecido (textura, dobras, manchas)',
   'Map shape':'Formato do mapa','16:10 landscape (default)':'16:10 paisagem (padrão)','16:9 widescreen':'16:9 panorâmico','4:3 classic':'4:3 clássico','2:1 panorama':'2:1 panorama','1:1 square (city maps)':'1:1 quadrado (mapas de cidades)','3:4 portrait (book page)':'3:4 retrato (página de livro)','Export width':'Largura da exportação','2048 px (fast)':'2048 px (rápido)','4096 px (4K, print)':'4096 px (4K, impressão)','6144 px':'6144 px','8000 px (8K, poster)':'8000 px (8K, pôster)','Export JPG':'Exportar JPG','Save JSON':'Salvar JSON','Save stores to this browser. Changing map shape resizes the canvas and clears the current drawing. Uploaded custom sprites persist for this session.':'Salvar guarda os dados neste navegador. Mudar o formato redimensiona a tela e apaga o desenho atual. Estampas enviadas ficam disponíveis nesta sessão.',
   'Stamp':'Estampa','Text':'Texto','River':'Rio','Road':'Estrada','Light':'Luz','Line':'Linha','Shape':'Forma','Select':'Selecionar','Pan':'Mover','Grid':'Grade','Compass':'Bússola',
   'Fantasy World, teal seas, parchment land':'Mundo fantástico, mares verde-azulados, terra de pergaminho','Dark Fantasy, midnight seas':'Fantasia sombria, mares da meia-noite','Vintage, sepia old map':'Antigo, mapa sépia','Arctic, pale ice seas':'Ártico, mares de gelo pálido','Desert World, warm seas':'Mundo desértico, mares quentes','Elven Forest, deep green seas':'Floresta élfica, mares verde-escuros'
@@ -1111,7 +1113,7 @@ Object.assign(T, {
   'lw.legend.Hot':             { en:'Hot',             pt:'Quente' },
   // Living World summary lines
   'lw.sum.seed':               { en:'seed {seed}', pt:'semente {seed}' },
-  'lw.sum.geo':                { en:'Plates: {plates} · Land: {land}% · Longest river: {river} cells', pt:'Placas: {plates} · Terra: {land}% · Maior rio: {river} células' },
+  'lw.sum.geo':                { en:'Continents: {continents} · Plates: {plates} · Land: {land}% · Longest river: {river} cells', pt:'Continentes: {continents} · Placas: {plates} · Terra: {land}% · Maior rio: {river} células' },
   'lw.sum.biomes':             { en:'Biomes: {list}', pt:'Biomas: {list}' },
   'lw.sum.cultures':           { en:'Cultures: {list}', pt:'Culturas: {list}' },
   'lw.sum.settlements':        { en:'Settlements: {total} ({cities} cities)', pt:'Assentamentos: {total} ({cities} cidades)' },

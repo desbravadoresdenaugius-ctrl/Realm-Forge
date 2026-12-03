@@ -297,7 +297,7 @@ function updateMeasureHud(){
    inside the `stamp` branch, so with Select active the rose could not be moved
    at all, which is exactly the complaint ("não posicionável") it was meant to
    answer. */
-function compassHit(p){
+function compassRingHit(p){
   if(!S.showCompass) return false;
   const C = compassState();
   const cx = C.x * W, cy = C.y * H;
@@ -312,8 +312,13 @@ function compassHit(p){
   // rose"; the open middle belongs to the map.
   if(d > rad * 1.18) return false;
   if(d < rad * 0.62) return false;
+  return true;
+}
+function compassHit(p){
+  if(!compassRingHit(p)) return false;
+  const C = compassState();
   dragCompass = true;
-  S._compassDrag = { dx: cx - p.x, dy: cy - p.y };
+  S._compassDrag = { dx: C.x * W - p.x, dy: C.y * H - p.y };
   canvas.style.cursor = 'grabbing';
   return true;
 }
@@ -400,6 +405,17 @@ canvas.addEventListener('pointerdown', e=>{
     S._hoverPt = p;
     renderOverlay();
     return;
+  }
+  // "Move on the map" (compass panel): arms ONE press that carries the rose
+  // under any tool. Without it only the Select tool could move the rose, and
+  // with a brush active the same press painted instead — which is why a user
+  // could not find a way to reposition it.
+  if(S._compassArm && e.button===0 && S.showCompass){
+    S._compassArm = false;
+    document.getElementById('compassMove')?.classList.remove('active');
+    dragCompass = true; S._compassDrag = { dx:0, dy:0 };
+    S.compass = Object.assign(compassState(), { x: p.x / W, y: p.y / H });
+    moved = true; canvas.style.cursor = 'grabbing'; render(); return;
   }
   // On a phone there is no middle button and no space bar, and the page has no
   // scroll for the map to sit in. So one finger moves the map *until it has
@@ -620,6 +636,11 @@ canvas.addEventListener('pointerdown', e=>{
 canvas.addEventListener('pointermove', e=>{
   const p=toMap(e);
   document.getElementById('statusPos').textContent=Math.round(p.x)+', '+Math.round(p.y);
+  if(!dragCompass && !S.panStart && e.pointerType!=='touch'){
+    if(S._compassArm) canvas.style.cursor='crosshair';
+    else if(S.tool==='select' && compassRingHit(p)) canvas.style.cursor='grab';
+    else if(canvas.style.cursor==='grab' || canvas.style.cursor==='crosshair') canvas.style.cursor='';
+  }
   rememberTouch(e);
   if(pinchStart && e.pointerType==='touch'){
     const d = pinchDistance();
@@ -862,7 +883,7 @@ function endPointer(e){
   if(S.drawing){ S.drawing=false; S.lastPt=null; pushHistory(); }
   if(S.currentPath){ S.currentPath=null; pushHistory(); }
   if((dragObj>=0||dragText>=0||dragCompass)&&moved){ pushHistory(); }
-  if(dragCompass){ S._compassDrag=null; canvas.style.cursor=''; }
+  if(dragCompass){ S._compassDrag=null; canvas.style.cursor=''; if(typeof syncFrameUI==='function') syncFrameUI(); }
   dragObj=-1; dragText=-1; moved=false; dragCompass=false;
 }
 canvas.addEventListener('pointerup', endPointer);

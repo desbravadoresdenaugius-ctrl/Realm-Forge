@@ -402,6 +402,9 @@ function syncFrameUI(){
             document.getElementById('compassRotVal').textContent = C.rot; }
   const rh = document.getElementById('compassRhumb');
   if (rh) rh.checked = C.rhumb;
+  const cxs = document.getElementById('compassX'), cys = document.getElementById('compassY');
+  if (cxs){ cxs.value = (C.x*100).toFixed(1); document.getElementById('compassXVal').textContent = (C.x*100).toFixed(0); }
+  if (cys){ cys.value = (C.y*100).toFixed(1); document.getElementById('compassYVal').textContent = (C.y*100).toFixed(0); }
   const st = document.getElementById('showTitle');
   if (st) st.checked = S.showTitle;
   const ag = document.getElementById('agedCheck');
@@ -435,6 +438,21 @@ document.getElementById('frameSelect').addEventListener('change',e=>{ setFrame(e
   if (rh) rh.addEventListener('change', e=>{
     S.compass = Object.assign(compassState(), { rhumb: e.target.checked });
     render(); pushHistory();
+  });
+  ['X','Y'].forEach(ax=>{
+    const el = document.getElementById('compass'+ax);
+    if(!el) return;
+    el.addEventListener('input', e=>{
+      S.compass = Object.assign(compassState(), ax==='X' ? { x: +e.target.value/100 } : { y: +e.target.value/100 });
+      document.getElementById('compass'+ax+'Val').textContent = (+e.target.value).toFixed(0);
+      render();
+    });
+    el.addEventListener('change', ()=>{ syncFrameUI(); pushHistory(); });
+  });
+  const mv = document.getElementById('compassMove');
+  if (mv) mv.addEventListener('click', ()=>{
+    S._compassArm = true; mv.classList.add('active');
+    toast(t('toast.k.compass_move_armed'));
   });
   const place = document.getElementById('compassPlace');
   if (place) place.addEventListener('click', ()=>{

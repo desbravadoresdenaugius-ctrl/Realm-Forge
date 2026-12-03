@@ -5,7 +5,7 @@
   This file is generated. Edit src/*.js and src/style.css, then run
   `python3 tools/build.py`. Changes made here are overwritten.
 
-  Built from 22 modules, 672 KB of source.
+  Built from 22 modules, 676 KB of source.
 -->
 
 <html lang="en">
@@ -956,6 +956,13 @@ body.zen-mode #editor .editor-main{ height:100vh; }
 .measure-hud .measure-readout{ white-space:nowrap; font-variant-numeric:tabular-nums; }
 .measure-hud .btn{ background:#1a140d; color:var(--parch); border-color:var(--line); padding:4px 8px; }
 .measure-hud .btn:hover{ background:#34281a; border-color:var(--gold2); color:#fff; }
+
+
+
+
+
+footer .foot-links a{color:inherit;opacity:.75;text-decoration:underline dotted;text-underline-offset:3px}
+footer .foot-links a:hover{opacity:1}
 </style>
 </head>
 <body>
@@ -965,9 +972,7 @@ body.zen-mode #editor .editor-main{ height:100vh; }
   <div class="dash-top">
     <div class="logo"><div class="logo-mark logo-mark-full"><img src="assets/brand/den-logo-full.png" alt="Desbravadores em Naugius"></div><div><h1>DESBRAVADORES DE NAUGIUS <span>· REALMFORGE</span></h1><small data-i18n="app.tagline">Fantasy map maker</small></div></div>
     <div class="dash-nav">
-      <button class="btn btn-sm" onclick="showSkills()" data-i18n="nav.skills">Skills</button>
       <button class="btn btn-sm" onclick="showHelp()" data-i18n="nav.help">Help</button>
-      <button class="btn btn-sm" onclick="runSelfTest()" data-i18n="nav.selftest">Self-test</button>
       <button class="btn btn-sm" onclick="openLivingWorld()" data-i18n="nav.livingworld">Living world</button>
       <button class="btn btn-gold btn-sm" onclick="openEditor('fantasy')" data-i18n="nav.newmap">+ New map</button>
       <select id="langSelect" class="lang-select" aria-label="Language" title="Language"></select>
@@ -1052,7 +1057,7 @@ body.zen-mode #editor .editor-main{ height:100vh; }
     </div>
   </div>
 
-  <footer>RealmForge — one HTML file, drawn in code, running in your browser.<br>Desbravadores de Naugius · No server, no account, no upload.</footer>
+  <footer>RealmForge — one HTML file, drawn in code, running in your browser.<br>Desbravadores de Naugius · No server, no account, no upload.<br><span class="foot-links"><a href="#" onclick="showSkills();return false" data-i18n="nav.skills">Built with</a> · <a href="#" onclick="runSelfTest();return false" data-i18n="nav.selftest">Self-test</a></span></footer>
 </div>
 
 <!-- ================= EDITOR ================= -->
@@ -1535,8 +1540,12 @@ body.zen-mode #editor .editor-main{ height:100vh; }
         <input type="range" id="compassRot" min="-180" max="180" step="1" value="0" aria-label="Compass rotation">
         <label class="row" style="align-items:center">
           <input type="checkbox" id="compassRhumb" checked style="flex:0 0 auto" aria-label="Show rhumb lines"> Rhumb lines</label>
-        <p class="pane-note">Drag the rose on the map to move it. It stays inside the frame.</p>
-        <div class="row-btns"><button class="btn btn-sm" id="compassPlace">Place at the open sea</button></div>
+        <label for="compassX">Compass position X: <span id="compassXVal">72</span>%</label>
+        <input type="range" id="compassX" min="0" max="100" step="0.5" value="72" aria-label="Compass position X">
+        <label for="compassY">Compass position Y: <span id="compassYVal">66</span>%</label>
+        <input type="range" id="compassY" min="0" max="100" step="0.5" value="66" aria-label="Compass position Y">
+        <p class="pane-note">With the Select tool, drag the ring of the rose. With any other tool, press "Move on the map" and drag anywhere. It stays inside the frame.</p>
+        <div class="row-btns"><button class="btn btn-sm" id="compassMove">Move on the map</button><button class="btn btn-sm" id="compassPlace">Place at the open sea</button></div>
       </div>
       <!-- The grid is a tool now: it lives in the toolbar and its options live in
            the tool pane, like every other tool. The Map tab keeps a read-only
@@ -1660,7 +1669,7 @@ body.zen-mode #editor .editor-main{ height:100vh; }
         <option value="world" data-i18n="lw.scale.world">World — multiple continents &amp; oceans</option>
       </select>
       <label for="lwPlates"><span data-i18n="lw.plates">Continents</span>: <span id="lwPlatesVal">14</span></label>
-      <input type="range" id="lwPlates" min="6" max="30" value="14" aria-label="Tectonic plates">
+      <input type="range" id="lwPlates" min="6" max="30" value="14" aria-label="Tectonic plates" data-i18n-attr="title:lw.plates.hint" title="More plates means more, smaller land masses. The number of continents you get is shown in the summary.">
       <label for="lwLand"><span data-i18n="lw.land">Land coverage</span>: <span id="lwLandVal">32</span>%</label>
       <input type="range" id="lwLand" min="15" max="55" value="32" aria-label="Land coverage">
       <label for="lwTect"><span data-i18n="lw.tect">Mountain building</span>: <span id="lwTectVal">70</span>%</label>
@@ -1901,9 +1910,9 @@ const T = {
   'app.tagline':            { en: 'Fantasy map maker',                    pt: 'Gerador de mapas de fantasia' },
   'app.title':              { en: 'RealmForge — a fantasy map maker that draws its own art',
                               pt: 'RealmForge — um gerador de mapas de fantasia que desenha a própria arte' },
-  'nav.skills':             { en: 'Skills',        pt: 'Habilidades' },
+  'nav.skills':             { en: 'Built with',    pt: 'Feito com' },
   'nav.help':               { en: 'Help',          pt: 'Ajuda' },
-  'nav.selftest':           { en: 'Self-test',     pt: 'Autoteste' },
+  'nav.selftest':           { en: 'Self-test',     pt: 'Diagnóstico' },
   'nav.livingworld':        { en: 'Living world',  pt: 'Mundo vivo' },
   'nav.newmap':             { en: '+ New map',     pt: '+ Novo mapa' },
 
@@ -2503,7 +2512,8 @@ T['lw.scale.regional'] = { en: 'Regional — valleys, provinces & roads', pt: 'R
 T['lw.scale.island']   = { en: 'Island — single isolated landmass', pt: 'Ilha — massa principal isolada' };
 T['lw.scale.archipelago'] = { en: 'Archipelago — island chains & straits', pt: 'Arquipélago — cadeia de ilhas e estreitos' };
 T['lw.scale.world']    = { en: 'World — multiple continents & oceans', pt: 'Mundo — vários continentes e oceanos' };
-T['lw.plates']         = { en: 'Continents',        pt: 'Continentes' };
+T['lw.plates']         = { en: 'Tectonic plates',   pt: 'Placas tectônicas' };
+T['lw.plates.hint']    = { en: 'More plates means more, smaller land masses. The number of continents you get is shown in the summary.', pt: 'Mais placas significam mais massas de terra, menores. O número de continentes obtido aparece no resumo.' };
 T['lw.land']           = { en: 'Land coverage',     pt: 'Cobertura de terra' };
 T['lw.tect']           = { en: 'Mountain building', pt: 'Formação de montanhas' };
 T['lw.ero']            = { en: 'Weathering',        pt: 'Intemperismo' };
@@ -2558,6 +2568,7 @@ T['toast.k.pixel_sprite_saved_click_the_map_t'] = { en: 'Pixel sprite saved, cli
 T['toast.k.random_world_generated_edit_it_fre'] = { en: 'Random world generated, edit it freely!', pt: 'Mundo sorteado, edite à vontade!' };
 T['toast.k.label_removed_ctrl_z_brings_it_bac'] = { en: 'Label removed — Ctrl+Z brings it back', pt: 'Rótulo removido — Ctrl+Z traz de volta' };
 T['toast.k.line_removed_ctrl_z_brings_it_back'] = { en: 'Line removed — Ctrl+Z brings it back', pt: 'Linha removida — Ctrl+Z traz de volta' };
+T['toast.k.compass_move_armed'] = { en: 'Drag anywhere on the map to place the compass', pt: 'Arraste em qualquer ponto do mapa para posicionar a rosa dos ventos' };
 T['toast.k.compass_moved_to_the_open_sea'] = { en: 'Compass moved to the open sea', pt: 'Rosa dos ventos movida para o mar aberto' };
 T['toast.k.no_autosave_draft_to_restore'] = { en: 'No autosave draft to restore', pt: 'Não há rascunho para restaurar' };
 T['toast.k.could_not_draw_the_hero'] = { en: "Could not draw the hero: ", pt: "Não foi possível desenhar o herói: " };
@@ -2624,7 +2635,7 @@ const UI_TEXT = {
   'Light & Shadow':'Luz e sombra','Open':'Visível','Blend':'Mesclagem','Normal':'Normal','Multiply':'Multiplicar','Screen':'Tela','Overlay':'Sobrepor','Darken':'Escurecer','Filter':'Filtro','None':'Nenhum','Sepia':'Sépia','Grayscale':'Escala de cinza','Vintage':'Antigo','Cold':'Frio','Warm':'Quente','Inky':'Tinta','Faded':'Desbotado','Soft blur':'Desfoque suave','Night':'Noite','Labels':'Rótulos','Rivers & Roads':'Rios e estradas','Land & Terrain':'Terra e terreno','Water':'Água','+ Add layer':'+ Adicionar camada','Drag to reorder. Click a layer to select it, then set opacity and blending.':'Arraste para reordenar. Clique numa camada para selecioná-la e ajuste opacidade e mesclagem.',
   'Objects':'Objetos','Everything':'Tudo','Stamps':'Estampas','Roads & rivers':'Estradas e rios','Nothing on the map yet. Pick a tool and click the map.':'Ainda não há nada no mapa. Escolha uma ferramenta e clique no mapa.',
   'Frame':'Moldura','Gold — warm paper, scroll corners':'Dourada — papel quente, cantos enrolados','Ink — narrow, printed, corner ticks':'Tinta — estreita, impressa, cantos marcados','Plate mark — wide cream, fine double rule':'Prancha — creme larga, filete duplo','None — the map runs to the edge':'Nenhuma — o mapa vai até a borda','Choose a frame to set the paper margin as well as the rules — your drawing area changes with it.':'Escolha uma moldura para definir as margens do papel e os filetes — a área de desenho também muda.',
-  'Compass size:':'Tamanho da bússola:','% of the width':'% da largura','Compass rotation:':'Rotação da bússola:','Rhumb lines':'Linhas de rumo','Drag the rose on the map to move it. It stays inside the frame.':'Arraste a rosa dos ventos no mapa para movê-la. Ela permanece dentro da moldura.','Place at the open sea':'Posicionar em mar aberto','Grid: off. Turn it on with the Grid tool in the toolbar.':'Grade: desligada. Ative-a na ferramenta Grade da barra de ferramentas.','Compass rose':'Rosa dos ventos','Map title cartouche':'Cartucho do título do mapa','Aged parchment (grain, folds, stains)':'Pergaminho envelhecido (textura, dobras, manchas)',
+  'Compass size:':'Tamanho da bússola:','% of the width':'% da largura','Compass rotation:':'Rotação da bússola:','Rhumb lines':'Linhas de rumo','With the Select tool, drag the ring of the rose. With any other tool, press "Move on the map" and drag anywhere. It stays inside the frame.':'Com a ferramenta Selecionar, arraste o anel da rosa. Com qualquer outra ferramenta, toque em "Mover no mapa" e arraste em qualquer ponto. Ela permanece dentro da moldura.','Move on the map':'Mover no mapa','Compass position X:':'Posição X da rosa:','Compass position Y:':'Posição Y da rosa:','Place at the open sea':'Posicionar em mar aberto','Grid: off. Turn it on with the Grid tool in the toolbar.':'Grade: desligada. Ative-a na ferramenta Grade da barra de ferramentas.','Compass rose':'Rosa dos ventos','Map title cartouche':'Cartucho do título do mapa','Aged parchment (grain, folds, stains)':'Pergaminho envelhecido (textura, dobras, manchas)',
   'Map shape':'Formato do mapa','16:10 landscape (default)':'16:10 paisagem (padrão)','16:9 widescreen':'16:9 panorâmico','4:3 classic':'4:3 clássico','2:1 panorama':'2:1 panorama','1:1 square (city maps)':'1:1 quadrado (mapas de cidades)','3:4 portrait (book page)':'3:4 retrato (página de livro)','Export width':'Largura da exportação','2048 px (fast)':'2048 px (rápido)','4096 px (4K, print)':'4096 px (4K, impressão)','6144 px':'6144 px','8000 px (8K, poster)':'8000 px (8K, pôster)','Export JPG':'Exportar JPG','Save JSON':'Salvar JSON','Save stores to this browser. Changing map shape resizes the canvas and clears the current drawing. Uploaded custom sprites persist for this session.':'Salvar guarda os dados neste navegador. Mudar o formato redimensiona a tela e apaga o desenho atual. Estampas enviadas ficam disponíveis nesta sessão.',
   'Stamp':'Estampa','Text':'Texto','River':'Rio','Road':'Estrada','Light':'Luz','Line':'Linha','Shape':'Forma','Select':'Selecionar','Pan':'Mover','Grid':'Grade','Compass':'Bússola',
   'Fantasy World, teal seas, parchment land':'Mundo fantástico, mares verde-azulados, terra de pergaminho','Dark Fantasy, midnight seas':'Fantasia sombria, mares da meia-noite','Vintage, sepia old map':'Antigo, mapa sépia','Arctic, pale ice seas':'Ártico, mares de gelo pálido','Desert World, warm seas':'Mundo desértico, mares quentes','Elven Forest, deep green seas':'Floresta élfica, mares verde-escuros'
@@ -2955,7 +2966,7 @@ Object.assign(T, {
   'lw.legend.Hot':             { en:'Hot',             pt:'Quente' },
   // Living World summary lines
   'lw.sum.seed':               { en:'seed {seed}', pt:'semente {seed}' },
-  'lw.sum.geo':                { en:'Plates: {plates} · Land: {land}% · Longest river: {river} cells', pt:'Placas: {plates} · Terra: {land}% · Maior rio: {river} células' },
+  'lw.sum.geo':                { en:'Continents: {continents} · Plates: {plates} · Land: {land}% · Longest river: {river} cells', pt:'Continentes: {continents} · Placas: {plates} · Terra: {land}% · Maior rio: {river} células' },
   'lw.sum.biomes':             { en:'Biomes: {list}', pt:'Biomas: {list}' },
   'lw.sum.cultures':           { en:'Cultures: {list}', pt:'Culturas: {list}' },
   'lw.sum.settlements':        { en:'Settlements: {total} ({cities} cities)', pt:'Assentamentos: {total} ({cities} cidades)' },
@@ -7126,7 +7137,7 @@ function updateMeasureHud(){
    inside the `stamp` branch, so with Select active the rose could not be moved
    at all, which is exactly the complaint ("não posicionável") it was meant to
    answer. */
-function compassHit(p){
+function compassRingHit(p){
   if(!S.showCompass) return false;
   const C = compassState();
   const cx = C.x * W, cy = C.y * H;
@@ -7141,8 +7152,13 @@ function compassHit(p){
   // rose"; the open middle belongs to the map.
   if(d > rad * 1.18) return false;
   if(d < rad * 0.62) return false;
+  return true;
+}
+function compassHit(p){
+  if(!compassRingHit(p)) return false;
+  const C = compassState();
   dragCompass = true;
-  S._compassDrag = { dx: cx - p.x, dy: cy - p.y };
+  S._compassDrag = { dx: C.x * W - p.x, dy: C.y * H - p.y };
   canvas.style.cursor = 'grabbing';
   return true;
 }
@@ -7229,6 +7245,17 @@ canvas.addEventListener('pointerdown', e=>{
     S._hoverPt = p;
     renderOverlay();
     return;
+  }
+  // "Move on the map" (compass panel): arms ONE press that carries the rose
+  // under any tool. Without it only the Select tool could move the rose, and
+  // with a brush active the same press painted instead — which is why a user
+  // could not find a way to reposition it.
+  if(S._compassArm && e.button===0 && S.showCompass){
+    S._compassArm = false;
+    document.getElementById('compassMove')?.classList.remove('active');
+    dragCompass = true; S._compassDrag = { dx:0, dy:0 };
+    S.compass = Object.assign(compassState(), { x: p.x / W, y: p.y / H });
+    moved = true; canvas.style.cursor = 'grabbing'; render(); return;
   }
   // On a phone there is no middle button and no space bar, and the page has no
   // scroll for the map to sit in. So one finger moves the map *until it has
@@ -7449,6 +7476,11 @@ canvas.addEventListener('pointerdown', e=>{
 canvas.addEventListener('pointermove', e=>{
   const p=toMap(e);
   document.getElementById('statusPos').textContent=Math.round(p.x)+', '+Math.round(p.y);
+  if(!dragCompass && !S.panStart && e.pointerType!=='touch'){
+    if(S._compassArm) canvas.style.cursor='crosshair';
+    else if(S.tool==='select' && compassRingHit(p)) canvas.style.cursor='grab';
+    else if(canvas.style.cursor==='grab' || canvas.style.cursor==='crosshair') canvas.style.cursor='';
+  }
   rememberTouch(e);
   if(pinchStart && e.pointerType==='touch'){
     const d = pinchDistance();
@@ -7691,7 +7723,7 @@ function endPointer(e){
   if(S.drawing){ S.drawing=false; S.lastPt=null; pushHistory(); }
   if(S.currentPath){ S.currentPath=null; pushHistory(); }
   if((dragObj>=0||dragText>=0||dragCompass)&&moved){ pushHistory(); }
-  if(dragCompass){ S._compassDrag=null; canvas.style.cursor=''; }
+  if(dragCompass){ S._compassDrag=null; canvas.style.cursor=''; if(typeof syncFrameUI==='function') syncFrameUI(); }
   dragObj=-1; dragText=-1; moved=false; dragCompass=false;
 }
 canvas.addEventListener('pointerup', endPointer);
@@ -8871,6 +8903,9 @@ function syncFrameUI(){
             document.getElementById('compassRotVal').textContent = C.rot; }
   const rh = document.getElementById('compassRhumb');
   if (rh) rh.checked = C.rhumb;
+  const cxs = document.getElementById('compassX'), cys = document.getElementById('compassY');
+  if (cxs){ cxs.value = (C.x*100).toFixed(1); document.getElementById('compassXVal').textContent = (C.x*100).toFixed(0); }
+  if (cys){ cys.value = (C.y*100).toFixed(1); document.getElementById('compassYVal').textContent = (C.y*100).toFixed(0); }
   const st = document.getElementById('showTitle');
   if (st) st.checked = S.showTitle;
   const ag = document.getElementById('agedCheck');
@@ -8904,6 +8939,21 @@ document.getElementById('frameSelect').addEventListener('change',e=>{ setFrame(e
   if (rh) rh.addEventListener('change', e=>{
     S.compass = Object.assign(compassState(), { rhumb: e.target.checked });
     render(); pushHistory();
+  });
+  ['X','Y'].forEach(ax=>{
+    const el = document.getElementById('compass'+ax);
+    if(!el) return;
+    el.addEventListener('input', e=>{
+      S.compass = Object.assign(compassState(), ax==='X' ? { x: +e.target.value/100 } : { y: +e.target.value/100 });
+      document.getElementById('compass'+ax+'Val').textContent = (+e.target.value).toFixed(0);
+      render();
+    });
+    el.addEventListener('change', ()=>{ syncFrameUI(); pushHistory(); });
+  });
+  const mv = document.getElementById('compassMove');
+  if (mv) mv.addEventListener('click', ()=>{
+    S._compassArm = true; mv.classList.add('active');
+    toast(t('toast.k.compass_move_armed'));
   });
   const place = document.getElementById('compassPlace');
   if (place) place.addEventListener('click', ()=>{
@@ -12837,6 +12887,27 @@ function lwSnapshotForYear(year){
   LW.snapshots.forEach(s=>{ if(s.year<=year) best=s; });
   return best;
 }
+/* Continents are a RESULT of the plates and the land slider, not an input. A
+   continent here is a 4-connected land mass holding at least 3% of all land
+   (minimum 12 cells), so a scatter of islets does not inflate the count. */
+function lwCountContinents(){
+  const seen=new Uint8Array(GN); let land=0;
+  for(let i=0;i<GN;i++) if(LW.height[i]>LW.seaLevel) land++;
+  const minCells=Math.max(12, Math.round(land*0.03)); let n=0;
+  for(let i=0;i<GN;i++){
+    if(seen[i]||LW.height[i]<=LW.seaLevel) continue;
+    const q=[i]; seen[i]=1;
+    for(let k=0;k<q.length;k++){
+      const c=q[k], x=c%GW, y=(c/GW)|0;
+      [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{
+        const nx=x+dx, ny=y+dy; if(nx<0||ny<0||nx>=GW||ny>=GH) return;
+        const j=lwIdx(nx,ny); if(!seen[j]&&LW.height[j]>LW.seaLevel){ seen[j]=1; q.push(j); }
+      });
+    }
+    if(q.length>=minCells) n++;
+  }
+  return n;
+}
 function lwUpdateSummary(cfg){
   const landCells=Array.from(LW.height).filter(h=>h>LW.seaLevel).length;
   const biomeCounts={}; LW.biome.forEach(b=>{biomeCounts[b]=(biomeCounts[b]||0)+1});
@@ -12848,7 +12919,7 @@ function lwUpdateSummary(cfg){
   const el=document.getElementById('lwSummary');
   el.innerHTML=`
     <b style="color:var(--gold2)">${cfg.name}</b> · ${t('lw.sum.seed', {seed: cfg.seed})}<br>
-    ${t('lw.sum.geo', {plates: LW.plates.length, land: Math.round(landCells/GN*100), river: longest})}<br>
+    ${t('lw.sum.geo', {continents: lwCountContinents(), plates: LW.plates.length, land: Math.round(landCells/GN*100), river: longest})}<br>
     ${t('lw.sum.biomes', {list: biomeList})}<br>
     ${t('lw.sum.cultures', {list: LW.cultures.map(c=>`${c.name} (${traitLbl(c.trait)})`).join(', ')})}<br>
     ${t('lw.sum.settlements', {total: LW.settlements.length, cities})}<br>

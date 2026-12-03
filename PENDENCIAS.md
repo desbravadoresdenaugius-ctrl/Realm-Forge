@@ -296,11 +296,11 @@ decisão atual se justifica. Esforço: P ≤ 1 h · M ≤ meio dia · G > 1 dia.
 
 | ID | Ponto | Veredito | Esforço | Prioridade |
 |---|---|---|---|---|
-| FB1 | Rosa dos ventos não reposicionável | **Defeito de descoberta** (o arrasto existe, mas ninguém acha) | P→M | Alta |
+| FB1 | Rosa dos ventos não reposicionável | **FEITO parcial (2026-12-03):** causa real = só a ferramenta Selecionar arrastava; agora há sliders X/Y, botão "Mover no mapa" (qualquer ferramenta) e cursor de mão no anel. Falta: opção "posição livre" fora da moldura | P→M | Alta |
 | FB2 | Mistura de idiomas | **Defeito** (textos fixos em EN) | M | Alta |
 | FB3 | Critério dos nomes inventados | **Lacuna de explicação + 1 defeito** (nomes repetidos) | M | Média |
-| FB4 | Abas Habilidades / Ajuda / Autoteste | **Concordo:** rebaixar | P | Alta |
-| FB5 | Nº de continentes ≠ valor digitado | **Defeito de rótulo** (o controle é de placas) | P + G | Alta |
+| FB4 | Abas Habilidades / Ajuda / Autoteste | **FEITO (2026-12-03):** só Ajuda no topo; "Feito com" e "Diagnóstico" viraram links discretos no rodapé | P | Alta |
+| FB5 | Nº de continentes ≠ valor digitado | **Etapa 1 FEITA (2026-12-03):** rótulo "Placas tectônicas" + dica + "Continentes: N" no resumo. Etapa 2 (controle real de continentes) pendente | P + G | Alta |
 | FB6 | Descrever o continente em texto | **Viável offline**, por regras | G | Média |
 | FB7 | Abrir mapa externo para editar | **Viável** (imagem como base/decalque) | M | Média |
 
@@ -394,3 +394,23 @@ decisão atual se justifica. Esforço: P ≤ 1 h · M ≤ meio dia · G > 1 dia.
 FB4 → FB5 (etapa 1) → FB1 → FB2 → FB3 → FB7 → FB6 → FB5 (etapa 2).
 Primeiro o que é barato e muda a primeira impressão; por último o que mexe no
 gerador.
+
+### FB6 — Atualização (2026-12-03): IA gratuita é possível
+O objetivo de longo prazo **deixou de ser 100 % offline**, então a IA entra como
+camada *opcional*: o modo por regras continua como padrão e como fallback.
+Como o site é estático (GitHub Pages) **não há onde guardar uma chave secreta**;
+a chave não pode ir no JavaScript. Opções:
+
+| Opção | Custo | Prós | Contras |
+|---|---|---|---|
+| **A. Chave do próprio usuário** (Gemini API / AI Studio, Groq, OpenRouter) | Grátis dentro do limite do usuário | Zero infraestrutura; nenhuma chave nossa exposta; dados vão direto ao provedor | Usuário precisa criar uma chave; limites mudam (Groq reduz para 10 req/min e 100/dia em 14/12/2026; OpenRouter `:free` ≈ 50/dia; Gemini free ≈ 10 req/min — não confirmado pelo Google) |
+| **B. Proxy nosso** (Cloudflare Worker + chave nossa) | Grátis em volume baixo | Experiência sem fricção | Precisamos hospedar, limitar abuso e arcar com cota; sai do "sem servidor" |
+| **C. IA no navegador** (Prompt API / Gemini Nano; WebLLM) | Grátis | Privado, sem chave | Chrome-only e exige hardware; a API web ainda é restrita (estável em extensões); modelos pequenos erram JSON |
+
+**Recomendação:** começar pela **A** (Gemini como padrão, Groq/OpenRouter como
+alternativas) e deixar **B** para depois, se houver demanda. A IA **não desenha o
+mapa**: ela converte o texto em um JSON de parâmetros validado (continentes, forma,
+clima, relevo, reinos, tema), que o gerador já sabe consumir. O usuário vê os
+parâmetros como chips editáveis antes de gerar. Sem chave ou sem rede, cai no
+vocabulário por regras. Pré-requisito continua o mesmo: máscara de forma e
+gradientes direcionais no gerador, e o controle real de continentes (FB5 etapa 2).

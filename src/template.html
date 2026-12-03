@@ -15,9 +15,7 @@
   <div class="dash-top">
     <div class="logo"><div class="logo-mark logo-mark-full"><img src="assets/brand/den-logo-full.png" alt="Desbravadores em Naugius"></div><div><h1>DESBRAVADORES DE NAUGIUS <span>· REALMFORGE</span></h1><small data-i18n="app.tagline">Fantasy map maker</small></div></div>
     <div class="dash-nav">
-      <button class="btn btn-sm" onclick="showSkills()" data-i18n="nav.skills">Skills</button>
       <button class="btn btn-sm" onclick="showHelp()" data-i18n="nav.help">Help</button>
-      <button class="btn btn-sm" onclick="runSelfTest()" data-i18n="nav.selftest">Self-test</button>
       <button class="btn btn-sm" onclick="openLivingWorld()" data-i18n="nav.livingworld">Living world</button>
       <button class="btn btn-gold btn-sm" onclick="openEditor('fantasy')" data-i18n="nav.newmap">+ New map</button>
       <select id="langSelect" class="lang-select" aria-label="Language" title="Language"></select>
@@ -102,7 +100,7 @@
     </div>
   </div>
 
-  <footer>RealmForge — one HTML file, drawn in code, running in your browser.<br>Desbravadores de Naugius · No server, no account, no upload.</footer>
+  <footer>RealmForge — one HTML file, drawn in code, running in your browser.<br>Desbravadores de Naugius · No server, no account, no upload.<br><span class="foot-links"><a href="#" onclick="showSkills();return false" data-i18n="nav.skills">Built with</a> · <a href="#" onclick="runSelfTest();return false" data-i18n="nav.selftest">Self-test</a></span></footer>
 </div>
 
 <!-- ================= EDITOR ================= -->
@@ -585,8 +583,12 @@
         <input type="range" id="compassRot" min="-180" max="180" step="1" value="0" aria-label="Compass rotation">
         <label class="row" style="align-items:center">
           <input type="checkbox" id="compassRhumb" checked style="flex:0 0 auto" aria-label="Show rhumb lines"> Rhumb lines</label>
-        <p class="pane-note">Drag the rose on the map to move it. It stays inside the frame.</p>
-        <div class="row-btns"><button class="btn btn-sm" id="compassPlace">Place at the open sea</button></div>
+        <label for="compassX">Compass position X: <span id="compassXVal">72</span>%</label>
+        <input type="range" id="compassX" min="0" max="100" step="0.5" value="72" aria-label="Compass position X">
+        <label for="compassY">Compass position Y: <span id="compassYVal">66</span>%</label>
+        <input type="range" id="compassY" min="0" max="100" step="0.5" value="66" aria-label="Compass position Y">
+        <p class="pane-note">With the Select tool, drag the ring of the rose. With any other tool, press "Move on the map" and drag anywhere. It stays inside the frame.</p>
+        <div class="row-btns"><button class="btn btn-sm" id="compassMove">Move on the map</button><button class="btn btn-sm" id="compassPlace">Place at the open sea</button></div>
       </div>
       <!-- The grid is a tool now: it lives in the toolbar and its options live in
            the tool pane, like every other tool. The Map tab keeps a read-only
@@ -710,7 +712,7 @@
         <option value="world" data-i18n="lw.scale.world">World — multiple continents &amp; oceans</option>
       </select>
       <label for="lwPlates"><span data-i18n="lw.plates">Continents</span>: <span id="lwPlatesVal">14</span></label>
-      <input type="range" id="lwPlates" min="6" max="30" value="14" aria-label="Tectonic plates">
+      <input type="range" id="lwPlates" min="6" max="30" value="14" aria-label="Tectonic plates" data-i18n-attr="title:lw.plates.hint" title="More plates means more, smaller land masses. The number of continents you get is shown in the summary.">
       <label for="lwLand"><span data-i18n="lw.land">Land coverage</span>: <span id="lwLandVal">32</span>%</label>
       <input type="range" id="lwLand" min="15" max="55" value="32" aria-label="Land coverage">
       <label for="lwTect"><span data-i18n="lw.tect">Mountain building</span>: <span id="lwTectVal">70</span>%</label>

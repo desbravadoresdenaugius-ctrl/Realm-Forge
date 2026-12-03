@@ -1284,6 +1284,27 @@ function lwSnapshotForYear(year){
   LW.snapshots.forEach(s=>{ if(s.year<=year) best=s; });
   return best;
 }
+/* Continents are a RESULT of the plates and the land slider, not an input. A
+   continent here is a 4-connected land mass holding at least 3% of all land
+   (minimum 12 cells), so a scatter of islets does not inflate the count. */
+function lwCountContinents(){
+  const seen=new Uint8Array(GN); let land=0;
+  for(let i=0;i<GN;i++) if(LW.height[i]>LW.seaLevel) land++;
+  const minCells=Math.max(12, Math.round(land*0.03)); let n=0;
+  for(let i=0;i<GN;i++){
+    if(seen[i]||LW.height[i]<=LW.seaLevel) continue;
+    const q=[i]; seen[i]=1;
+    for(let k=0;k<q.length;k++){
+      const c=q[k], x=c%GW, y=(c/GW)|0;
+      [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{
+        const nx=x+dx, ny=y+dy; if(nx<0||ny<0||nx>=GW||ny>=GH) return;
+        const j=lwIdx(nx,ny); if(!seen[j]&&LW.height[j]>LW.seaLevel){ seen[j]=1; q.push(j); }
+      });
+    }
+    if(q.length>=minCells) n++;
+  }
+  return n;
+}
 function lwUpdateSummary(cfg){
   const landCells=Array.from(LW.height).filter(h=>h>LW.seaLevel).length;
   const biomeCounts={}; LW.biome.forEach(b=>{biomeCounts[b]=(biomeCounts[b]||0)+1});
@@ -1295,7 +1316,7 @@ function lwUpdateSummary(cfg){
   const el=document.getElementById('lwSummary');
   el.innerHTML=`
     <b style="color:var(--gold2)">${cfg.name}</b> · ${t('lw.sum.seed', {seed: cfg.seed})}<br>
-    ${t('lw.sum.geo', {plates: LW.plates.length, land: Math.round(landCells/GN*100), river: longest})}<br>
+    ${t('lw.sum.geo', {continents: lwCountContinents(), plates: LW.plates.length, land: Math.round(landCells/GN*100), river: longest})}<br>
     ${t('lw.sum.biomes', {list: biomeList})}<br>
     ${t('lw.sum.cultures', {list: LW.cultures.map(c=>`${c.name} (${traitLbl(c.trait)})`).join(', ')})}<br>
     ${t('lw.sum.settlements', {total: LW.settlements.length, cities})}<br>

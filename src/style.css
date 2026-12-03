@@ -941,3 +941,6 @@ body.zen-mode #editor .editor-main{ height:100vh; }
 
 
 
+
+footer .foot-links a{color:inherit;opacity:.75;text-decoration:underline dotted;text-underline-offset:3px}
+footer .foot-links a:hover{opacity:1}

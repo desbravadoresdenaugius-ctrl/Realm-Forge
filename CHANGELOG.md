@@ -3312,3 +3312,10 @@ de idioma não é um gerador.
 
 ## Feedback de usuário (2026-12-03)
 - Registrados FB1–FB7 em PENDENCIAS.md §9 (rosa, idiomas, nomes, abas, continentes, descrição em texto, importar mapa).
+
+## Feedback barato (2026-12-03)
+- FB1: rosa dos ventos com sliders X/Y, botão "Mover no mapa" (funciona sob qualquer ferramenta; antes só Selecionar arrastava) e cursor de mão no anel.
+- FB4: nav da home só com Ajuda; "Feito com" e "Diagnóstico" no rodapé.
+- FB5 (etapa 1): "Continentes" renomeado para "Placas tectônicas"; resumo mostra "Continentes: N" detectados.
+- Novo teste `feedback-cheap-test.mjs` (9/9) no CI; `lang`/`doors` ajustados.
+- FB6: análise de IA gratuita registrada em PENDENCIAS.md.
