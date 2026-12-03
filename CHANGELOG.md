@@ -6,6 +6,12 @@
 
 ## 2026-12-03
 
+### Rios orgânicos no "Lançar dados" (`rollRivers`)
+- **Causa raiz:** `rollRivers()` em `src/world.js` descia um campo de distância Manhattan puro em 4 vizinhos sem suavização, gerando rios retos ou em escadinha simétrica.
+- **Correção:** adicionado campo de potencial com ruído coerente 2D, caminhada em 8 vizinhos com meandro lateral suave (garantindo chegada ao mar) e 2 passes de suavização Chaikin.
+- **Auditoria:** confirmado que o Randomizer (`generateWorld`) não gera rios e o Living World (`LW.rivers`) já usa fluxo sobre relevo FBM real com suavização.
+- **Testes:** `feedback-cheap` 25/25 (com verificação de sinuosidade dos rios).
+
 ### Continentes exatos (FB5/FB6) + correções finais de PT-BR (Home, Living World e atalho `?`)
 - **Continentes exatos (`src/livingworld.js`):** quando *Continentes alvo* (`1–6`) está definido (direto ou via *Descrever seu mundo*), o gerador agora cria K domos continentais orgânicos separados por estreitos oceânicos, eliminando o conflito com as placas tectônicas de Voronoi (verificado com `K=2 → 2` e `K=3 → 3`).
 - **Home — Lançar dados (`src/world.js`):** traduzidos `rollSeed`, `rollCount` e `rollHint` (`roll.seed`, `roll.first`, `roll.count`, `roll.after`).

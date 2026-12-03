@@ -217,6 +217,27 @@ check('FB2 Living World progress, canvas ready, theme & roll strings localize to
   /^Etapa 1\/10/.test(fb2.prog) && !/^(Kingdom|Duchy|Realm|March|Jarldom)$/.test(fb2.realm) && /Configure o mundo/.test(fb2.ready) && /Não era o litoral/.test(fb2.rollAfter),
   JSON.stringify(fb2));
 
+// River meander check: rollRivers must produce curved organic rivers, never straight lines
+const rivCheck = await page.evaluate(async () => {
+  if (typeof ensureGeneratorStamps === 'function') await ensureGeneratorStamps();
+  generateWorld(123456, { silent: true, _waited: true });
+  landDataCache = null;
+  const paths = rollRivers(123456, 6);
+  const devs = paths.map(p => {
+    const a = p.points[0], b = p.points[p.points.length - 1];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    let mx = 0;
+    for (const pt of p.points) {
+      const d = Math.abs((b[1] - a[1]) * pt[0] - (b[0] - a[0]) * pt[1] + b[0] * a[1] - b[1] * a[0]) / len;
+      if (d > mx) mx = d;
+    }
+    return Math.round(mx);
+  });
+  return { count: paths.length, minDev: devs.length ? Math.min(...devs) : 0, devs };
+});
+check('rollRivers generates organic meandering rivers (no straight lines)',
+  rivCheck.count >= 2 && rivCheck.minDev >= 10, JSON.stringify(rivCheck));
+
 check('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '));
 await browser.close();
 console.log(`\n${pass}/${pass + fail} feedback-cheap checks passed.`);
