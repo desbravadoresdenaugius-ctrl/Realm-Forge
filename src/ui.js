@@ -1631,7 +1631,8 @@ function buildSpriteGrid(){
   let shown=0;
   ids.forEach(id=>{
     const img=spriteImages[id];
-    if(!img) return;
+    const isMissing = !img && spriteSource[id]==='missing';
+    if(!img && !isMissing) return;
     const meta=SPRITE_META[id]||{name:id.charAt(0).toUpperCase()+id.slice(1),cat:'Custom'};
     if(cat!=='All'&&meta.cat!==cat) return;
     // tags go last, in the same lowercase haystack: a name or category match
@@ -1651,12 +1652,18 @@ function buildSpriteGrid(){
     d.setAttribute('aria-selected',('png:'+id)===S.stamp ? 'true' : 'false');
     d.setAttribute('aria-label', meta.name + ' stamp, ' + meta.cat + ' category, id ' + 'png:'+id);
     const im=document.createElement('img');
-    im.src=img.src;
+    if(img){
+      im.src=img.src;
+    } else {
+      const tc=document.createElement('canvas'); tc.width=48; tc.height=48;
+      if(typeof drawStamp==='function') drawStamp(tc.getContext('2d'), id, 24, 24, 34, 0, false);
+      im.src=tc.toDataURL('image/png');
+    }
     im.alt=''; im.loading='lazy'; im.title=meta.name+' \u00b7 '+meta.cat;
     // alt is empty on purpose: the parent option already carries the name, and
     // a labelled image inside a labelled option is read out twice.
     d.appendChild(im);
-    if(spriteSource[id]==='classic'){
+    if(spriteSource[id]==='classic' || isMissing){
       const badge=document.createElement('span'); badge.className='kit-badge';
       badge.textContent = 'kit';
       badge.title='Classic sprite pack';

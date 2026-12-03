@@ -2666,17 +2666,17 @@ function lwParseDescription(rawText){
 function lwSpecToChips(spec){
   const pt = typeof getLang === 'function' && getLang() === 'pt';
   const chips = [];
-  if(spec.targetContinents) chips.push((pt?'Continentes: ':'Continents: ') + spec.targetContinents);
+  if(spec.targetContinents) chips.push({ key:'targetContinents', label:(pt?'Continentes: ':'Continents: ') + spec.targetContinents });
   const shapes = { cshape: pt?'Forma em C':'C-shaped', ring: pt?'Anel / Atol':'Ring / Atoll', twin: pt?'Continentes gêmeos':'Twin continents', continent: pt?'Continente único':'Single continent', archipelago: pt?'Arquipélago':'Archipelago' };
-  if(spec.shape && shapes[spec.shape]) chips.push(shapes[spec.shape]);
-  if(spec.land) chips.push((pt?'Terra: ':'Land: ') + spec.land + '%');
-  if(spec.tect) chips.push((pt?'Relevo: ':'Mountains: ') + spec.tect + '%');
+  if(spec.shape && shapes[spec.shape]) chips.push({ key:'shape', label:shapes[spec.shape] });
+  if(spec.land) chips.push({ key:'land', label:(pt?'Terra: ':'Land: ') + spec.land + '%' });
+  if(spec.tect) chips.push({ key:'tect', label:(pt?'Relevo: ':'Mountains: ') + spec.tect + '%' });
   const rdirs = { north: pt?'Montanhas ao norte':'Mountains north', south: pt?'Montanhas ao sul':'Mountains south', east: pt?'Montanhas a leste':'Mountains east', west: pt?'Montanhas a oeste':'Mountains west', center: pt?'Montanhas no centro':'Central mountains' };
-  if(spec.reliefDir && rdirs[spec.reliefDir]) chips.push(rdirs[spec.reliefDir]);
+  if(spec.reliefDir && rdirs[spec.reliefDir]) chips.push({ key:'reliefDir', label:rdirs[spec.reliefDir] });
   const cdirs = { north_cold: pt?'Norte frio':'Cold north', south_cold: pt?'Sul frio':'Cold south', north_dry: pt?'Norte árido':'Dry north', south_dry: pt?'Sul árido':'Dry south', arid: pt?'Árido':'Arid', lush: pt?'Úmido / Florestas':'Lush / Forests' };
-  if(spec.climDir && cdirs[spec.climDir]) chips.push(cdirs[spec.climDir]);
-  if(spec.cult) chips.push((pt?'Povos: ':'Peoples: ') + spec.cult);
-  if(spec.theme) chips.push((pt?'Tema: ':'Theme: ') + spec.theme);
+  if(spec.climDir && cdirs[spec.climDir]) chips.push({ key:'climDir', label:cdirs[spec.climDir] });
+  if(spec.cult) chips.push({ key:'cult', label:(pt?'Povos: ':'Peoples: ') + spec.cult });
+  if(spec.theme) chips.push({ key:'theme', label:(pt?'Tema: ':'Theme: ') + spec.theme });
   return chips;
 }
 
@@ -2737,11 +2737,26 @@ function lwRenderDescChips(chips, source){
   const host = document.getElementById('lwDescChips');
   if(!host) return;
   host.innerHTML = '';
-  (chips || []).forEach(label => {
-    const sp = document.createElement('span');
+  (chips || []).forEach(item => {
+    const label = typeof item === 'string' ? item : item.label;
+    const key = typeof item === 'string' ? '' : item.key;
+    const sp = document.createElement('button');
+    sp.type = 'button';
     sp.className = 'badge';
-    sp.style.fontSize = '11px';
-    sp.textContent = label;
+    sp.style.cssText = 'font-size:11px;cursor:pointer;background:transparent';
+    sp.dataset.chipKey = key;
+    sp.title = (typeof getLang==='function' && getLang()==='pt') ? 'Clique para remover' : 'Click to remove';
+    sp.textContent = label + ' ×';
+    sp.addEventListener('click', () => {
+      if(!window.__lwLastSpec || !key) return;
+      delete window.__lwLastSpec[key];
+      if(key==='targetContinents'){ const el=document.getElementById('lwTargetCont'); if(el) el.value='0'; }
+      if(key==='shape' && window.__lwDescMod) window.__lwDescMod.shape='normal';
+      if(key==='reliefDir' && window.__lwDescMod) window.__lwDescMod.reliefDir='none';
+      if(key==='climDir' && window.__lwDescMod) window.__lwDescMod.climDir='none';
+      window.__lwLastSpec.chips = lwSpecToChips(window.__lwLastSpec);
+      lwRenderDescChips(window.__lwLastSpec.chips, window.__lwLastSpec.source);
+    });
     host.appendChild(sp);
   });
   if(source === 'ai' && chips && chips.length){
@@ -2755,6 +2770,7 @@ function lwRenderDescChips(chips, source){
 }
 
 function lwApplyParsedSpec(spec, runGen){
+  window.__lwLastSpec = { ...spec };
   window.__lwDescMod = {
     shape: spec.shape || 'normal',
     reliefDir: spec.reliefDir || 'none',

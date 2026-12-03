@@ -140,6 +140,16 @@ check('FB6 Interpret & Generate updates controls, renders chips and builds world
   fb6Applied.target === 2 && fb6Applied.cult === 3 && fb6Applied.chips >= 3,
   JSON.stringify(fb6Applied));
 
+// FB6b — clicking a chip removes that trait
+await page.click('#lwDescChips button[data-chip-key="targetContinents"]');
+const fb6AfterRemove = await page.evaluate(() => ({
+  target: +document.getElementById('lwTargetCont').value,
+  chips: document.querySelectorAll('#lwDescChips .badge').length
+}));
+check('FB6b clicking a chip removes it and resets target continents',
+  fb6AfterRemove.target === 0 && fb6AfterRemove.chips === fb6Applied.chips - 1,
+  JSON.stringify(fb6AfterRemove));
+
 // FB2 — PT-BR progress messages and theme words
 const fb2 = await page.evaluate(() => {
   setLang('pt');

@@ -33,3 +33,5 @@ jobs:
           node tests/onda3-ruler-heightmap-test.mjs
           node tests/onda3-packs-labels-test.mjs
           node tests/feedback-cheap-test.mjs http://127.0.0.1:8001/index.html
+          node tests/no-english-pt-test.mjs http://127.0.0.1:8001/index.html
+          node tests/pack-switch-test.mjs http://127.0.0.1:8001/index.html
