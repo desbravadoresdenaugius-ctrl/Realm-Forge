@@ -63,6 +63,8 @@ async function scanVisible(screenName) {
 await page.goto(URL + '?lang=pt', { waitUntil: 'load', timeout: 120000 });
 await page.waitForTimeout(700);
 await scanVisible('Home');
+const heroSrc = await page.evaluate(() => document.getElementById('heroImg')?.getAttribute('src'));
+check('Home Hero image switches to Portuguese version (assets/hero-map-pt.jpg)', heroSrc === 'assets/hero-map-pt.jpg', String(heroSrc));
 
 // Open Help modal
 await page.click('.dash-nav button');

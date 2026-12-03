@@ -414,6 +414,14 @@ function applyLang(root){
   });
   if(typeof translateEditorUi === 'function') translateEditorUi(doc);
   if(typeof translateDashboardUi === 'function') translateDashboardUi(doc);
+  const heroImg = doc.getElementById && doc.getElementById('heroImg');
+  if(heroImg){
+    const wantSrc = getLang() === 'pt' ? 'assets/hero-map-pt.jpg' : 'assets/hero-map.jpg';
+    if(heroImg.getAttribute('src') !== wantSrc) heroImg.setAttribute('src', wantSrc);
+    heroImg.setAttribute('alt', getLang() === 'pt'
+      ? 'Um mapa antigo de um mundo fictício, desenhado em tinta e aquarela'
+      : 'An antique map of a made-up world, drawn in ink and watercolour');
+  }
   // the title of the document too — it is the name in the browser tab
   try { doc.title = t('app.title'); } catch(e){}
   if(typeof refreshLangPicker === 'function') refreshLangPicker();

@@ -6,6 +6,10 @@
 
 ## 2026-12-03
 
+### Hero alternativo em PT-BR (`assets/hero-map-pt.jpg`)
+- Gerado novo mapa de capa em português (`assets/hero-map-pt.jpg`, 1400×900, título *Carta de Naugius*, rótulos em PT-BR e rios orgânicos) usando o próprio RealmForge.
+- `applyLang()` agora alterna automaticamente `#heroImg` entre `assets/hero-map-pt.jpg` (PT-BR) e `assets/hero-map.jpg` (EN); verificado em `no-english-pt-test.mjs` (5/5).
+
 ### Rios orgânicos no "Lançar dados" (`rollRivers`)
 - **Causa raiz:** `rollRivers()` em `src/world.js` descia um campo de distância Manhattan puro em 4 vizinhos sem suavização, gerando rios retos ou em escadinha simétrica.
 - **Correção:** adicionado campo de potencial com ruído coerente 2D, caminhada em 8 vizinhos com meandro lateral suave (garantindo chegada ao mar) e 2 passes de suavização Chaikin.

@@ -5,7 +5,7 @@
   This file is generated. Edit src/*.js and src/style.css, then run
   `python3 tools/build.py`. Changes made here are overwritten.
 
-  Built from 22 modules, 718 KB of source.
+  Built from 22 modules, 719 KB of source.
 -->
 
 <html lang="en">
@@ -992,7 +992,7 @@ footer .foot-links a:hover{opacity:1}
         <p class="fine" data-i18n="hero.footnote">Original map maker. Every coastline, glyph and label is drawn in code — no shared art, nothing uploaded.</p>
       </div>
       <figure class="hero-img">
-        <div class="plate"><span class="plate-in"><img src="assets/hero-map.jpg" alt="An antique map of a made-up world, drawn in ink and watercolour" onerror="this.parentElement.style.display='none'"></span></div>
+        <div class="plate"><span class="plate-in"><img id="heroImg" src="assets/hero-map.jpg" alt="An antique map of a made-up world, drawn in ink and watercolour" onerror="this.parentElement.style.display='none'"></span></div>
         <figcaption data-i18n="hero.caption">A plate from the drawing table. The maps inside are generated, not painted.</figcaption>
       </figure>
     </div>
@@ -2329,6 +2329,14 @@ function applyLang(root){
   });
   if(typeof translateEditorUi === 'function') translateEditorUi(doc);
   if(typeof translateDashboardUi === 'function') translateDashboardUi(doc);
+  const heroImg = doc.getElementById && doc.getElementById('heroImg');
+  if(heroImg){
+    const wantSrc = getLang() === 'pt' ? 'assets/hero-map-pt.jpg' : 'assets/hero-map.jpg';
+    if(heroImg.getAttribute('src') !== wantSrc) heroImg.setAttribute('src', wantSrc);
+    heroImg.setAttribute('alt', getLang() === 'pt'
+      ? 'Um mapa antigo de um mundo fictício, desenhado em tinta e aquarela'
+      : 'An antique map of a made-up world, drawn in ink and watercolour');
+  }
   // the title of the document too — it is the name in the browser tab
   try { doc.title = t('app.title'); } catch(e){}
   if(typeof refreshLangPicker === 'function') refreshLangPicker();
