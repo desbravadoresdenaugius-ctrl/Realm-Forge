@@ -19,8 +19,28 @@ await page.waitForTimeout(600);
 // FB4
 const nav = await page.evaluate(() => [...document.querySelectorAll('.dash-nav button')].map(b => b.textContent.trim()));
 check('FB4 dashboard nav has no Skills / Self-test', !nav.includes('Skills') && !nav.includes('Self-test') && nav.includes('Help'), nav.join('|'));
-const foot = await page.evaluate(() => [...document.querySelectorAll('footer .foot-links a')].map(a => a.textContent.trim()));
-check('FB4 footer carries the two demoted links', foot.length === 2, foot.join('|'));
+const devVisible = await page.evaluate(() => ({
+  footLinks: document.querySelectorAll('footer .foot-links a').length,
+  skillsSection: !!document.getElementById('skillsSection')
+}));
+check('FB4 no dev links in footer and no #skillsSection on home', devVisible.footLinks === 0 && !devVisible.skillsSection, JSON.stringify(devVisible));
+
+// FB3 — naming quality & explanation in Help
+const fb3 = await page.evaluate(() => {
+  const rng = (s => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; })(12345);
+  const ptNames = [];
+  for (let i = 0; i < 200; i++) ptNames.push(ptName(rng, i % 6));
+  const doubled = ptNames.filter(n => /([a-zà-ú]{4,})\1/i.test(n));
+  const c0 = [], c1 = [];
+  const r0 = (s => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; })(777);
+  const r1 = (s => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; })(777);
+  for (let i = 0; i < 20; i++) { c0.push(ptName(r0, 0)); c1.push(ptName(r1, 1)); }
+  const helpNaming = document.querySelector('[data-i18n="help.naming.body"]')?.textContent || '';
+  return { doubled, diffCultures: c0.join(',') !== c1.join(','), helpOk: helpNaming.length > 30, sample: ptNames.slice(0, 5) };
+});
+check('FB3 ptName has zero doubled stems across 200 samples', fb3.doubled.length === 0, fb3.doubled.slice(0, 3).join(',') || fb3.sample.join(', '));
+check('FB3 different cultures get distinct phonetic signatures', fb3.diffCultures);
+check('FB3 Help modal explains naming criteria', fb3.helpOk);
 
 // FB1
 await page.click('text=Create a world map');
@@ -47,6 +67,31 @@ await page.mouse.up();
 await page.waitForTimeout(200);
 const after = await page.evaluate(() => ({ ...compassState(), arm: !!S._compassArm }));
 check('FB1 Move-on-the-map drags the rose under the ' + tool + ' tool', Math.abs(after.x - before.x) > 0.05 && after.arm === false, `x ${before.x.toFixed(2)}→${after.x.toFixed(2)}`);
+
+// FB7 — External map tracing overlay & land extraction
+const fb7 = await page.evaluate(async () => {
+  // Synthetic external map: blue ocean background with warm tan island in center
+  const c = document.createElement('canvas'); c.width = 320; c.height = 200;
+  const g = c.getContext('2d');
+  g.fillStyle = '#2a6aa8'; g.fillRect(0, 0, 320, 200);
+  g.fillStyle = '#d9c39a'; g.beginPath(); g.arc(160, 100, 60, 0, Math.PI * 2); g.fill();
+  const img = new Image();
+  await new Promise(res => { img.onload = res; img.src = c.toDataURL('image/png'); });
+  const loaded = window.__rf.loadExternalMapImage(img);
+  const st = window.__rf.refImageState();
+  const controlsVisible = !document.getElementById('extMapControls').hidden;
+  const histBefore = window.__rf.S.history.length;
+  const landPx = window.__rf.extractExternalMapLand({ threshold: 45, invert: false });
+  const cornerA = window.__rf.landCtx.getImageData(20, 20, 1, 1).data[3];
+  const centerA = window.__rf.landCtx.getImageData(800, 500, 1, 1).data[3];
+  const histAfter = window.__rf.S.history.length;
+  window.__rf.clearExternalMap();
+  const cleared = window.__rf.refImageState() === null && document.getElementById('extMapControls').hidden;
+  return { loaded, st, controlsVisible, landPx, cornerA, centerA, histDelta: histAfter - histBefore, cleared };
+});
+check('FB7 external map loads as tracing overlay (excluded from export by default)', fb7.loaded && fb7.controlsVisible && fb7.st.visible && !fb7.st.includeExport);
+check('FB7 Extract land turns tan island into land mask & blue into sea', fb7.landPx > 50000 && fb7.cornerA === 0 && fb7.centerA > 200 && fb7.histDelta === 1, `landPx=${fb7.landPx} corner=${fb7.cornerA} center=${fb7.centerA}`);
+check('FB7 Remove image clears overlay & hides controls', fb7.cleared);
 
 // FB5
 await page.evaluate(() => { if (typeof backToDashboard === 'function') backToDashboard(); });

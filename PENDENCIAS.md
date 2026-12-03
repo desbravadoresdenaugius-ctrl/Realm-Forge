@@ -286,6 +286,9 @@ Registrado para não ser rediscutido:
   - Colocação cartográfica de rótulos em `lwToEditor()` (`placeLwEditorLabels`) com **0 sobreposições** em ilhas pequenas e continentes (`onda3-packs-labels` 16/16).
   - Build determinístico de fontes em `tools/build.py` (hash por conteúdo SHA-1) e CI em `.github/workflows/ci.yml` executando build check + `cartographer-user` + `onda3-ruler-heightmap` + `onda3-packs-labels`.
 
+- **Funções descartadas definitivamente (não voltam para a lista):**
+  - Grade de Bolhas ("Bubble"), botão "Desenhar Herói" na home e **Mapa de Altura** (Importar/Exportar Heightmap) foram descartados a pedido do usuário. Não precisam mais ser mencionados na documentação ou no planejamento, salvo se o código inativo gerar algum bug.
+
 ---
 
 ## 9. Feedback de usuário (2026-12-03) — análise e plano
@@ -298,11 +301,11 @@ decisão atual se justifica. Esforço: P ≤ 1 h · M ≤ meio dia · G > 1 dia.
 |---|---|---|---|---|
 | FB1 | Rosa dos ventos não reposicionável | **FEITO parcial (2026-12-03):** causa real = só a ferramenta Selecionar arrastava; agora há sliders X/Y, botão "Mover no mapa" (qualquer ferramenta) e cursor de mão no anel. Falta: opção "posição livre" fora da moldura | P→M | Alta |
 | FB2 | Mistura de idiomas | **Defeito** (textos fixos em EN) | M | Alta |
-| FB3 | Critério dos nomes inventados | **Lacuna de explicação + 1 defeito** (nomes repetidos) | M | Média |
-| FB4 | Abas Habilidades / Ajuda / Autoteste | **FEITO (2026-12-03):** só Ajuda no topo; "Feito com" e "Diagnóstico" viraram links discretos no rodapé | P | Alta |
+| FB3 | Critério dos nomes inventados | **Etapa 1 FEITA (2026-12-03):** corrigida repetição de radical/eco em `ptName` e sílabas repetidas em `lwRandName`, assinatura fonética por cultura em PT (`PT_CULTURES`) e explicação do critério no modal de Ajuda. Etapa 2 opcional: seletor de estilo de nomes e travar nome ao regenerar | M | Média |
+| FB4 | Abas Habilidades / Ajuda / Autoteste | **FEITO (2026-12-03):** só Ajuda na home; links "Feito com" / "Diagnóstico" no rodapé e seção técnica `#skillsSection` removidos da visão do usuário | P | Alta |
 | FB5 | Nº de continentes ≠ valor digitado | **Etapa 1 FEITA (2026-12-03):** rótulo "Placas tectônicas" + dica + "Continentes: N" no resumo. Etapa 2 (controle real de continentes) pendente | P + G | Alta |
-| FB6 | Descrever o continente em texto | **Viável offline**, por regras | G | Média |
-| FB7 | Abrir mapa externo para editar | **Viável** (imagem como base/decalque) | M | Média |
+| FB6 | Descrever o continente em texto | **Decidido: Opção A** (chave gratuita do próprio usuário — Gemini padrão, Groq/OpenRouter opcionais — com fallback offline por regras). Pendente implementação | G | Média |
+| FB7 | Abrir mapa externo para editar | **FEITO (2026-12-03):** "Abrir mapa externo" na aba Cena com modo Decalque (opacidade, liga/desliga, fora da exportação por padrão) e modo Extrair terra (limiar mar/terra, inverter, Undo) | M | Média |
 
 ### FB1 — Posicionar a rosa livremente
 - **Diagnóstico:** `compassHit()` (`src/interaction.js`) só aceita o arrasto no *anel*
@@ -382,13 +385,10 @@ decisão atual se justifica. Esforço: P ≤ 1 h · M ≤ meio dia · G > 1 dia.
 - **Fora de escopo agora:** LLM com chave própria do usuário (quebra o "offline").
 
 ### FB7 — Abrir mapa externo
-- **Hoje:** só `Load JSON`, formato próprio. A importação de mapa de altura foi
-  **retirada a pedido** (símbolica e pouco clara) — este item não a ressuscita.
-- **Proposta:** "Abrir imagem de mapa" em dois modos: (a) **Decalque** — a imagem
-  vira camada de referência com opacidade, e o usuário desenha por cima com as
-  ferramentas normais (mais simples e previsível); (b) **Extrair terra** — limiar
-  mar/terra com prévia ao vivo, gerando máscara editável. Formatos de outros
-  programas (ex.: Azgaar) ficam para depois.
+- **Implementado (2026-12-03):** "Abrir mapa externo" na aba Cena com dois modos:
+  (a) **Decalque** — a imagem vira camada de referência sobre o mapa com opacidade ajustável e fora da exportação por padrão;
+  (b) **Extrair terra** — converte a imagem em máscara editável de terra/mar com limiar ajustável, opção Inverter e Undo completo.
+  Formatos de outros programas (ex.: Azgaar) ficam para depois.
 
 ### Ordem sugerida
 FB4 → FB5 (etapa 1) → FB1 → FB2 → FB3 → FB7 → FB6 → FB5 (etapa 2).

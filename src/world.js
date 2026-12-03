@@ -839,6 +839,10 @@ window.__rf = { S, spriteImages, spriteSource, spriteHiRes, customSprites, stamp
   importStampPack: (raw)=> typeof importStampPack==='function' ? importStampPack(raw) : Promise.resolve({ imported:0, ids:[], error:true }),
   exportStylePreset: (o)=> typeof exportStylePreset==='function' ? exportStylePreset(o) : null,
   importStylePreset: (raw)=> typeof importStylePreset==='function' ? importStylePreset(raw) : false,
+  loadExternalMapImage: (img)=> typeof loadExternalMapImage==='function' ? loadExternalMapImage(img) : false,
+  extractExternalMapLand: (o)=> typeof extractExternalMapLand==='function' ? extractExternalMapLand(o) : false,
+  clearExternalMap: ()=> typeof clearExternalMap==='function' && clearExternalMap(),
+  refImageState: ()=> S.refImage ? { visible: !!S.refImage.visible, opacity: S.refImage.opacity, includeExport: !!S.refImage.includeExport, w: S.refImage.img?.width||0, h: S.refImage.img?.height||0 } : null,
   lwExportStyledMap: (v, o)=> typeof lwExportStyledMap==='function' ? lwExportStyledMap(v, o) : null,
   get overlayCanvas(){ return overlayCanvas; },
   get lightCtx(){return lightCtx}, get shadeCtx(){return shadeCtx}, get landCtx(){return landCtx}, get terrainCtx(){return terrainCtx} };
@@ -951,7 +955,7 @@ function lwRandName(lang, r){
      lang.js (stem + ending) instead of stacked syllables, which produce
      "Frebupore" when poured through Portuguese vowels. The seed still decides
      everything else, so the same world read in English keeps its old names. */
-  if(typeof getLang === 'function' && getLang() === 'pt' && typeof ptName === 'function') return ptName(r);
+  if(typeof getLang === 'function' && getLang() === 'pt' && typeof ptName === 'function') return ptName(r, lang);
   const L=LANGS[lang%LANGS.length];
   const T=lwTheme();
   // the theme's own syllables are mixed into the language pool, so names sit
@@ -961,10 +965,22 @@ function lwRandName(lang, r){
   // base list and all worlds read alike.
   const syl = r()<0.72 ? T.syl : L.syl;
   const suf = r()<0.6 ? T.suf : L.suf;
-  let n=syl[Math.floor(r()*syl.length)];
-  n+=syl[Math.floor(r()*syl.length)].toLowerCase();
-  if(r()<0.6) n+=syl[Math.floor(r()*syl.length)].toLowerCase();
-  n+=suf[Math.floor(r()*suf.length)];
+  const pickDistinct = (pool, prev) => {
+    let v = pool[Math.floor(r()*pool.length)];
+    for(let k=0; k<6 && v.toLowerCase()===prev; k++) v = pool[Math.floor(r()*pool.length)];
+    return v;
+  };
+  let s1 = syl[Math.floor(r()*syl.length)];
+  let s2 = pickDistinct(syl, s1.toLowerCase());
+  let n = s1 + s2.toLowerCase();
+  let last = s2.toLowerCase();
+  if(r()<0.6){
+    const s3 = pickDistinct(syl, last);
+    n += s3.toLowerCase();
+    last = s3.toLowerCase();
+  }
+  const sf = pickDistinct(suf, last);
+  n += sf;
   return n.charAt(0).toUpperCase()+n.slice(1);
 }
 function lwThemeRealm(){ const w=lwTheme().words.realm; return w[Math.floor(Math.random()*w.length)]; }

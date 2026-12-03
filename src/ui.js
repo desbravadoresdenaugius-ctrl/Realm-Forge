@@ -906,6 +906,117 @@ function importHeightmapImage(img, seaOverride){
   });
 }
 
+/* ---------- External Map Image: Tracing Overlay & Land Extraction (FB7) ---------- */
+function syncExtMapUI(){
+  const box = document.getElementById('extMapControls');
+  const r = S.refImage;
+  if(box) box.hidden = !(r && r.img);
+  if(!r) return;
+  const sh = document.getElementById('extMapShow');
+  if(sh) sh.checked = !!r.visible;
+  const op = document.getElementById('extMapOpacity'), opv = document.getElementById('extMapOpacityVal');
+  const pct = Math.round((r.opacity ?? 0.45) * 100);
+  if(op) op.value = pct;
+  if(opv) opv.textContent = pct;
+  const ex = document.getElementById('extMapExport');
+  if(ex) ex.checked = !!r.includeExport;
+}
+function loadExternalMapImage(img){
+  if(!img || !img.width || !img.height){ toast(t('toast.k.extmap_invalid')); return false; }
+  S.refImage = {
+    img,
+    visible: true,
+    opacity: (Number(document.getElementById('extMapOpacity')?.value) || 45) / 100,
+    includeExport: !!document.getElementById('extMapExport')?.checked
+  };
+  syncExtMapUI();
+  render();
+  toast(t('toast.k.extmap_loaded'));
+  return true;
+}
+function clearExternalMap(){
+  S.refImage = null;
+  syncExtMapUI();
+  render();
+  toast(t('toast.k.extmap_removed'));
+}
+function extractExternalMapLand(opts){
+  const r = S.refImage;
+  if(!r || !r.img) return false;
+  const o = opts || {};
+  const thresh = (typeof o.threshold === 'number' ? o.threshold : (Number(document.getElementById('extMapThresh')?.value) || 50)) / 100;
+  const invert = typeof o.invert === 'boolean' ? o.invert : !!document.getElementById('extMapInvert')?.checked;
+  const tmp = makeCanvas(W, H), tg = tmp.getContext('2d');
+  tg.clearRect(0, 0, W, H);
+  const img = r.img;
+  const sc = Math.min(W / img.width, H / img.height);
+  const dw = img.width * sc, dh = img.height * sc;
+  const dx = (W - dw) / 2, dy = (H - dh) / 2;
+  tg.drawImage(img, dx, dy, dw, dh);
+  const src = tg.getImageData(0, 0, W, H).data;
+  const out = landCtx.createImageData(W, H);
+  const dst = out.data;
+  let landPx = 0;
+  for(let i = 0; i < src.length; i += 4){
+    const a = src[i + 3];
+    if(a < 32) continue;
+    const R = src[i], G = src[i + 1], B = src[i + 2];
+    const lum = (0.299 * R + 0.587 * G + 0.114 * B) / 255;
+    const blueDom = (B - Math.max(R, G)) / 255;
+    const isBlueWater = blueDom > 0.08;
+    const isLand = invert ? (!isBlueWater && lum < thresh) : (!isBlueWater && lum >= thresh);
+    if(isLand){
+      dst[i] = 255; dst[i + 1] = 255; dst[i + 2] = 255; dst[i + 3] = 255;
+      landPx++;
+    }
+  }
+  landCtx.clearRect(0, 0, W, H);
+  landCtx.putImageData(out, 0, 0);
+  terrainCtx.clearRect(0, 0, W, H);
+  terrainCtx.save();
+  terrainCtx.fillStyle = activeStyle().land;
+  terrainCtx.fillRect(0, 0, W, H);
+  terrainCtx.globalCompositeOperation = 'destination-in';
+  terrainCtx.drawImage(landCtx.canvas, 0, 0);
+  terrainCtx.restore();
+  if(typeof paintWater === 'function') paintWater();
+  render();
+  pushHistory();
+  toast(t('toast.k.extmap_extracted'));
+  return landPx;
+}
+{
+  const inp = document.getElementById('importExtMapInput');
+  if(inp) inp.addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => loadExternalMapImage(img);
+      img.onerror = () => toast(t('toast.k.extmap_invalid'));
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+  const sh = document.getElementById('extMapShow');
+  if(sh) sh.addEventListener('change', e => { if(S.refImage){ S.refImage.visible = e.target.checked; render(); } });
+  const op = document.getElementById('extMapOpacity');
+  if(op) op.addEventListener('input', e => {
+    document.getElementById('extMapOpacityVal').textContent = e.target.value;
+    if(S.refImage){ S.refImage.opacity = +e.target.value / 100; render(); }
+  });
+  const ex = document.getElementById('extMapExport');
+  if(ex) ex.addEventListener('change', e => { if(S.refImage) S.refImage.includeExport = e.target.checked; });
+  const th = document.getElementById('extMapThresh');
+  if(th) th.addEventListener('input', e => { document.getElementById('extMapThreshVal').textContent = e.target.value; });
+  const btnEx = document.getElementById('extMapExtractBtn');
+  if(btnEx) btnEx.addEventListener('click', () => extractExternalMapLand());
+  const btnCl = document.getElementById('extMapClearBtn');
+  if(btnCl) btnCl.addEventListener('click', () => clearExternalMap());
+}
+
 /* ---------- Style Presets (Onda 3 part 2) ---------- */
 const _HEX6_RE = /^#[0-9a-f]{6}$/i;
 function exportStylePreset(opts){

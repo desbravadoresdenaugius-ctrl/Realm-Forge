@@ -3319,3 +3319,10 @@ de idioma não é um gerador.
 - FB5 (etapa 1): "Continentes" renomeado para "Placas tectônicas"; resumo mostra "Continentes: N" detectados.
 - Novo teste `feedback-cheap-test.mjs` (9/9) no CI; `lang`/`doors` ajustados.
 - FB6: análise de IA gratuita registrada em PENDENCIAS.md.
+
+## FB4 (limpeza final), FB3 (nomes) e FB7 (abrir mapa externo) (2026-12-03)
+- **FB4:** removidos da visão do usuário os links "Feito com" / "Diagnóstico" no rodapé e a seção técnica `#skillsSection` na home (os testes continuam via Playwright/CLI).
+- **FB3:** corrigida repetição de radical/eco em `ptName()` (ex.: "Odemirodemiro") e sílabas consecutivas repetidas em `lwRandName()`; cada cultura em PT agora tem assinatura fonética própria (`PT_CULTURES`); explicação do critério de nomes adicionada no modal de Ajuda (EN + PT-BR).
+- **FB7:** adicionada opção "Abrir mapa externo" na aba Cena com camada de **Decalque** (liga/desliga, opacidade, excluída da exportação por padrão) e **Extrair terra** (limiar mar/terra, inverter, com Undo).
+- **FB6 e Docs:** registrada escolha da Opção A (IA gratuita com chave do usuário + fallback por regras) e descarte definitivo do mapa de altura em `PENDENCIAS.md`.
+- Testes: `feedback-cheap` 15/15, `lang` 44/44, `a11y` 31/31.

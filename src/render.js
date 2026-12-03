@@ -69,6 +69,19 @@ function drawLayers(g){
     if(shadeC){ g.globalCompositeOperation='multiply'; g.drawImage(shadeC,0,0); }
     g.restore();
   }
+  if(S.refImage && S.refImage.img && S.refImage.visible){
+    const isExport = (typeof ctx !== 'undefined' && g !== ctx);
+    if(!isExport || S.refImage.includeExport){
+      const img = S.refImage.img;
+      const sc = Math.min(W / img.width, H / img.height);
+      const dw = img.width * sc, dh = img.height * sc;
+      const dx = (W - dw) / 2, dy = (H - dh) / 2;
+      g.save();
+      g.globalAlpha = Math.max(0.05, Math.min(1, S.refImage.opacity ?? 0.45));
+      g.drawImage(img, dx, dy, dw, dh);
+      g.restore();
+    }
+  }
   drawAgedOverlay(g);
 }
 /* Rivers ride on the Water layer but are drawn above the land it sits under,

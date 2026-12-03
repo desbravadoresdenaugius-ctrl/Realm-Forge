@@ -98,11 +98,11 @@ const overflow = await page.evaluate(() => {
 check('nothing on the home overflows a 1500 px viewport', overflow.length === 0, overflow.join(', '));
 
 /* ------------------------------------------------------------- the modals ---- */
-console.log('\n— The three modals open and close —');
-for (const [label, modal] of [['Built with', 'skillsModal'], ['Help', 'helpModal'], ['Self-test', 'testModal']]) {
+console.log('\n— The Help modal opens and closes —');
+for (const [label, modal] of [['Help', 'helpModal']]) {
   await goHome();
-  await page.click(`${label === 'Help' ? 'button' : 'footer a'}:has-text("${label}")`);
-  await page.waitForTimeout(label.includes('Self-test') ? 1600 : 500);
+  await page.click(`button:has-text("${label}")`);
+  await page.waitForTimeout(500);
   const open = await page.evaluate(id => document.getElementById(id).classList.contains('open'), modal);
   check(`"${label}" opens ${modal}`, open === true);
   // and Escape closes it

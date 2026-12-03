@@ -513,22 +513,48 @@ try {
    join never produces "aa" or "eia" by accident. */
 const PT_STEM = ['Savelh','Corv','Mirel','Port','Barroc','Gav','Queir','Tav','Mont','Alvor','Castel','Font','Serr','Camp','Ribei','Estrel','Far','Luz','Marinh','Vilh','Redond','Granh','Torr','Prad','Avel','Siqueir','Fregues','Orvalh','Pedralh','Curvalh','Espinh','Zambuj','Alandr','Borb','Cerdeir','Douro','Fal','Figueir','Galeg','Junc','Louz','Maced','Noronh','Oliveir','Pereir','Quaresm','Rosmaninh','Sout','Tom','Val','Xav','Azeiteir','Bragan','Caminh','Dur','Ermid','Ferrei','Guimar','Herv','Lameir','Mend','Neiv','Odemir','Pinheir','Queim','Resend','Salv','Tavare','Urr','Vasc','Zebr'];
 const PT_END = ['a','o','as','os','al','ais','ão','ões','inha','inho','ada','ado','edo','eda','eira','eiro','ela','elo','ense','ana','ânia','ura','agem','il','ilha','ume'];
+/* Per-culture phonetic clusters (FB3): each culture favors a coherent subset of
+   stems and endings so places belonging to the same people share an accent. */
+const PT_CULTURES = [
+  { stems:['Marinh','Port','Far','Ribei','Avel','Douro','Neiv','Luz','Salv','Vasc','Galeg','Fal','Alandr','Caminh'], ends:['eira','eiro','ilha','inha','inho','al','a','o','agem'] },
+  { stems:['Serr','Mont','Pedralh','Barroc','Castel','Torr','Bragan','Dur','Redond','Granh','Ferrei','Maced','Tom'], ends:['edo','eda','al','ão','ões','ura','o','os','a'] },
+  { stems:['Camp','Prad','Val','Font','Oliveir','Pinheir','Sout','Herv','Azeiteir','Pereir','Ermid','Fregues','Quaresm'], ends:['ada','ado','ela','elo','al','ais','a','as','eira'] },
+  { stems:['Alvor','Estrel','Mirel','Savelh','Guimar','Noronh','Tavare','Vilh','Siqueir','Resend','Mend','Odemir','Borb'], ends:['ânia','ana','ense','il','a','o','eira','ela'] },
+  { stems:['Corv','Espinh','Zambuj','Queim','Curvalh','Urr','Zebr','Xav','Gav','Queir','Tav','Barroc','Dur'], ends:['ão','ões','ume','agem','os','as','edo','o'] },
+  { stems:['Figueir','Cerdeir','Lameir','Orvalh','Junc','Louz','Rosmaninh','Ribei','Font','Avel','Pinheir','Sout','Val'], ends:['eira','eiro','inha','inho','ais','al','edo','a'] }
+];
 /* Two stems only join cleanly when the first one ENDS in a vowel and the second
    does not double it: "Siqueira" + "Brandão" works, "Torres" + "Resende" gives
    "Torrresend". So the pair is filtered, not patched after the fact — fixing a
    name with a regex is how you get "Caminhão" out of "Caminho" + "ão". */
-function ptName(r){
+function ptName(r, lang){
   const endsVowel = s => /[aeiouáéíóúâêôãõ]$/i.test(s);
   const startsVowel = s => /^[aeiouáéíóúâêôãõ]/i.test(s);
-  let stem = PT_STEM[Math.floor(r()*PT_STEM.length)];
-  if(r() < 0.28){
+  const cluster = (typeof lang === 'number' && isFinite(lang)) ? PT_CULTURES[Math.abs(lang) % PT_CULTURES.length] : null;
+  const pickStem = () => (cluster && r() < 0.8) ? cluster.stems[Math.floor(r()*cluster.stems.length)] : PT_STEM[Math.floor(r()*PT_STEM.length)];
+  const pickEnd = () => (cluster && r() < 0.8) ? cluster.ends[Math.floor(r()*cluster.ends.length)] : PT_END[Math.floor(r()*PT_END.length)];
+  let stem = pickStem();
+  if(r() < 0.24){
+    const sLow = stem.toLowerCase();
     for(let t=0; t<12; t++){
-      const two = PT_STEM[Math.floor(r()*PT_STEM.length)];
+      const two = pickStem();
+      const tLow = two.toLowerCase();
+      // Never repeat the same stem or share a 4-char prefix (prevents "Odemirodemiro").
+      if(tLow === sLow || sLow.includes(tLow) || tLow.includes(sLow) || (sLow.length >= 4 && tLow.startsWith(sLow.slice(0,4)))) continue;
       // the join is clean when exactly one of the two sides is a vowel boundary
-      if(endsVowel(stem) !== startsVowel(two)){ stem = stem + two.toLowerCase(); break; }
+      if(endsVowel(stem) !== startsVowel(two)){ stem = stem + tLow; break; }
     }
   }
-  let n = stem + PT_END[Math.floor(r()*PT_END.length)];
+  let end = pickEnd();
+  // Avoid echoing the end of the stem in the ending (e.g. "Vilhilha", "Oliveireira").
+  const stLow = stem.toLowerCase();
+  for(let t=0; t<8; t++){
+    const eLow = end.toLowerCase();
+    const echo = (eLow.length >= 3 && stLow.endsWith(eLow.slice(0, 3))) || (eLow.length >= 4 && stLow.endsWith(eLow.slice(1, 4)));
+    if(!echo) break;
+    end = pickEnd();
+  }
+  let n = stem + end;
   // one collision only, and only where it is a geminate the language allows
   n = n.replace(/([aeiouáéíóúâêôãõ])\1+/gi, '$1');
   // "Caminhão" is a word, not a myth: -inho/-ão stems keep their own vowel
@@ -715,6 +741,12 @@ T['toast.k.pixel_sprite_saved_click_the_map_t'] = { en: 'Pixel sprite saved, cli
 T['toast.k.random_world_generated_edit_it_fre'] = { en: 'Random world generated, edit it freely!', pt: 'Mundo sorteado, edite à vontade!' };
 T['toast.k.label_removed_ctrl_z_brings_it_bac'] = { en: 'Label removed — Ctrl+Z brings it back', pt: 'Rótulo removido — Ctrl+Z traz de volta' };
 T['toast.k.line_removed_ctrl_z_brings_it_back'] = { en: 'Line removed — Ctrl+Z brings it back', pt: 'Linha removida — Ctrl+Z traz de volta' };
+T['help.naming.title'] = { en: 'How names are invented:', pt: 'Como os nomes são gerados:' };
+T['help.naming.body']  = { en: 'each culture has its own phonetic signature (stems and endings) combined deterministically from the world seed, so the same seed always reproduces the same names.', pt: 'cada povo tem sua própria assinatura sonora (radicais e terminações) combinados de forma determinística a partir da seed do mundo, assim a mesma seed sempre reproduz os mesmos nomes.' };
+T['toast.k.extmap_loaded']    = { en: 'External map loaded as tracing overlay', pt: 'Mapa externo carregado como camada de decalque' };
+T['toast.k.extmap_invalid']   = { en: 'Could not read that image file', pt: 'Não foi possível ler esse arquivo de imagem' };
+T['toast.k.extmap_extracted'] = { en: 'Land mask extracted from external map', pt: 'Máscara de terra extraída do mapa externo' };
+T['toast.k.extmap_removed']   = { en: 'External map overlay removed', pt: 'Camada de mapa externo removida' };
 T['toast.k.compass_move_armed'] = { en: 'Drag anywhere on the map to place the compass', pt: 'Arraste em qualquer ponto do mapa para posicionar a rosa dos ventos' };
 T['toast.k.compass_moved_to_the_open_sea'] = { en: 'Compass moved to the open sea', pt: 'Rosa dos ventos movida para o mar aberto' };
 T['toast.k.no_autosave_draft_to_restore'] = { en: 'No autosave draft to restore', pt: 'Não há rascunho para restaurar' };
@@ -862,7 +894,15 @@ Object.assign(UI_TEXT, {
   'Export Pack':'Exportar pacote',
   'Import Pack':'Importar pacote',
   'Export Preset':'Exportar preset',
-  'Import Preset':'Importar preset'
+  'Import Preset':'Importar preset',
+  'Open external map':'Abrir mapa externo',
+  'Show tracing overlay':'Mostrar camada de decalque',
+  'Overlay opacity:':'Opacidade do decalque:',
+  'Include in export':'Incluir na exportação',
+  'Land/sea threshold:':'Limiar terra/mar:',
+  'Invert (dark = land)':'Inverter (escuro = terra)',
+  'Extract land':'Extrair terra',
+  'Remove image':'Remover imagem'
 });
 T['toast.k.heightmap_imported'] = { en:'Heightmap imported — coastline & relief sculpted', pt:'Mapa de altura importado — litoral e relevo esculpidos' };
 T['toast.k.heightmap_invalid']  = { en:'That file could not be read as a heightmap image', pt:'Não foi possível ler esse arquivo como imagem de mapa de altura' };
@@ -2780,6 +2820,19 @@ function drawLayers(g){
     if(lightC){ g.globalCompositeOperation='screen';   g.drawImage(lightC,0,0); }
     if(shadeC){ g.globalCompositeOperation='multiply'; g.drawImage(shadeC,0,0); }
     g.restore();
+  }
+  if(S.refImage && S.refImage.img && S.refImage.visible){
+    const isExport = (typeof ctx !== 'undefined' && g !== ctx);
+    if(!isExport || S.refImage.includeExport){
+      const img = S.refImage.img;
+      const sc = Math.min(W / img.width, H / img.height);
+      const dw = img.width * sc, dh = img.height * sc;
+      const dx = (W - dw) / 2, dy = (H - dh) / 2;
+      g.save();
+      g.globalAlpha = Math.max(0.05, Math.min(1, S.refImage.opacity ?? 0.45));
+      g.drawImage(img, dx, dy, dw, dh);
+      g.restore();
+    }
   }
   drawAgedOverlay(g);
 }
