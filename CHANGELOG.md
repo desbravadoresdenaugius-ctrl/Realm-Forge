@@ -6,6 +6,13 @@
 
 ## 2026-12-03
 
+### Continentes exatos (FB5/FB6) + correções finais de PT-BR (Home, Living World e atalho `?`)
+- **Continentes exatos (`src/livingworld.js`):** quando *Continentes alvo* (`1–6`) está definido (direto ou via *Descrever seu mundo*), o gerador agora cria K domos continentais orgânicos separados por estreitos oceânicos, eliminando o conflito com as placas tectônicas de Voronoi (verificado com `K=2 → 2` e `K=3 → 3`).
+- **Home — Lançar dados (`src/world.js`):** traduzidos `rollSeed`, `rollCount` e `rollHint` (`roll.seed`, `roll.first`, `roll.count`, `roll.after`).
+- **Living World inicial (`src/livingworld.js`):** traduzidas a mensagem do canvas inicial (`lw.canvas.ready`) e a mensagem de cancelamento (`lw.cancelled`).
+- **Atalho `?` (`src/lang.js`):** corrigida tradução de `"This sheet"` de `"Esta folha"` para `"Ajuda e atalhos"`.
+- **Testes:** `feedback-cheap` 24/24, `no-english-pt` 4/4.
+
 ### FB3b (estilo/trava de nomes), UX1 (paleta visual), R4 (proxy de IA) e descarte de R1/R2
 - **FB3b:** seletor *Estilo de nomes* (`#lwNameStyle`) em `lwRandName()` + botão de trava (`#lwNameLock`) no nome do mundo no Living World.
 - **UX1:** seção *Paleta personalizada* (`#paletteBox`) na aba Cena com 4 seletores de cor (*Água rasa*, *Água média*, *Mar profundo*, *Moldura*) + *Restaurar paleta*, sincronizados com `activeStyle()`, Presets e Undo/Redo.

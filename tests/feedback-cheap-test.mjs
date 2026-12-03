@@ -178,11 +178,20 @@ await page.waitForFunction((prev) => window.LW && LW.genSeq > prev, seqBefore, {
 const fb6Applied = await page.evaluate(() => ({
   target: +document.getElementById('lwTargetCont').value,
   cult: +document.getElementById('lwCult').value,
-  chips: document.querySelectorAll('#lwDescChips .badge').length
+  chips: document.querySelectorAll('#lwDescChips .badge').length,
+  detected: lwCountContinents()
 }));
-check('FB6 Interpret & Generate updates controls, renders chips and builds world',
-  fb6Applied.target === 2 && fb6Applied.cult === 3 && fb6Applied.chips >= 3,
+check('FB6 Interpret & Generate updates controls, renders chips and produces exact 2 continents',
+  fb6Applied.target === 2 && fb6Applied.cult === 3 && fb6Applied.chips >= 3 && fb6Applied.detected === 2,
   JSON.stringify(fb6Applied));
+
+// FB5 exact count check for K=3 (independent of tectonic plates slider)
+const seq3 = await page.evaluate(() => LW.genSeq);
+await page.selectOption('#lwTargetCont', '3');
+await page.click('#lwGenerateBtn');
+await page.waitForFunction((prev) => window.LW && LW.genSeq > prev, seq3, { timeout: 90000 });
+const k3 = await page.evaluate(() => lwCountContinents());
+check('FB5 targetContinents=3 produces exactly 3 continents', k3 === 3, 'detected=' + k3);
 
 // FB6b — clicking a chip removes that trait
 await page.click('#lwDescChips button[data-chip-key="targetContinents"]');
@@ -194,16 +203,18 @@ check('FB6b clicking a chip removes it and resets target continents',
   fb6AfterRemove.target === 0 && fb6AfterRemove.chips === fb6Applied.chips - 1,
   JSON.stringify(fb6AfterRemove));
 
-// FB2 — PT-BR progress messages and theme words
+// FB2 — PT-BR progress messages, theme words, canvas ready & roll strings
 const fb2 = await page.evaluate(() => {
   setLang('pt');
   const prog = t('lw.prog.plates');
   const realm = lwThemeRealm();
+  const ready = t('lw.canvas.ready');
+  const rollAfter = t('roll.after');
   setLang('en');
-  return { prog, realm };
+  return { prog, realm, ready, rollAfter };
 });
-check('FB2 Living World progress & theme words localize to PT-BR',
-  /^Etapa 1\/10/.test(fb2.prog) && !/^(Kingdom|Duchy|Realm|March|Jarldom)$/.test(fb2.realm),
+check('FB2 Living World progress, canvas ready, theme & roll strings localize to PT-BR',
+  /^Etapa 1\/10/.test(fb2.prog) && !/^(Kingdom|Duchy|Realm|March|Jarldom)$/.test(fb2.realm) && /Configure o mundo/.test(fb2.ready) && /Não era o litoral/.test(fb2.rollAfter),
   JSON.stringify(fb2));
 
 check('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '));

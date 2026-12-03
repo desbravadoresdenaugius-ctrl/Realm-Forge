@@ -5,7 +5,7 @@
   This file is generated. Edit src/*.js and src/style.css, then run
   `python3 tools/build.py`. Changes made here are overwritten.
 
-  Built from 22 modules, 712 KB of source.
+  Built from 22 modules, 716 KB of source.
 -->
 
 <html lang="en">
@@ -2689,6 +2689,12 @@ T['lw.namestyle.arcane'] = { en: 'Arcane / Mystic', pt: 'Arcano / Místico' };
 T['lw.desc.aiproxy']     = { en: 'Custom AI Proxy URL (no key)', pt: 'URL de Proxy de IA (sem chave)' };
 T['lw.desc.proxyph']     = { en: 'https://your-worker.workers.dev/describe', pt: 'https://seu-worker.workers.dev/describe' };
 T['lw.desc.keyph']       = { en: 'Paste your API key (stored only in this browser)', pt: 'Cole sua chave de API (salva apenas neste navegador)' };
+T['roll.seed']           = { en: 'seed {seed}', pt: 'semente {seed}' };
+T['roll.first']          = { en: 'first roll', pt: 'primeiro sorteio' };
+T['roll.count']          = { en: '{n} rolls', pt: '{n} sorteios' };
+T['roll.after']          = { en: 'Not the coast you wanted? Roll again, hold the dice down, or keep this one and edit it.', pt: 'Não era o litoral que você queria? Lance novamente, segure o botão ou mantenha este mapa para editar.' };
+T['lw.canvas.ready']     = { en: 'Configure a world, then press Generate', pt: 'Configure o mundo e clique em Gerar' };
+T['lw.cancelled']        = { en: 'Cancelled — the world was not finished. Press Generate to start again.', pt: 'Cancelado — o mundo não foi concluído. Clique em Gerar para recomeçar.' };
 T['toast.k.desc_empty']       = { en: 'Write a short description of your world first', pt: 'Escreva uma breve descrição do seu mundo primeiro' };
 T['toast.k.desc_nothing']     = { en: 'No known terms matched — try words like continents, archipelago, mountains north, desert, 4 peoples', pt: 'Nenhum termo reconhecido — tente palavras como continentes, arquipélago, montanhas ao norte, deserto, 4 povos' };
 T['toast.k.desc_applied']     = { en: 'Applied {n} traits from your description', pt: '{n} características aplicadas a partir da descrição' };
@@ -2760,7 +2766,7 @@ const UI_TEXT = {
   'Show grid':'Exibir grade','Grid shape':'Formato da grade','Square':'Quadrado','Diamond (45° rhombus)':'Losango (45°)','Hexagon':'Hexágono','Bubble (round)':'Bolhas (redondas)','Grid size':'Tamanho da grade','The grid is a guide, not ink: it never exports. Turn on Show grid, pick the cell shape and drag the size to fit the scale of your world.':'A grade é uma guia, não tinta: nunca aparece na exportação. Ative Exibir grade, escolha o formato das células e ajuste o tamanho à escala do mundo.',
   'Pan moves the view. Drag anywhere on the map to slide it, scroll to zoom at the pointer, and double-click to fit the whole sheet back in the window.':'Mover desloca a visualização. Arraste o mapa para movê-lo, role para aproximar no ponteiro e dê dois cliques para ajustar a folha à janela.','Fit to window':'Ajustar à janela','Reset zoom':'Redefinir zoom','Shortcuts':'Atalhos','Scroll':'Rolar','Zoom at pointer':'Zoom no ponteiro','Dbl-click':'Dois cliques',
   'Select moves what is already on the map. Click a stamp or a label to pick it up, drag to move it, and the arrows nudge it one pixel at a time.':'Selecionar move o que já está no mapa. Clique numa estampa ou num rótulo para selecioná-lo; arraste para mover ou use as setas para deslocar um pixel.',
-  'Map element':'Elemento do mapa','Stamp options':'Opções da estampa','Shape options':'Opções da forma','Scroll over a stamp to resize it, or press Delete to remove the selection.':'Role sobre uma estampa para redimensioná-la ou pressione Delete para remover a seleção.','On the selected stamp':'Na estampa selecionada','Right-click':'Clique direito','Every verb on it':'Todas as ações','Lock / unlock':'Travar / destravar','Rename':'Renomear','Add to the selection':'Adicionar à seleção','Marquee':'Seleção retangular','Tools':'Ferramentas','Land':'Terra','Move view':'Mover visualização','This sheet':'Esta folha',
+  'Map element':'Elemento do mapa','Stamp options':'Opções da estampa','Shape options':'Opções da forma','Scroll over a stamp to resize it, or press Delete to remove the selection.':'Role sobre uma estampa para redimensioná-la ou pressione Delete para remover a seleção.','On the selected stamp':'Na estampa selecionada','Right-click':'Clique direito','Every verb on it':'Todas as ações','Lock / unlock':'Travar / destravar','Rename':'Renomear','Add to the selection':'Adicionar à seleção','Marquee':'Seleção retangular','Tools':'Ferramentas','Land':'Terra','Move view':'Mover visualização','This sheet':'Ajuda e atalhos',
   'Light & Shadow':'Luz e sombra','Open':'Visível','Blend':'Mesclagem','Normal':'Normal','Multiply':'Multiplicar','Screen':'Tela','Overlay':'Sobrepor','Darken':'Escurecer','Filter':'Filtro','None':'Nenhum','Sepia':'Sépia','Grayscale':'Escala de cinza','Vintage':'Antigo','Cold':'Frio','Warm':'Quente','Inky':'Tinta','Faded':'Desbotado','Soft blur':'Desfoque suave','Night':'Noite','Labels':'Rótulos','Rivers & Roads':'Rios e estradas','Land & Terrain':'Terra e terreno','Water':'Água','+ Add layer':'+ Adicionar camada','Drag to reorder. Click a layer to select it, then set opacity and blending.':'Arraste para reordenar. Clique numa camada para selecioná-la e ajuste opacidade e mesclagem.',
   'Objects':'Objetos','Everything':'Tudo','Stamps':'Estampas','Roads & rivers':'Estradas e rios','Nothing on the map yet. Pick a tool and click the map.':'Ainda não há nada no mapa. Escolha uma ferramenta e clique no mapa.',
   'Frame':'Moldura','Gold — warm paper, scroll corners':'Dourada — papel quente, cantos enrolados','Ink — narrow, printed, corner ticks':'Tinta — estreita, impressa, cantos marcados','Plate mark — wide cream, fine double rule':'Prancha — creme larga, filete duplo','None — the map runs to the edge':'Nenhuma — o mapa vai até a borda','Choose a frame to set the paper margin as well as the rules — your drawing area changes with it.':'Escolha uma moldura para definir as margens do papel e os filetes — a área de desenho também muda.',
@@ -11479,9 +11485,9 @@ const Roller = {
     };
     S.style = prevStyle; S.silent = prevSilent;
     this.count++;
-    document.getElementById('rollSeed').textContent = 'seed ' + s;
+    document.getElementById('rollSeed').textContent = t('roll.seed', { seed: s });
     document.getElementById('rollCount').textContent =
-      this.count === 1 ? 'first roll' : this.count + ' rolls';
+      this.count === 1 ? t('roll.first') : t('roll.count', { n: this.count });
     const facts = document.getElementById('rollFacts');
     facts.hidden = false;
     document.getElementById('factSeed').textContent = s;
@@ -11489,8 +11495,7 @@ const Roller = {
     document.getElementById('factRivers').textContent = this.last.rivers;
     document.getElementById('factTowns').textContent = this.last.towns;
     document.getElementById('rollKeepBtn').disabled = false;
-    document.getElementById('rollHint').textContent =
-      'Not the coast you wanted? Roll again, hold the dice down, or keep this one and edit it.';
+    document.getElementById('rollHint').textContent = t('roll.after');
     this.busy = false;
   },
   keep(){
@@ -12221,7 +12226,7 @@ function lwCancel(){
   document.querySelectorAll('#lwStages .stage-row').forEach(r => r.classList.remove('running','done'));
   lwSetStage('final', null);
   const st = document.getElementById('lwStatus');
-  if(st) st.textContent = 'Cancelled — the world was not finished. Press Generate to start again.';
+  if(st) st.textContent = t('lw.cancelled');
   const pr = document.getElementById('lwProgress');
   if(pr) pr.style.width = '0%';
   return true;
@@ -12252,7 +12257,7 @@ async function lwGenerate(){
     lwSetStage('final', null);
     document.querySelectorAll('#lwStages .stage-row').forEach(r => r.classList.remove('running','done'));
     const st = document.getElementById('lwStatus');
-    if(st) st.textContent = 'Cancelled — the world was not finished. Press Generate to start again.';
+    if(st) st.textContent = t('lw.cancelled');
     const pr = document.getElementById('lwProgress');
     if(pr) pr.style.width = '0%';
   };
@@ -12368,31 +12373,83 @@ async function lwGenerate(){
       raw[lwIdx(x,y)]=v; if(v<mn)mn=v; if(v>mx)mx=v;
     }
     for(let i=0;i<GN;i++) LW.height[i]=(raw[i]-mn)/(mx-mn);
-    // FB6: optional shape mask (cshape, ring, twin, continent, archipelago) & directional relief
-    if((cfg.shape&&cfg.shape!=='normal') || (cfg.reliefDir&&cfg.reliefDir!=='none')){
+    // FB5 etapa 2 + FB6: when targetContinents (1..6) is set (and not archipelago),
+    // synthesize K well-separated organic continental domes with FBM coastlines and
+    // guaranteed oceanic straits so tectonic plates / noise never merge or invent extra continents.
+    if(cfg.targetContinents > 0 && cfg.shape !== 'archipelago'){
+      const K = Math.max(1, Math.min(6, cfg.targetContinents));
+      const presets = {
+        1: [[0.50,0.50]],
+        2: [[0.28,0.50],[0.72,0.50]],
+        3: [[0.26,0.34],[0.74,0.34],[0.50,0.72]],
+        4: [[0.26,0.31],[0.74,0.31],[0.26,0.70],[0.74,0.70]],
+        5: [[0.22,0.29],[0.78,0.29],[0.50,0.50],[0.22,0.73],[0.78,0.73]],
+        6: [[0.21,0.31],[0.50,0.31],[0.79,0.31],[0.21,0.71],[0.50,0.71],[0.79,0.71]]
+      };
+      const jit = K <= 2 ? 0.045 : (K <= 4 ? 0.035 : 0.022);
+      const centers = presets[K].map(([cx,cy]) => [cx + (r()-0.5)*2*jit, cy + (r()-0.5)*2*jit]);
+      const baseR = (K===1?0.42:K===2?0.30:K===3?0.26:K===4?0.23:K===5?0.20:0.185) * (0.85 + cfg.land*0.5);
+      for(let y=0;y<GH;y++) for(let x=0;x<GW;x++){
+        const i = lwIdx(x,y), u = x/(GW-1), v = y/(GH-1);
+        const wu = u + (fbm(x*0.025+7, y*0.025+13, 3)-0.5)*0.11;
+        const wv = v + (fbm(x*0.025+31, y*0.025+47, 3)-0.5)*0.11;
+        let d1=1e9, d2=1e9, c1=centers[0];
+        for(let c=0;c<centers.length;c++){
+          const dd = Math.hypot((wu-centers[c][0])*1.42, (wv-centers[c][1]));
+          if(dd < d1){ d2 = d1; d1 = dd; c1 = centers[c]; }
+          else if(dd < d2){ d2 = dd; }
+        }
+        let dome = Math.max(0, 1 - Math.pow(d1 / baseR, 1.9));
+        // Guaranteed ocean strait along bisectors so continents never bridge
+        let sep = 1;
+        if(K > 1){
+          const tSep = Math.max(0, Math.min(1, (d2 - d1) / 0.085));
+          sep = tSep * tSep * (3 - 2 * tSep);
+        }
+        // Optional C-shape or Ring carve on primary continent
+        if(cfg.shape === 'cshape' && K === 1){
+          const dx = (wu - c1[0])*1.42, dy = (wv - c1[1]), dist = Math.hypot(dx, dy);
+          const ang = Math.atan2(dy, dx);
+          if(dist < baseR*0.42 || (Math.abs(ang) < 0.62 && dx > 0)) dome *= 0.08;
+        } else if(cfg.shape === 'ring' && K === 1){
+          const dist = Math.hypot((wu - c1[0])*1.42, (wv - c1[1]));
+          if(dist < baseR*0.40) dome *= 0.08;
+        }
+        const ridge = fbm(x*0.022+11, y*0.022+5, 4) * (0.4 + 0.5*cfg.tect);
+        let h = dome * sep * (0.58 + 0.42 * ridge);
+        if(h > 0.05){
+          if(cfg.reliefDir==='north') h += (1-v)*0.18;
+          else if(cfg.reliefDir==='south') h += v*0.18;
+          else if(cfg.reliefDir==='west') h += (1-u)*0.18;
+          else if(cfg.reliefDir==='east') h += u*0.18;
+          else if(cfg.reliefDir==='center') h += Math.max(0, 1-Math.hypot((u-0.5)*2,(v-0.5)*2))*0.18;
+        }
+        LW.height[i] = Math.max(0, Math.min(1, h));
+      }
+    } else if((cfg.shape&&cfg.shape!=='normal') || (cfg.reliefDir&&cfg.reliefDir!=='none')){
       for(let y=0;y<GH;y++) for(let x=0;x<GW;x++){
         const i=lwIdx(x,y), u=x/(GW-1), v=y/(GH-1);
         const dx=(u-0.5)*2, dy=(v-0.5)*2, dist=Math.hypot(dx,dy);
         let h=LW.height[i];
         if(cfg.shape==='ring'){
           const ring=Math.exp(-Math.pow((dist-0.56)/0.22,2));
-          h = h*0.55 + ring*0.52 - (dist<0.28?0.28:0);
+          h = h*0.45 + ring*0.62 - (dist<0.28?0.36:0);
         } else if(cfg.shape==='cshape'){
           const ring=Math.exp(-Math.pow((dist-0.54)/0.24,2));
           const ang=Math.atan2(dy,dx);
-          const gap=(Math.abs(ang)<0.65 && dx>0.05) ? 0.42 : 0;
-          h = h*0.52 + ring*0.54 - gap - (dist<0.24?0.22:0);
+          const gap=(Math.abs(ang)<0.68 && dx>0.02) ? 0.52 : 0;
+          h = h*0.42 + ring*0.64 - gap - (dist<0.24?0.30:0);
         } else if(cfg.shape==='twin'){
           const d1=Math.hypot((u-0.28)*2.3,(v-0.5)*1.7), d2=Math.hypot((u-0.72)*2.3,(v-0.5)*1.7);
           const domes=Math.max(Math.exp(-d1*d1*1.4), Math.exp(-d2*d2*1.4));
-          const strait=Math.exp(-Math.pow((u-0.5)/0.09,2))*0.35;
-          h = h*0.55 + domes*0.48 - strait;
+          const strait=Math.exp(-Math.pow((u-0.5)/0.09,2))*0.45;
+          h = h*0.45 + domes*0.58 - strait;
         } else if(cfg.shape==='continent'){
           const dome=Math.max(0, 1 - dist*dist*0.95);
-          h = h*0.62 + dome*0.42;
+          h = h*0.55 + dome*0.48;
         } else if(cfg.shape==='archipelago'){
           const hi=fbm(x*0.055+19,y*0.055+7,3);
-          h = h*0.45 + hi*0.55;
+          h = h*0.40 + hi*0.60;
         }
         if(cfg.reliefDir==='north') h += (1-v)*0.16;
         else if(cfg.reliefDir==='south') h += v*0.16;
@@ -12414,7 +12471,7 @@ async function lwGenerate(){
     // - regional: sweeping mainland filling most of the sheet with one open coast
     // - continent / world: tectonic multi-mass layout with clean margin falloff
     {
-      const sc = cfg.scale || 'continent';
+      const sc = (cfg.targetContinents > 0 && cfg.shape !== 'archipelago') ? 'world' : (cfg.scale || 'continent');
       const m = sc === 'regional' ? 0.04 : (sc === 'island' ? 0.14 : 0.08);
       for(let y=0;y<GH;y++) for(let x=0;x<GW;x++){
         const i = lwIdx(x,y);
@@ -14277,7 +14334,7 @@ function openLivingWorld(){
     const cv=document.getElementById('lwCanvas'), g=cv.getContext('2d');
     g.fillStyle='#1d4a6b'; g.fillRect(0,0,cv.width,cv.height);
     g.fillStyle='#efe3c2'; g.font='700 22px Georgia'; g.textAlign='center';
-    g.fillText('Configure a world, then press Generate', cv.width/2, cv.height/2);
+    g.fillText(t('lw.canvas.ready'), cv.width/2, cv.height/2);
     lwLegend([]);
     /* Deliberately NOT generating here.
        The first version drew a preview the moment the screen opened, which read

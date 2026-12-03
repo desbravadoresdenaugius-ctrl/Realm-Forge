@@ -530,9 +530,9 @@ const Roller = {
     };
     S.style = prevStyle; S.silent = prevSilent;
     this.count++;
-    document.getElementById('rollSeed').textContent = 'seed ' + s;
+    document.getElementById('rollSeed').textContent = t('roll.seed', { seed: s });
     document.getElementById('rollCount').textContent =
-      this.count === 1 ? 'first roll' : this.count + ' rolls';
+      this.count === 1 ? t('roll.first') : t('roll.count', { n: this.count });
     const facts = document.getElementById('rollFacts');
     facts.hidden = false;
     document.getElementById('factSeed').textContent = s;
@@ -540,8 +540,7 @@ const Roller = {
     document.getElementById('factRivers').textContent = this.last.rivers;
     document.getElementById('factTowns').textContent = this.last.towns;
     document.getElementById('rollKeepBtn').disabled = false;
-    document.getElementById('rollHint').textContent =
-      'Not the coast you wanted? Roll again, hold the dice down, or keep this one and edit it.';
+    document.getElementById('rollHint').textContent = t('roll.after');
     this.busy = false;
   },
   keep(){
