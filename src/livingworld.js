@@ -1409,7 +1409,7 @@ function lwShareDecode(code){
     document.getElementById('lwClim').value=Math.round(cfg.clim*100);
     document.getElementById('lwCult').value=cfg.cult;
     document.getElementById('lwHist').value=cfg.hist;
-    document.getElementById('lwName').value=cfg.name||'Imported World';
+    if(!window.__lwNameLocked) document.getElementById('lwName').value=cfg.name||'Imported World';
 
     // temperament and theme decide the tone of everything downstream: the
     // history events, the realm names, the trade network. Losing them on import
@@ -2697,8 +2697,26 @@ function lwValidateSpec(raw){
   return out;
 }
 
-async function lwParseDescriptionWithAI(text, provider, apiKey){
-  if(!provider || provider === 'none' || !apiKey) return lwParseDescription(text);
+async function lwParseDescriptionWithAI(text, provider, apiKey, proxyUrl){
+  if(!provider || provider === 'none') return lwParseDescription(text);
+  if(provider === 'proxy'){
+    if(!proxyUrl) return lwParseDescription(text);
+    try {
+      const res = await fetch(proxyUrl, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ text })
+      });
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      const parsed = lwValidateSpec(data && typeof data === 'object' ? (data.spec || data) : {});
+      if(!parsed.chips.length) return lwParseDescription(text);
+      return parsed;
+    } catch(err){
+      toast(t('toast.k.desc_ai_fallback'));
+      return lwParseDescription(text);
+    }
+  }
+  if(!apiKey) return lwParseDescription(text);
   const sys = 'Convert the user fantasy world description into ONLY a JSON object (no markdown, no explanation) with optional keys: targetContinents (1-6), shape ("normal"|"cshape"|"ring"|"twin"|"continent"|"archipelago"), scale ("continent"|"regional"|"island"|"archipelago"|"world"), land (15-55), tect (10-100), clim (0-100), cult (2-8), theme ("classic"|"nordic"|"desert"|"arcane"|"fallen"|"coastal"), reliefDir ("none"|"north"|"south"|"east"|"west"|"center"), climDir ("none"|"north_cold"|"south_cold"|"north_dry"|"south_dry"|"arid"|"lush").';
   try {
     let rawJson = '';
@@ -2796,25 +2814,46 @@ function lwApplyParsedSpec(spec, runGen){
 {
   const prov = document.getElementById('lwAiProvider');
   const keyEl = document.getElementById('lwAiKey');
+  const proxyEl = document.getElementById('lwAiProxyUrl');
+  const syncAiInputs = () => {
+    const v = prov ? prov.value : 'none';
+    if(keyEl) keyEl.hidden = (v === 'none' || v === 'proxy');
+    if(proxyEl) proxyEl.hidden = (v !== 'proxy');
+  };
   try {
     if(prov && localStorage.getItem('realmforge.ai.provider')) prov.value = localStorage.getItem('realmforge.ai.provider');
     if(keyEl && localStorage.getItem('realmforge.ai.key')) keyEl.value = localStorage.getItem('realmforge.ai.key');
+    if(proxyEl && localStorage.getItem('realmforge.ai.proxy')) proxyEl.value = localStorage.getItem('realmforge.ai.proxy');
   } catch(e){}
-  if(prov) prov.addEventListener('change', ()=>{ try{ localStorage.setItem('realmforge.ai.provider', prov.value); }catch(e){} });
+  syncAiInputs();
+  if(prov) prov.addEventListener('change', ()=>{ syncAiInputs(); try{ localStorage.setItem('realmforge.ai.provider', prov.value); }catch(e){} });
   if(keyEl) keyEl.addEventListener('change', ()=>{ try{ localStorage.setItem('realmforge.ai.key', keyEl.value.trim()); }catch(e){} });
+  if(proxyEl) proxyEl.addEventListener('change', ()=>{ try{ localStorage.setItem('realmforge.ai.proxy', proxyEl.value.trim()); }catch(e){} });
   const btn = document.getElementById('lwDescApplyBtn');
   if(btn) btn.addEventListener('click', async ()=>{
     const text = document.getElementById('lwDescInput')?.value || '';
     if(!text.trim()){ toast(t('toast.k.desc_empty')); return; }
     const pVal = prov ? prov.value : 'none';
     const kVal = keyEl ? keyEl.value.trim() : '';
+    const uVal = proxyEl ? proxyEl.value.trim() : '';
     btn.disabled = true;
     try {
-      const spec = (pVal !== 'none' && kVal) ? await lwParseDescriptionWithAI(text, pVal, kVal) : lwParseDescription(text);
+      const useAi = (pVal === 'proxy' && uVal) || (pVal !== 'none' && pVal !== 'proxy' && kVal);
+      const spec = useAi ? await lwParseDescriptionWithAI(text, pVal, kVal, uVal) : lwParseDescription(text);
       if(!spec.chips.length){ toast(t('toast.k.desc_nothing')); return; }
       lwApplyParsedSpec(spec, true);
       toast(t('toast.k.desc_applied', { n: spec.chips.length }));
     } finally { btn.disabled = false; }
+  });
+  // FB3b: lock world name so regenerating / switching language does not overwrite it
+  const lockBtn = document.getElementById('lwNameLock');
+  if(lockBtn) lockBtn.addEventListener('click', () => {
+    const locked = lockBtn.getAttribute('aria-pressed') !== 'true';
+    lockBtn.setAttribute('aria-pressed', locked ? 'true' : 'false');
+    lockBtn.textContent = locked ? '🔒' : '🔓';
+    window.__lwNameLocked = locked;
+    const inp = document.getElementById('lwName');
+    if(inp) inp.readOnly = locked;
   });
   const clr = document.getElementById('lwDescClearBtn');
   if(clr) clr.addEventListener('click', ()=>{

@@ -953,13 +953,15 @@ function lwTick(){return new Promise(r=>setTimeout(r,10))}
 function lwTheme(){ return LW_THEMES[document.getElementById('lwTheme')?.value] || LW_THEMES.classic; }
 function lwTemper(){ return LW_TEMPER[document.getElementById('lwTemper')?.value] || LW_TEMPER.balanced; }
 function lwRandName(lang, r){
-  /* Portuguese worlds are named in Portuguese: the morphological builder in
-     lang.js (stem + ending) instead of stacked syllables, which produce
-     "Frebupore" when poured through Portuguese vowels. The seed still decides
-     everything else, so the same world read in English keeps its old names. */
-  if(typeof getLang === 'function' && getLang() === 'pt' && typeof ptName === 'function') return ptName(r, lang);
+  /* Naming style override (FB3b): 'auto' preserves bilingual behavior (PT uses
+     ptName, EN uses theme+culture syllables); explicit styles let any user pick
+     Lusophone, High Fantasy, Nordic, Desert or Arcane names on demand. */
+  const styleEl = typeof document !== 'undefined' ? document.getElementById('lwNameStyle') : null;
+  const ns = styleEl ? styleEl.value : 'auto';
+  if(ns === 'pt' && typeof ptName === 'function') return ptName(r, lang);
+  if(ns === 'auto' && typeof getLang === 'function' && getLang() === 'pt' && typeof ptName === 'function') return ptName(r, lang);
   const L=LANGS[lang%LANGS.length];
-  const T=lwTheme();
+  const T=(ns !== 'auto' && LW_THEMES[ns]) ? LW_THEMES[ns] : lwTheme();
   // the theme's own syllables are mixed into the language pool, so names sit
   // inside the chosen setting instead of always reading as generic fantasy
   // The theme carries the majority of the syllables; the language pool supplies

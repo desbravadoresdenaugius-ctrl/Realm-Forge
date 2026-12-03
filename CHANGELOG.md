@@ -6,6 +6,12 @@
 
 ## 2026-12-03
 
+### FB3b (estilo/trava de nomes), UX1 (paleta visual), R4 (proxy de IA) e descarte de R1/R2
+- **FB3b:** seletor *Estilo de nomes* (`#lwNameStyle`) em `lwRandName()` + botão de trava (`#lwNameLock`) no nome do mundo no Living World.
+- **UX1:** seção *Paleta personalizada* (`#paletteBox`) na aba Cena com 4 seletores de cor (*Água rasa*, *Água média*, *Mar profundo*, *Moldura*) + *Restaurar paleta*, sincronizados com `activeStyle()`, Presets e Undo/Redo.
+- **R4:** opção *URL de Proxy de IA (sem chave)* no Living World + Cloudflare Worker pronto em `tools/ai-proxy-worker.js` e guia `tools/AI-PROXY.md`.
+- **Descartados:** R1 (Religiões) e R2 (Províncias) removidos das pendências e do escopo do projeto.
+
 ### Docs enxutos + PK1 (`pack-switch`), FB2b (`no-english-pt`) e FB6b (chips removíveis)
 - **Organização:** `CHANGELOG.md` invertido (mais recente no topo) e `PENDENCIAS.md` resumido para leitura rápida; histórico de novembro arquivado em `docs/arquivo/`.
 - **PK1 (`pack-switch` 12/12):** `buildSpriteGrid()` preserva estampas sem bitmap no pacote (`spriteSource === 'missing'`) desenhando miniatura vetorial; `pack-switch-test.mjs` incluído na CI.

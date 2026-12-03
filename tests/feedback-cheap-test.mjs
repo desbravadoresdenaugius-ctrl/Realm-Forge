@@ -93,6 +93,21 @@ check('FB7 external map loads as tracing overlay (excluded from export by defaul
 check('FB7 Extract land turns tan island into land mask & blue into sea', fb7.landPx > 50000 && fb7.cornerA === 0 && fb7.centerA > 200 && fb7.histDelta === 1, `landPx=${fb7.landPx} corner=${fb7.cornerA} center=${fb7.centerA}`);
 check('FB7 Remove image clears overlay & hides controls', fb7.cleared);
 
+// UX1 — Custom palette color pickers & reset
+const ux1 = await page.evaluate(() => {
+  const box = document.getElementById('paletteBox'); if (box) box.open = true;
+  const el = document.getElementById('palWaterTop');
+  el.value = '#123456';
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+  const applied = window.__rf.activeStyle().waterTop;
+  document.getElementById('resetPaletteBtn').click();
+  const afterReset = window.__rf.S.customPalette;
+  return { applied, afterReset };
+});
+check('UX1 visual palette picker updates activeStyle & Reset clears customPalette',
+  ux1.applied === '#123456' && ux1.afterReset === null, JSON.stringify(ux1));
+
 // FB1 free position outside frame
 const fb1Free = await page.evaluate(() => {
   const cb = document.getElementById('compassFree');
@@ -103,7 +118,7 @@ const fb1Free = await page.evaluate(() => {
 });
 check('FB1 free position lets compass move near edge (outside frame)', fb1Free.free && fb1Free.x < 0.06, JSON.stringify(fb1Free));
 
-// FB5 + FB2 + FB6
+// FB5 + FB2 + FB6 + FB3b + R4
 await page.evaluate(() => { if (typeof backToDashboard === 'function') backToDashboard(); });
 await page.goto(URL + '?lang=en', { waitUntil: 'load', timeout: 120000 });
 await page.waitForTimeout(500);
@@ -116,6 +131,35 @@ const sum = await page.evaluate(() => document.getElementById('lwSummary').textC
 check('FB5 summary reports continents', /Continents: \d+/.test(sum), sum.slice(0, 80));
 const n = +(sum.match(/Continents: (\d+)/) || [0, 0])[1];
 check('FB5 at least one continent detected', n >= 1, 'n=' + n);
+
+// FB3b — Naming style selector & world name lock
+const fb3b = await page.evaluate(() => {
+  const rng = (s => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; })(999);
+  const sel = document.getElementById('lwNameStyle');
+  sel.value = 'pt';
+  const ptSample = lwRandName(0, rng);
+  sel.value = 'nordic';
+  const noSample = lwRandName(0, rng);
+  sel.value = 'auto';
+  const lockBtn = document.getElementById('lwNameLock');
+  lockBtn.click();
+  const locked = document.getElementById('lwName').readOnly && lockBtn.getAttribute('aria-pressed') === 'true';
+  lockBtn.click();
+  return { ptSample, noSample, locked };
+});
+check('FB3b naming style overrides generator & name lock protects world name',
+  fb3b.ptSample !== fb3b.noSample && fb3b.locked, JSON.stringify(fb3b));
+
+// R4 — AI Proxy provider toggles proxy URL input
+const r4 = await page.evaluate(() => {
+  const p = document.getElementById('lwAiProvider');
+  p.value = 'proxy'; p.dispatchEvent(new Event('change', { bubbles: true }));
+  const proxyVisible = !document.getElementById('lwAiProxyUrl').hidden;
+  const keyHidden = document.getElementById('lwAiKey').hidden;
+  p.value = 'none'; p.dispatchEvent(new Event('change', { bubbles: true }));
+  return { proxyVisible, keyHidden };
+});
+check('R4 AI Proxy provider shows proxy URL field and hides API key field', r4.proxyVisible && r4.keyHidden, JSON.stringify(r4));
 
 // FB6 — Describe your world (offline parser + UI apply + shape/climate generation)
 const fb6Parse = await page.evaluate(() => window.__rf.lwParseDescription('Um continente em forma de C, montanhoso ao norte, deserto ao sul, 4 povos'));

@@ -626,6 +626,16 @@
         <button class="btn btn-sm" id="exportJsonBtn">Save JSON</button>
         <label class="btn btn-sm" style="text-align:center;margin:0;cursor:pointer" for="importJsonInput">Load JSON<input type="file" id="importJsonInput" accept="application/json,.json" hidden></label>
       </div>
+      <details id="paletteBox" style="margin-top:6px;padding:6px 8px;border:1px solid var(--rule);border-radius:6px">
+        <summary style="cursor:pointer;font-size:var(--t-small);font-weight:700;color:var(--gold2)">Custom palette</summary>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;font-size:var(--t-small)">
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:4px">Shallow water <input type="color" id="palWaterTop" value="#9ac9bf" aria-label="Shallow water"></label>
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:4px">Mid water <input type="color" id="palWaterBot" value="#5a9691" aria-label="Mid water"></label>
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:4px">Deep sea <input type="color" id="palWaterDeep" value="#356a72" aria-label="Deep sea"></label>
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:4px">Border <input type="color" id="palBorder" value="#c9a86a" aria-label="Border color"></label>
+        </div>
+        <div class="row" style="margin-top:6px"><button class="btn btn-sm" id="resetPaletteBtn" type="button">Reset palette</button></div>
+      </details>
       <div class="row" style="margin-top:6px">
         <button class="btn btn-sm" id="exportPresetBtn" type="button">Export Preset</button>
         <label class="btn btn-sm" style="text-align:center;margin:0;cursor:pointer" for="importPresetInput">Import Preset<input type="file" id="importPresetInput" accept="application/json,.json" hidden></label>
@@ -691,6 +701,7 @@
   <div class="topbar">
     <div class="logo" title="Desbravadores de Naugius — RealmForge"><div class="logo-mark"><img src="assets/brand/den-symbol.png" alt=""></div><div><h1>REALM<span>FORGE</span></h1><small data-i18n="lw.subtitle">Living world generator</small></div></div>
     <input id="lwName" value="World of Alden" title="World name" aria-label="World name" data-i18n-attr="title:lw.name;aria-label:lw.name;value:lw.defaultname">
+    <button class="icon-btn" id="lwNameLock" type="button" aria-pressed="false" title="Lock world name" data-i18n-attr="title:lw.namelock;aria-label:lw.namelock" style="margin-left:4px">🔓</button>
     <div class="spacer"></div>
     <span class="top-actions" id="lwActions">
       <button class="btn btn-sm" id="lwShareBtn" data-i18n="lw.copyshare">Copy Share Code</button>
@@ -719,8 +730,10 @@
                 <option value="gemini">Google Gemini (AI Studio free)</option>
                 <option value="groq">Groq (free tier)</option>
                 <option value="openrouter">OpenRouter (:free)</option>
+                <option value="proxy" data-i18n="lw.desc.aiproxy">Custom AI Proxy URL (no key)</option>
               </select>
               <input type="password" id="lwAiKey" autocomplete="off" style="font-size:var(--t-small)" data-i18n-ph="lw.desc.keyph" placeholder="Paste your API key (stored only in this browser)">
+              <input type="url" id="lwAiProxyUrl" autocomplete="off" hidden style="font-size:var(--t-small)" data-i18n-ph="lw.desc.proxyph" placeholder="https://your-worker.workers.dev/describe">
             </div>
           </details>
         </div>
@@ -738,6 +751,15 @@
         <option value="island" data-i18n="lw.scale.island">Island — single isolated landmass</option>
         <option value="archipelago" data-i18n="lw.scale.archipelago">Archipelago — island chains &amp; straits</option>
         <option value="world" data-i18n="lw.scale.world">World — multiple continents &amp; oceans</option>
+      </select>
+      <label for="lwNameStyle" data-i18n="lw.namestyle">Naming style</label>
+      <select id="lwNameStyle" aria-label="Naming style">
+        <option value="auto" selected data-i18n="lw.namestyle.auto">Auto (follows language &amp; theme)</option>
+        <option value="pt" data-i18n="lw.namestyle.pt">Lusophone / Medieval PT</option>
+        <option value="classic" data-i18n="lw.namestyle.classic">High Fantasy</option>
+        <option value="nordic" data-i18n="lw.namestyle.nordic">Nordic / Runic</option>
+        <option value="desert" data-i18n="lw.namestyle.desert">Desert / Sands</option>
+        <option value="arcane" data-i18n="lw.namestyle.arcane">Arcane / Mystic</option>
       </select>
       <label for="lwTargetCont" data-i18n="lw.targetcont">Target continents</label>
       <select id="lwTargetCont" aria-label="Target continents">

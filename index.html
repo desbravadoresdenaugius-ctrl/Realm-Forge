@@ -5,7 +5,7 @@
   This file is generated. Edit src/*.js and src/style.css, then run
   `python3 tools/build.py`. Changes made here are overwritten.
 
-  Built from 22 modules, 708 KB of source.
+  Built from 22 modules, 712 KB of source.
 -->
 
 <html lang="en">
@@ -1583,6 +1583,16 @@ footer .foot-links a:hover{opacity:1}
         <button class="btn btn-sm" id="exportJsonBtn">Save JSON</button>
         <label class="btn btn-sm" style="text-align:center;margin:0;cursor:pointer" for="importJsonInput">Load JSON<input type="file" id="importJsonInput" accept="application/json,.json" hidden></label>
       </div>
+      <details id="paletteBox" style="margin-top:6px;padding:6px 8px;border:1px solid var(--rule);border-radius:6px">
+        <summary style="cursor:pointer;font-size:var(--t-small);font-weight:700;color:var(--gold2)">Custom palette</summary>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;font-size:var(--t-small)">
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:4px">Shallow water <input type="color" id="palWaterTop" value="#9ac9bf" aria-label="Shallow water"></label>
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:4px">Mid water <input type="color" id="palWaterBot" value="#5a9691" aria-label="Mid water"></label>
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:4px">Deep sea <input type="color" id="palWaterDeep" value="#356a72" aria-label="Deep sea"></label>
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:4px">Border <input type="color" id="palBorder" value="#c9a86a" aria-label="Border color"></label>
+        </div>
+        <div class="row" style="margin-top:6px"><button class="btn btn-sm" id="resetPaletteBtn" type="button">Reset palette</button></div>
+      </details>
       <div class="row" style="margin-top:6px">
         <button class="btn btn-sm" id="exportPresetBtn" type="button">Export Preset</button>
         <label class="btn btn-sm" style="text-align:center;margin:0;cursor:pointer" for="importPresetInput">Import Preset<input type="file" id="importPresetInput" accept="application/json,.json" hidden></label>
@@ -1648,6 +1658,7 @@ footer .foot-links a:hover{opacity:1}
   <div class="topbar">
     <div class="logo" title="Desbravadores de Naugius — RealmForge"><div class="logo-mark"><img src="assets/brand/den-symbol.png" alt=""></div><div><h1>REALM<span>FORGE</span></h1><small data-i18n="lw.subtitle">Living world generator</small></div></div>
     <input id="lwName" value="World of Alden" title="World name" aria-label="World name" data-i18n-attr="title:lw.name;aria-label:lw.name;value:lw.defaultname">
+    <button class="icon-btn" id="lwNameLock" type="button" aria-pressed="false" title="Lock world name" data-i18n-attr="title:lw.namelock;aria-label:lw.namelock" style="margin-left:4px">🔓</button>
     <div class="spacer"></div>
     <span class="top-actions" id="lwActions">
       <button class="btn btn-sm" id="lwShareBtn" data-i18n="lw.copyshare">Copy Share Code</button>
@@ -1676,8 +1687,10 @@ footer .foot-links a:hover{opacity:1}
                 <option value="gemini">Google Gemini (AI Studio free)</option>
                 <option value="groq">Groq (free tier)</option>
                 <option value="openrouter">OpenRouter (:free)</option>
+                <option value="proxy" data-i18n="lw.desc.aiproxy">Custom AI Proxy URL (no key)</option>
               </select>
               <input type="password" id="lwAiKey" autocomplete="off" style="font-size:var(--t-small)" data-i18n-ph="lw.desc.keyph" placeholder="Paste your API key (stored only in this browser)">
+              <input type="url" id="lwAiProxyUrl" autocomplete="off" hidden style="font-size:var(--t-small)" data-i18n-ph="lw.desc.proxyph" placeholder="https://your-worker.workers.dev/describe">
             </div>
           </details>
         </div>
@@ -1695,6 +1708,15 @@ footer .foot-links a:hover{opacity:1}
         <option value="island" data-i18n="lw.scale.island">Island — single isolated landmass</option>
         <option value="archipelago" data-i18n="lw.scale.archipelago">Archipelago — island chains &amp; straits</option>
         <option value="world" data-i18n="lw.scale.world">World — multiple continents &amp; oceans</option>
+      </select>
+      <label for="lwNameStyle" data-i18n="lw.namestyle">Naming style</label>
+      <select id="lwNameStyle" aria-label="Naming style">
+        <option value="auto" selected data-i18n="lw.namestyle.auto">Auto (follows language &amp; theme)</option>
+        <option value="pt" data-i18n="lw.namestyle.pt">Lusophone / Medieval PT</option>
+        <option value="classic" data-i18n="lw.namestyle.classic">High Fantasy</option>
+        <option value="nordic" data-i18n="lw.namestyle.nordic">Nordic / Runic</option>
+        <option value="desert" data-i18n="lw.namestyle.desert">Desert / Sands</option>
+        <option value="arcane" data-i18n="lw.namestyle.arcane">Arcane / Mystic</option>
       </select>
       <label for="lwTargetCont" data-i18n="lw.targetcont">Target continents</label>
       <select id="lwTargetCont" aria-label="Target continents">
@@ -2656,7 +2678,17 @@ T['lw.desc.apply']      = { en: 'Interpret & Generate', pt: 'Interpretar e gerar
 T['lw.desc.clear']      = { en: 'Reset', pt: 'Limpar' };
 T['lw.desc.aiopt']      = { en: 'Optional free AI key (uses your own key)', pt: 'Chave de IA gratuita opcional (sua própria chave)' };
 T['lw.desc.aionlyrules']= { en: 'Offline rules only (no key)', pt: 'Apenas regras offline (sem chave)' };
-T['lw.desc.keyph']      = { en: 'Paste your API key (stored only in this browser)', pt: 'Cole sua chave de API (salva apenas neste navegador)' };
+T['lw.namelock']         = { en: 'Lock world name', pt: 'Travar nome do mundo' };
+T['lw.namestyle']        = { en: 'Naming style', pt: 'Estilo de nomes' };
+T['lw.namestyle.auto']   = { en: 'Auto (follows language & theme)', pt: 'Automático (segue idioma e tema)' };
+T['lw.namestyle.pt']     = { en: 'Lusophone / Medieval PT', pt: 'Lusófono / Medieval PT' };
+T['lw.namestyle.classic']= { en: 'High Fantasy', pt: 'Alta Fantasia' };
+T['lw.namestyle.nordic'] = { en: 'Nordic / Runic', pt: 'Nórdico / Rúnico' };
+T['lw.namestyle.desert'] = { en: 'Desert / Sands', pt: 'Deserto / Areias' };
+T['lw.namestyle.arcane'] = { en: 'Arcane / Mystic', pt: 'Arcano / Místico' };
+T['lw.desc.aiproxy']     = { en: 'Custom AI Proxy URL (no key)', pt: 'URL de Proxy de IA (sem chave)' };
+T['lw.desc.proxyph']     = { en: 'https://your-worker.workers.dev/describe', pt: 'https://seu-worker.workers.dev/describe' };
+T['lw.desc.keyph']       = { en: 'Paste your API key (stored only in this browser)', pt: 'Cole sua chave de API (salva apenas neste navegador)' };
 T['toast.k.desc_empty']       = { en: 'Write a short description of your world first', pt: 'Escreva uma breve descrição do seu mundo primeiro' };
 T['toast.k.desc_nothing']     = { en: 'No known terms matched — try words like continents, archipelago, mountains north, desert, 4 peoples', pt: 'Nenhum termo reconhecido — tente palavras como continentes, arquipélago, montanhas ao norte, deserto, 4 povos' };
 T['toast.k.desc_applied']     = { en: 'Applied {n} traits from your description', pt: '{n} características aplicadas a partir da descrição' };
@@ -2822,6 +2854,12 @@ Object.assign(UI_TEXT, {
   'Extract land':'Extrair terra',
   'Remove image':'Remover imagem',
   'Free position (outside frame)':'Posição livre (fora da moldura)',
+  'Custom palette':'Paleta personalizada',
+  'Shallow water':'Água rasa',
+  'Mid water':'Água média',
+  'Deep sea':'Mar profundo',
+  'Border':'Moldura',
+  'Reset palette':'Restaurar paleta',
   'Help & Shortcuts':'Ajuda e atalhos',
   'Getting started:':'Para começar:',
   'Randomize for a ready-made world, or Land+ to sculpt. Paint terrain, place stamps/sprites, add labels, Export PNG.':'Use Sortear para um mundo pronto, ou Terra+ para esculpir. Pinte o terreno, posicione estampas, adicione rótulos e exporte em PNG.',
@@ -9047,6 +9085,14 @@ function syncFrameUI(){
   if (sw) sw.value = Number(S.scaleWidth) || 1000;
   const su = document.getElementById('scaleUnit');
   if (su) su.value = S.scaleUnit || 'mi';
+  if (typeof activeStyle === 'function') {
+    const stPal = activeStyle();
+    const setPal = (id, v) => { const el = document.getElementById(id); if (el && /^#[0-9a-f]{6}$/i.test(v || '')) el.value = v; };
+    setPal('palWaterTop', stPal.waterTop);
+    setPal('palWaterBot', stPal.waterBot);
+    setPal('palWaterDeep', stPal.waterDeep);
+    setPal('palBorder', stPal.border);
+  }
 }
 document.getElementById('frameSelect').addEventListener('change',e=>{ setFrame(e.target.value); });
 {
@@ -9609,7 +9655,7 @@ function extractExternalMapLand(opts){
   landCtx.putImageData(out, 0, 0);
   terrainCtx.clearRect(0, 0, W, H);
   terrainCtx.save();
-  terrainCtx.fillStyle = activeStyle().land;
+  terrainCtx.fillStyle = (typeof TERRAINS !== 'undefined' && TERRAINS.grass ? TERRAINS.grass.base : '#b3b473');
   terrainCtx.fillRect(0, 0, W, H);
   terrainCtx.globalCompositeOperation = 'destination-in';
   terrainCtx.drawImage(landCtx.canvas, 0, 0);
@@ -9619,6 +9665,26 @@ function extractExternalMapLand(opts){
   pushHistory();
   toast(t('toast.k.extmap_extracted'));
   return landPx;
+}
+/* ---------- Custom Palette UI (UX1) ---------- */
+{
+  const map = [['palWaterTop','waterTop'],['palWaterBot','waterBot'],['palWaterDeep','waterDeep'],['palBorder','border']];
+  map.forEach(([id, key]) => {
+    const el = document.getElementById(id);
+    if(!el) return;
+    el.addEventListener('input', e => {
+      S.customPalette = Object.assign({}, S.customPalette || {}, { [key]: e.target.value });
+      if(typeof paintWater === 'function') paintWater();
+      render();
+    });
+    el.addEventListener('change', () => pushHistory());
+  });
+  const rst = document.getElementById('resetPaletteBtn');
+  if(rst) rst.addEventListener('click', () => {
+    S.customPalette = null;
+    if(typeof paintWater === 'function') paintWater();
+    syncFrameUI(); render(); pushHistory();
+  });
 }
 {
   const inp = document.getElementById('importExtMapInput');
@@ -11836,13 +11902,15 @@ function lwTick(){return new Promise(r=>setTimeout(r,10))}
 function lwTheme(){ return LW_THEMES[document.getElementById('lwTheme')?.value] || LW_THEMES.classic; }
 function lwTemper(){ return LW_TEMPER[document.getElementById('lwTemper')?.value] || LW_TEMPER.balanced; }
 function lwRandName(lang, r){
-  /* Portuguese worlds are named in Portuguese: the morphological builder in
-     lang.js (stem + ending) instead of stacked syllables, which produce
-     "Frebupore" when poured through Portuguese vowels. The seed still decides
-     everything else, so the same world read in English keeps its old names. */
-  if(typeof getLang === 'function' && getLang() === 'pt' && typeof ptName === 'function') return ptName(r, lang);
+  /* Naming style override (FB3b): 'auto' preserves bilingual behavior (PT uses
+     ptName, EN uses theme+culture syllables); explicit styles let any user pick
+     Lusophone, High Fantasy, Nordic, Desert or Arcane names on demand. */
+  const styleEl = typeof document !== 'undefined' ? document.getElementById('lwNameStyle') : null;
+  const ns = styleEl ? styleEl.value : 'auto';
+  if(ns === 'pt' && typeof ptName === 'function') return ptName(r, lang);
+  if(ns === 'auto' && typeof getLang === 'function' && getLang() === 'pt' && typeof ptName === 'function') return ptName(r, lang);
   const L=LANGS[lang%LANGS.length];
-  const T=lwTheme();
+  const T=(ns !== 'auto' && LW_THEMES[ns]) ? LW_THEMES[ns] : lwTheme();
   // the theme's own syllables are mixed into the language pool, so names sit
   // inside the chosen setting instead of always reading as generic fantasy
   // The theme carries the majority of the syllables; the language pool supplies
@@ -13299,7 +13367,7 @@ function lwShareDecode(code){
     document.getElementById('lwClim').value=Math.round(cfg.clim*100);
     document.getElementById('lwCult').value=cfg.cult;
     document.getElementById('lwHist').value=cfg.hist;
-    document.getElementById('lwName').value=cfg.name||'Imported World';
+    if(!window.__lwNameLocked) document.getElementById('lwName').value=cfg.name||'Imported World';
 
     // temperament and theme decide the tone of everything downstream: the
     // history events, the realm names, the trade network. Losing them on import
@@ -14587,8 +14655,26 @@ function lwValidateSpec(raw){
   return out;
 }
 
-async function lwParseDescriptionWithAI(text, provider, apiKey){
-  if(!provider || provider === 'none' || !apiKey) return lwParseDescription(text);
+async function lwParseDescriptionWithAI(text, provider, apiKey, proxyUrl){
+  if(!provider || provider === 'none') return lwParseDescription(text);
+  if(provider === 'proxy'){
+    if(!proxyUrl) return lwParseDescription(text);
+    try {
+      const res = await fetch(proxyUrl, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ text })
+      });
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      const parsed = lwValidateSpec(data && typeof data === 'object' ? (data.spec || data) : {});
+      if(!parsed.chips.length) return lwParseDescription(text);
+      return parsed;
+    } catch(err){
+      toast(t('toast.k.desc_ai_fallback'));
+      return lwParseDescription(text);
+    }
+  }
+  if(!apiKey) return lwParseDescription(text);
   const sys = 'Convert the user fantasy world description into ONLY a JSON object (no markdown, no explanation) with optional keys: targetContinents (1-6), shape ("normal"|"cshape"|"ring"|"twin"|"continent"|"archipelago"), scale ("continent"|"regional"|"island"|"archipelago"|"world"), land (15-55), tect (10-100), clim (0-100), cult (2-8), theme ("classic"|"nordic"|"desert"|"arcane"|"fallen"|"coastal"), reliefDir ("none"|"north"|"south"|"east"|"west"|"center"), climDir ("none"|"north_cold"|"south_cold"|"north_dry"|"south_dry"|"arid"|"lush").';
   try {
     let rawJson = '';
@@ -14686,25 +14772,46 @@ function lwApplyParsedSpec(spec, runGen){
 {
   const prov = document.getElementById('lwAiProvider');
   const keyEl = document.getElementById('lwAiKey');
+  const proxyEl = document.getElementById('lwAiProxyUrl');
+  const syncAiInputs = () => {
+    const v = prov ? prov.value : 'none';
+    if(keyEl) keyEl.hidden = (v === 'none' || v === 'proxy');
+    if(proxyEl) proxyEl.hidden = (v !== 'proxy');
+  };
   try {
     if(prov && localStorage.getItem('realmforge.ai.provider')) prov.value = localStorage.getItem('realmforge.ai.provider');
     if(keyEl && localStorage.getItem('realmforge.ai.key')) keyEl.value = localStorage.getItem('realmforge.ai.key');
+    if(proxyEl && localStorage.getItem('realmforge.ai.proxy')) proxyEl.value = localStorage.getItem('realmforge.ai.proxy');
   } catch(e){}
-  if(prov) prov.addEventListener('change', ()=>{ try{ localStorage.setItem('realmforge.ai.provider', prov.value); }catch(e){} });
+  syncAiInputs();
+  if(prov) prov.addEventListener('change', ()=>{ syncAiInputs(); try{ localStorage.setItem('realmforge.ai.provider', prov.value); }catch(e){} });
   if(keyEl) keyEl.addEventListener('change', ()=>{ try{ localStorage.setItem('realmforge.ai.key', keyEl.value.trim()); }catch(e){} });
+  if(proxyEl) proxyEl.addEventListener('change', ()=>{ try{ localStorage.setItem('realmforge.ai.proxy', proxyEl.value.trim()); }catch(e){} });
   const btn = document.getElementById('lwDescApplyBtn');
   if(btn) btn.addEventListener('click', async ()=>{
     const text = document.getElementById('lwDescInput')?.value || '';
     if(!text.trim()){ toast(t('toast.k.desc_empty')); return; }
     const pVal = prov ? prov.value : 'none';
     const kVal = keyEl ? keyEl.value.trim() : '';
+    const uVal = proxyEl ? proxyEl.value.trim() : '';
     btn.disabled = true;
     try {
-      const spec = (pVal !== 'none' && kVal) ? await lwParseDescriptionWithAI(text, pVal, kVal) : lwParseDescription(text);
+      const useAi = (pVal === 'proxy' && uVal) || (pVal !== 'none' && pVal !== 'proxy' && kVal);
+      const spec = useAi ? await lwParseDescriptionWithAI(text, pVal, kVal, uVal) : lwParseDescription(text);
       if(!spec.chips.length){ toast(t('toast.k.desc_nothing')); return; }
       lwApplyParsedSpec(spec, true);
       toast(t('toast.k.desc_applied', { n: spec.chips.length }));
     } finally { btn.disabled = false; }
+  });
+  // FB3b: lock world name so regenerating / switching language does not overwrite it
+  const lockBtn = document.getElementById('lwNameLock');
+  if(lockBtn) lockBtn.addEventListener('click', () => {
+    const locked = lockBtn.getAttribute('aria-pressed') !== 'true';
+    lockBtn.setAttribute('aria-pressed', locked ? 'true' : 'false');
+    lockBtn.textContent = locked ? '🔒' : '🔓';
+    window.__lwNameLocked = locked;
+    const inp = document.getElementById('lwName');
+    if(inp) inp.readOnly = locked;
   });
   const clr = document.getElementById('lwDescClearBtn');
   if(clr) clr.addEventListener('click', ()=>{

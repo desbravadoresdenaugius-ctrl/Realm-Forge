@@ -765,7 +765,17 @@ T['lw.desc.apply']      = { en: 'Interpret & Generate', pt: 'Interpretar e gerar
 T['lw.desc.clear']      = { en: 'Reset', pt: 'Limpar' };
 T['lw.desc.aiopt']      = { en: 'Optional free AI key (uses your own key)', pt: 'Chave de IA gratuita opcional (sua própria chave)' };
 T['lw.desc.aionlyrules']= { en: 'Offline rules only (no key)', pt: 'Apenas regras offline (sem chave)' };
-T['lw.desc.keyph']      = { en: 'Paste your API key (stored only in this browser)', pt: 'Cole sua chave de API (salva apenas neste navegador)' };
+T['lw.namelock']         = { en: 'Lock world name', pt: 'Travar nome do mundo' };
+T['lw.namestyle']        = { en: 'Naming style', pt: 'Estilo de nomes' };
+T['lw.namestyle.auto']   = { en: 'Auto (follows language & theme)', pt: 'Automático (segue idioma e tema)' };
+T['lw.namestyle.pt']     = { en: 'Lusophone / Medieval PT', pt: 'Lusófono / Medieval PT' };
+T['lw.namestyle.classic']= { en: 'High Fantasy', pt: 'Alta Fantasia' };
+T['lw.namestyle.nordic'] = { en: 'Nordic / Runic', pt: 'Nórdico / Rúnico' };
+T['lw.namestyle.desert'] = { en: 'Desert / Sands', pt: 'Deserto / Areias' };
+T['lw.namestyle.arcane'] = { en: 'Arcane / Mystic', pt: 'Arcano / Místico' };
+T['lw.desc.aiproxy']     = { en: 'Custom AI Proxy URL (no key)', pt: 'URL de Proxy de IA (sem chave)' };
+T['lw.desc.proxyph']     = { en: 'https://your-worker.workers.dev/describe', pt: 'https://seu-worker.workers.dev/describe' };
+T['lw.desc.keyph']       = { en: 'Paste your API key (stored only in this browser)', pt: 'Cole sua chave de API (salva apenas neste navegador)' };
 T['toast.k.desc_empty']       = { en: 'Write a short description of your world first', pt: 'Escreva uma breve descrição do seu mundo primeiro' };
 T['toast.k.desc_nothing']     = { en: 'No known terms matched — try words like continents, archipelago, mountains north, desert, 4 peoples', pt: 'Nenhum termo reconhecido — tente palavras como continentes, arquipélago, montanhas ao norte, deserto, 4 povos' };
 T['toast.k.desc_applied']     = { en: 'Applied {n} traits from your description', pt: '{n} características aplicadas a partir da descrição' };
@@ -931,6 +941,12 @@ Object.assign(UI_TEXT, {
   'Extract land':'Extrair terra',
   'Remove image':'Remover imagem',
   'Free position (outside frame)':'Posição livre (fora da moldura)',
+  'Custom palette':'Paleta personalizada',
+  'Shallow water':'Água rasa',
+  'Mid water':'Água média',
+  'Deep sea':'Mar profundo',
+  'Border':'Moldura',
+  'Reset palette':'Restaurar paleta',
   'Help & Shortcuts':'Ajuda e atalhos',
   'Getting started:':'Para começar:',
   'Randomize for a ready-made world, or Land+ to sculpt. Paint terrain, place stamps/sprites, add labels, Export PNG.':'Use Sortear para um mundo pronto, ou Terra+ para esculpir. Pinte o terreno, posicione estampas, adicione rótulos e exporte em PNG.',

@@ -419,6 +419,14 @@ function syncFrameUI(){
   if (sw) sw.value = Number(S.scaleWidth) || 1000;
   const su = document.getElementById('scaleUnit');
   if (su) su.value = S.scaleUnit || 'mi';
+  if (typeof activeStyle === 'function') {
+    const stPal = activeStyle();
+    const setPal = (id, v) => { const el = document.getElementById(id); if (el && /^#[0-9a-f]{6}$/i.test(v || '')) el.value = v; };
+    setPal('palWaterTop', stPal.waterTop);
+    setPal('palWaterBot', stPal.waterBot);
+    setPal('palWaterDeep', stPal.waterDeep);
+    setPal('palBorder', stPal.border);
+  }
 }
 document.getElementById('frameSelect').addEventListener('change',e=>{ setFrame(e.target.value); });
 {
@@ -981,7 +989,7 @@ function extractExternalMapLand(opts){
   landCtx.putImageData(out, 0, 0);
   terrainCtx.clearRect(0, 0, W, H);
   terrainCtx.save();
-  terrainCtx.fillStyle = activeStyle().land;
+  terrainCtx.fillStyle = (typeof TERRAINS !== 'undefined' && TERRAINS.grass ? TERRAINS.grass.base : '#b3b473');
   terrainCtx.fillRect(0, 0, W, H);
   terrainCtx.globalCompositeOperation = 'destination-in';
   terrainCtx.drawImage(landCtx.canvas, 0, 0);
@@ -991,6 +999,26 @@ function extractExternalMapLand(opts){
   pushHistory();
   toast(t('toast.k.extmap_extracted'));
   return landPx;
+}
+/* ---------- Custom Palette UI (UX1) ---------- */
+{
+  const map = [['palWaterTop','waterTop'],['palWaterBot','waterBot'],['palWaterDeep','waterDeep'],['palBorder','border']];
+  map.forEach(([id, key]) => {
+    const el = document.getElementById(id);
+    if(!el) return;
+    el.addEventListener('input', e => {
+      S.customPalette = Object.assign({}, S.customPalette || {}, { [key]: e.target.value });
+      if(typeof paintWater === 'function') paintWater();
+      render();
+    });
+    el.addEventListener('change', () => pushHistory());
+  });
+  const rst = document.getElementById('resetPaletteBtn');
+  if(rst) rst.addEventListener('click', () => {
+    S.customPalette = null;
+    if(typeof paintWater === 'function') paintWater();
+    syncFrameUI(); render(); pushHistory();
+  });
 }
 {
   const inp = document.getElementById('importExtMapInput');
