@@ -741,6 +741,29 @@ T['toast.k.label_removed_ctrl_z_brings_it_bac'] = { en: 'Label removed — Ctrl+
 T['toast.k.line_removed_ctrl_z_brings_it_back'] = { en: 'Line removed — Ctrl+Z brings it back', pt: 'Linha removida — Ctrl+Z traz de volta' };
 T['help.naming.title'] = { en: 'How names are invented:', pt: 'Como os nomes são gerados:' };
 T['help.naming.body']  = { en: 'each culture has its own phonetic signature (stems and endings) combined deterministically from the world seed, so the same seed always reproduces the same names.', pt: 'cada povo tem sua própria assinatura sonora (radicais e terminações) combinados de forma determinística a partir da seed do mundo, assim a mesma seed sempre reproduz os mesmos nomes.' };
+T['lw.prog.plates']  = { en: 'Stage 1/10, Tectonic plates…', pt: 'Etapa 1/10, Placas tectônicas…' };
+T['lw.prog.height']  = { en: 'Stage 2/10, Elevation & coastlines…', pt: 'Etapa 2/10, Relevo e litorais…' };
+T['lw.prog.erosion'] = { en: 'Stage 3/10, Weathering & erosion…', pt: 'Etapa 3/10, Erosão e desgaste…' };
+T['lw.prog.climate'] = { en: 'Stage 4/10, Climate (temp, winds, rain)…', pt: 'Etapa 4/10, Clima (temperatura, ventos, chuva)…' };
+T['lw.prog.rivers']  = { en: 'Stage 5/10, Rivers & lakes…', pt: 'Etapa 5/10, Rios e lagos…' };
+T['lw.prog.biomes']  = { en: 'Stage 6/10, Biomes…', pt: 'Etapa 6/10, Biomas…' };
+T['lw.prog.peoples'] = { en: 'Stage 7/10, Peoples & settlements…', pt: 'Etapa 7/10, Povos e assentamentos…' };
+T['lw.prog.realms']  = { en: 'Stage 8/10, Realms & borders…', pt: 'Etapa 8/10, Reinos e fronteiras…' };
+T['lw.prog.roads']   = { en: 'Stage 9/10, Roads and trade routes…', pt: 'Etapa 9/10, Estradas e rotas comerciais…' };
+T['lw.prog.history'] = { en: 'Stage 10/10, History simulation…', pt: 'Etapa 10/10, Simulação de história…' };
+T['lw.targetcont']      = { en: 'Target continents', pt: 'Continentes alvo' };
+T['lw.targetcont.auto'] = { en: 'Auto (from plates & land)', pt: 'Automático (pelas placas e terra)' };
+T['lw.desc.title']      = { en: 'Describe your world (beta)', pt: 'Descrever seu mundo (beta)' };
+T['lw.desc.ph']         = { en: 'Ex: 2 continents, C-shaped, mountains in the north, desert in the south, 4 peoples...', pt: 'Ex: 2 continentes, forma de C, montanhas ao norte, deserto ao sul, 4 povos...' };
+T['lw.desc.apply']      = { en: 'Interpret & Generate', pt: 'Interpretar e gerar' };
+T['lw.desc.clear']      = { en: 'Reset', pt: 'Limpar' };
+T['lw.desc.aiopt']      = { en: 'Optional free AI key (uses your own key)', pt: 'Chave de IA gratuita opcional (sua própria chave)' };
+T['lw.desc.aionlyrules']= { en: 'Offline rules only (no key)', pt: 'Apenas regras offline (sem chave)' };
+T['lw.desc.keyph']      = { en: 'Paste your API key (stored only in this browser)', pt: 'Cole sua chave de API (salva apenas neste navegador)' };
+T['toast.k.desc_empty']       = { en: 'Write a short description of your world first', pt: 'Escreva uma breve descrição do seu mundo primeiro' };
+T['toast.k.desc_nothing']     = { en: 'No known terms matched — try words like continents, archipelago, mountains north, desert, 4 peoples', pt: 'Nenhum termo reconhecido — tente palavras como continentes, arquipélago, montanhas ao norte, deserto, 4 povos' };
+T['toast.k.desc_applied']     = { en: 'Applied {n} traits from your description', pt: '{n} características aplicadas a partir da descrição' };
+T['toast.k.desc_ai_fallback'] = { en: 'AI unavailable — used offline rules instead', pt: 'IA indisponível — aplicadas as regras offline' };
 T['toast.k.extmap_loaded']    = { en: 'External map loaded as tracing overlay', pt: 'Mapa externo carregado como camada de decalque' };
 T['toast.k.extmap_invalid']   = { en: 'Could not read that image file', pt: 'Não foi possível ler esse arquivo de imagem' };
 T['toast.k.extmap_extracted'] = { en: 'Land mask extracted from external map', pt: 'Máscara de terra extraída do mapa externo' };
@@ -900,7 +923,12 @@ Object.assign(UI_TEXT, {
   'Land/sea threshold:':'Limiar terra/mar:',
   'Invert (dark = land)':'Inverter (escuro = terra)',
   'Extract land':'Extrair terra',
-  'Remove image':'Remover imagem'
+  'Remove image':'Remover imagem',
+  'Free position (outside frame)':'Posição livre (fora da moldura)',
+  'Help & Shortcuts':'Ajuda e atalhos',
+  'Getting started:':'Para começar:',
+  'Randomize for a ready-made world, or Land+ to sculpt. Paint terrain, place stamps/sprites, add labels, Export PNG.':'Use Sortear para um mundo pronto, ou Terra+ para esculpir. Pinte o terreno, posicione estampas, adicione rótulos e exporte em PNG.',
+  'Sprite Pack: click a PNG sprite, then click the map to place it. Scroll over a placed stamp to resize it. Upload your own PNG or draw one in the Pixel Editor.':'Pacote de estampas: clique em uma estampa e depois no mapa para posicioná-la. Use a roda do mouse sobre uma estampa para redimensionar. Envie seu PNG ou desenhe no Editor de Pixels.'
 });
 T['toast.k.heightmap_imported'] = { en:'Heightmap imported — coastline & relief sculpted', pt:'Mapa de altura importado — litoral e relevo esculpidos' };
 T['toast.k.heightmap_invalid']  = { en:'That file could not be read as a heightmap image', pt:'Não foi possível ler esse arquivo como imagem de mapa de altura' };

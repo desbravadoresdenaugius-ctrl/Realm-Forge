@@ -3326,3 +3326,14 @@ de idioma não é um gerador.
 - **FB7:** adicionada opção "Abrir mapa externo" na aba Cena com camada de **Decalque** (liga/desliga, opacidade, excluída da exportação por padrão) e **Extrair terra** (limiar mar/terra, inverter, com Undo).
 - **FB6 e Docs:** registrada escolha da Opção A (IA gratuita com chave do usuário + fallback por regras) e descarte definitivo do mapa de altura em `PENDENCIAS.md`.
 - Testes: `feedback-cheap` 15/15, `lang` 44/44, `a11y` 31/31.
+
+## FB1 (posição livre), FB2 (PT-BR), FB5 etapa 2 (continentes alvo) e FB6 v1 (Descrever mundo + IA Opção A) (2026-12-03)
+- **FB1 (concluído):** adicionado checkbox "Posição livre (fora da moldura)" na rosa dos ventos (`compassState()` + `drawWorld()`), permitindo posicioná-la em qualquer ponto da folha.
+- **FB2:** traduzidas as 10 mensagens de progresso do Living World (`lw.prog.*`), as palavras de tema (`lwThemeRealm`/`lwThemePlace` com `PT_THEME_WORDS`) e o modal de Ajuda.
+- **FB5 etapa 2:** adicionado seletor "Continentes alvo" (`#lwTargetCont`, Automático ou 1–6) no Living World, que semeia K placas continentais espaçadas no interior.
+- **FB6 v1:** adicionado painel "Descrever seu mundo (beta)" no Living World com:
+  - parser offline PT/EN (`lwParseDescription`) para continentes, formas (C, anel, gêmeos, arquipélago, continente único), relevo direcional, clima direcional, povos e temas;
+  - máscaras de forma + gradientes direcionais de relevo e clima no gerador;
+  - chips visíveis mostrando exatamente o que foi interpretado;
+  - **Opção A (IA gratuita opcional):** suporte a Google Gemini (AI Studio), Groq e OpenRouter (`:free`) com chave do próprio usuário salva apenas em `localStorage` e fallback automático para as regras offline.
+- Testes: `feedback-cheap` 19/19, `lang` 44/44, `living-world` 34/34.

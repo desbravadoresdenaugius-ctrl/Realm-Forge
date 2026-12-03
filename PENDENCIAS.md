@@ -299,12 +299,12 @@ decisão atual se justifica. Esforço: P ≤ 1 h · M ≤ meio dia · G > 1 dia.
 
 | ID | Ponto | Veredito | Esforço | Prioridade |
 |---|---|---|---|---|
-| FB1 | Rosa dos ventos não reposicionável | **FEITO parcial (2026-12-03):** causa real = só a ferramenta Selecionar arrastava; agora há sliders X/Y, botão "Mover no mapa" (qualquer ferramenta) e cursor de mão no anel. Falta: opção "posição livre" fora da moldura | P→M | Alta |
-| FB2 | Mistura de idiomas | **Defeito** (textos fixos em EN) | M | Alta |
+| FB1 | Rosa dos ventos não reposicionável | **FEITO (2026-12-03):** sliders X/Y, botão "Mover no mapa" (qualquer ferramenta), cursor de mão no anel e checkbox "Posição livre (fora da moldura)" | P→M | Alta |
+| FB2 | Mistura de idiomas | **FEITO parcial (2026-12-03):** traduzidas as 10 mensagens de progresso do Living World, `lwThemeRealm`/`lwThemePlace` em PT-BR e o modal de Ajuda (e removida `#skillsSection` em EN). Resta opcional: suíte `no-english-in-pt` | M | Alta |
 | FB3 | Critério dos nomes inventados | **Etapa 1 FEITA (2026-12-03):** corrigida repetição de radical/eco em `ptName` e sílabas repetidas em `lwRandName`, assinatura fonética por cultura em PT (`PT_CULTURES`) e explicação do critério no modal de Ajuda. Etapa 2 opcional: seletor de estilo de nomes e travar nome ao regenerar | M | Média |
 | FB4 | Abas Habilidades / Ajuda / Autoteste | **FEITO (2026-12-03):** só Ajuda na home; links "Feito com" / "Diagnóstico" no rodapé e seção técnica `#skillsSection` removidos da visão do usuário | P | Alta |
-| FB5 | Nº de continentes ≠ valor digitado | **Etapa 1 FEITA (2026-12-03):** rótulo "Placas tectônicas" + dica + "Continentes: N" no resumo. Etapa 2 (controle real de continentes) pendente | P + G | Alta |
-| FB6 | Descrever o continente em texto | **Decidido: Opção A** (chave gratuita do próprio usuário — Gemini padrão, Groq/OpenRouter opcionais — com fallback offline por regras). Pendente implementação | G | Média |
+| FB5 | Nº de continentes ≠ valor digitado | **FEITO (2026-12-03):** rótulo "Placas tectônicas" + "Continentes: N" no resumo + seletor "Continentes alvo" (Automático ou 1–6) que semeia K placas continentais espaçadas | P + G | Alta |
+| FB6 | Descrever o continente em texto | **FEITO v1 (2026-12-03):** painel "Descrever seu mundo (beta)" no Living World com vocabulário offline PT/EN, máscaras de forma (C, anel, gêmeos, arquipélago, continente), relevo/clima direcional, chips visíveis e **Opção A** (chave gratuita opcional de Gemini / Groq / OpenRouter salva só no `localStorage`, com fallback automático para regras offline) | G | Média |
 | FB7 | Abrir mapa externo para editar | **FEITO (2026-12-03):** "Abrir mapa externo" na aba Cena com modo Decalque (opacidade, liga/desliga, fora da exportação por padrão) e modo Extrair terra (limiar mar/terra, inverter, Undo) | M | Média |
 
 ### FB1 — Posicionar a rosa livremente

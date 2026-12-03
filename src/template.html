@@ -570,6 +570,8 @@
         <input type="range" id="compassRot" min="-180" max="180" step="1" value="0" aria-label="Compass rotation">
         <label class="row" style="align-items:center">
           <input type="checkbox" id="compassRhumb" checked style="flex:0 0 auto" aria-label="Show rhumb lines"> Rhumb lines</label>
+        <label class="row" style="align-items:center">
+          <input type="checkbox" id="compassFree" style="flex:0 0 auto" aria-label="Free position (outside frame)"> Free position (outside frame)</label>
         <label for="compassX">Compass position X: <span id="compassXVal">72</span>%</label>
         <input type="range" id="compassX" min="0" max="100" step="0.5" value="72" aria-label="Compass position X">
         <label for="compassY">Compass position Y: <span id="compassYVal">66</span>%</label>
@@ -700,6 +702,29 @@
   </div>
   <div class="lw-main">
     <div class="lw-left" id="lwLeft">
+      <details id="lwDescribeBox" style="margin-bottom:8px;padding:8px;border:1px solid var(--rule);border-radius:6px">
+        <summary style="cursor:pointer;font-weight:700;color:var(--gold2)" data-i18n="lw.desc.title">Describe your world (beta)</summary>
+        <div style="margin-top:6px">
+          <textarea id="lwDescInput" rows="3" style="width:100%;font-size:var(--t-small);resize:vertical" data-i18n-ph="lw.desc.ph" placeholder="Ex: 2 continents, C-shaped, mountains in the north, desert in the south, 4 peoples..."></textarea>
+          <div class="row" style="margin-top:6px;gap:6px">
+            <button class="btn btn-gold btn-sm" id="lwDescApplyBtn" type="button" data-i18n="lw.desc.apply">Interpret &amp; Generate</button>
+            <button class="btn btn-sm" id="lwDescClearBtn" type="button" data-i18n="lw.desc.clear">Reset</button>
+          </div>
+          <div id="lwDescChips" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px"></div>
+          <details style="margin-top:6px;font-size:var(--t-small)">
+            <summary style="cursor:pointer;color:var(--muted)" data-i18n="lw.desc.aiopt">Optional free AI key (uses your own key)</summary>
+            <div style="margin-top:4px;display:flex;flex-direction:column;gap:4px">
+              <select id="lwAiProvider" aria-label="AI provider" style="font-size:var(--t-small)">
+                <option value="none" data-i18n="lw.desc.aionlyrules">Offline rules only (no key)</option>
+                <option value="gemini">Google Gemini (AI Studio free)</option>
+                <option value="groq">Groq (free tier)</option>
+                <option value="openrouter">OpenRouter (:free)</option>
+              </select>
+              <input type="password" id="lwAiKey" autocomplete="off" style="font-size:var(--t-small)" data-i18n-ph="lw.desc.keyph" placeholder="Paste your API key (stored only in this browser)">
+            </div>
+          </details>
+        </div>
+      </details>
       <div class="lw-acc open" data-acc="world">
         <button class="lw-acc-head"><span data-i18n="lw.acc.world">World shape</span> <small data-i18n="lw.acc.world.sub">plates, land, climate</small></button>
         <div class="lw-acc-body">
@@ -714,7 +739,17 @@
         <option value="archipelago" data-i18n="lw.scale.archipelago">Archipelago — island chains &amp; straits</option>
         <option value="world" data-i18n="lw.scale.world">World — multiple continents &amp; oceans</option>
       </select>
-      <label for="lwPlates"><span data-i18n="lw.plates">Continents</span>: <span id="lwPlatesVal">14</span></label>
+      <label for="lwTargetCont" data-i18n="lw.targetcont">Target continents</label>
+      <select id="lwTargetCont" aria-label="Target continents">
+        <option value="0" selected data-i18n="lw.targetcont.auto">Auto (from plates &amp; land)</option>
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+        <option value="6">6</option>
+      </select>
+      <label for="lwPlates"><span data-i18n="lw.plates">Tectonic plates</span>: <span id="lwPlatesVal">14</span></label>
       <input type="range" id="lwPlates" min="6" max="30" value="14" aria-label="Tectonic plates" data-i18n-attr="title:lw.plates.hint" title="More plates means more, smaller land masses. The number of continents you get is shown in the summary.">
       <label for="lwLand"><span data-i18n="lw.land">Land coverage</span>: <span id="lwLandVal">32</span>%</label>
       <input type="range" id="lwLand" min="15" max="55" value="32" aria-label="Land coverage">

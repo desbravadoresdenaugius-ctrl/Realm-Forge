@@ -17,16 +17,18 @@ function drawWorld(g){
     // belongs to the chart: the rhumb lines radiate to the edge of the sheet and
     // would otherwise draw over the paper margin. Measured on the first version:
     // the web was visible across the border on all four sides.
+    const freeCompass = (typeof compassState === 'function') && compassState().free;
     g.save();
     g.beginPath();
     g.rect(m.x0, m.y0, m.x1 - m.x0, m.y1 - m.y0);
     g.clip();
     drawLayers(g);
-    drawChartCartography(g);
+    if(!freeCompass) drawChartCartography(g);
     g.restore();
     // The margin rules and corner blocks sit ON the boundary, so they are drawn
     // after the clip is released.
     drawMarginRules(g);
+    if(freeCompass) drawChartCartography(g);
   } else {
     drawLayers(g);
     drawChartCartography(g);

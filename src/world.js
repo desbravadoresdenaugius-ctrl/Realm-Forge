@@ -843,6 +843,8 @@ window.__rf = { S, spriteImages, spriteSource, spriteHiRes, customSprites, stamp
   extractExternalMapLand: (o)=> typeof extractExternalMapLand==='function' ? extractExternalMapLand(o) : false,
   clearExternalMap: ()=> typeof clearExternalMap==='function' && clearExternalMap(),
   refImageState: ()=> S.refImage ? { visible: !!S.refImage.visible, opacity: S.refImage.opacity, includeExport: !!S.refImage.includeExport, w: S.refImage.img?.width||0, h: S.refImage.img?.height||0 } : null,
+  lwParseDescription: (txt)=> typeof lwParseDescription==='function' ? lwParseDescription(txt) : null,
+  lwApplyParsedSpec: (sp, run)=> typeof lwApplyParsedSpec==='function' && lwApplyParsedSpec(sp, run),
   lwExportStyledMap: (v, o)=> typeof lwExportStyledMap==='function' ? lwExportStyledMap(v, o) : null,
   get overlayCanvas(){ return overlayCanvas; },
   get lightCtx(){return lightCtx}, get shadeCtx(){return shadeCtx}, get landCtx(){return landCtx}, get terrainCtx(){return terrainCtx} };
@@ -983,6 +985,23 @@ function lwRandName(lang, r){
   n += sf;
   return n.charAt(0).toUpperCase()+n.slice(1);
 }
-function lwThemeRealm(){ const w=lwTheme().words.realm; return w[Math.floor(Math.random()*w.length)]; }
-function lwThemePlace(){ const w=lwTheme().words.place; return w[Math.floor(Math.random()*w.length)]; }
+const PT_THEME_WORDS={
+  classic:{realm:['Reino','Ducado','Domínio','Marca'],place:['Forte','Vale','Covão','Vau']},
+  nordic:{realm:['Jarlado','Clã','Bastião','Assembleia'],place:['Fiorde','Escarpa','Ilhote','Enseada']},
+  desert:{realm:['Emirado','Sultanato','Liga das Caravanas','Tribo'],place:['Oásis','Uádi','Souq','Duna']},
+  arcane:{realm:['Conclave','Arcano','Círculo','Domínio'],place:['Torre','Linha Ley','Selo','Éter']},
+  fallen:{realm:['Remanescente','Estado Sucessor','Exarcado','Companhia Franca'],place:['Ruína','Cinza','Ermo','Relíquia']},
+  coastal:{realm:['Reino do Mar','Liga de Comércio','Almirantado','Ilhas'],place:['Porto','Estreito','Baía','Enseada']}
+};
+function lwThemeKey(){ return document.getElementById('lwTheme')?.value || 'classic'; }
+function lwThemeRealm(){
+  const usePt = typeof getLang === 'function' && getLang() === 'pt';
+  const w = (usePt && PT_THEME_WORDS[lwThemeKey()] ? PT_THEME_WORDS[lwThemeKey()].realm : lwTheme().words.realm);
+  return w[Math.floor(Math.random()*w.length)];
+}
+function lwThemePlace(){
+  const usePt = typeof getLang === 'function' && getLang() === 'pt';
+  const w = (usePt && PT_THEME_WORDS[lwThemeKey()] ? PT_THEME_WORDS[lwThemeKey()].place : lwTheme().words.place);
+  return w[Math.floor(Math.random()*w.length)];
+}
 

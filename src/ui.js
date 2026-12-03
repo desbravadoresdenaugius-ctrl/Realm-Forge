@@ -402,6 +402,8 @@ function syncFrameUI(){
             document.getElementById('compassRotVal').textContent = C.rot; }
   const rh = document.getElementById('compassRhumb');
   if (rh) rh.checked = C.rhumb;
+  const fr = document.getElementById('compassFree');
+  if (fr) fr.checked = !!C.free;
   const cxs = document.getElementById('compassX'), cys = document.getElementById('compassY');
   if (cxs){ cxs.value = (C.x*100).toFixed(1); document.getElementById('compassXVal').textContent = (C.x*100).toFixed(0); }
   if (cys){ cys.value = (C.y*100).toFixed(1); document.getElementById('compassYVal').textContent = (C.y*100).toFixed(0); }
@@ -438,6 +440,11 @@ document.getElementById('frameSelect').addEventListener('change',e=>{ setFrame(e
   if (rh) rh.addEventListener('change', e=>{
     S.compass = Object.assign(compassState(), { rhumb: e.target.checked });
     render(); pushHistory();
+  });
+  const fr = document.getElementById('compassFree');
+  if (fr) fr.addEventListener('change', e=>{
+    S.compass = Object.assign(compassState(), { free: e.target.checked });
+    syncFrameUI(); render(); pushHistory();
   });
   ['X','Y'].forEach(ax=>{
     const el = document.getElementById('compass'+ax);

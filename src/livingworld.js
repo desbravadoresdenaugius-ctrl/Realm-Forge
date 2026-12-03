@@ -120,6 +120,10 @@ function lwConfig(){
     temper:document.getElementById('lwTemper')?.value||'balanced',
     theme:document.getElementById('lwTheme')?.value||'classic',
     scale:document.getElementById('lwScale')?.value||'continent',
+    targetContinents:+(document.getElementById('lwTargetCont')?.value||0),
+    shape:(window.__lwDescMod&&window.__lwDescMod.shape)||'normal',
+    reliefDir:(window.__lwDescMod&&window.__lwDescMod.reliefDir)||'none',
+    climDir:(window.__lwDescMod&&window.__lwDescMod.climDir)||'none',
     manualCults: (document.getElementById('lwCultManual')?.checked
                   && window.__lwCults && window.__lwCults.rows.length>=2)
                  ? { rows: window.__lwCults.rows.map(r=>({...r})), rel: {...window.__lwCults.rel} }
@@ -306,7 +310,7 @@ async function lwGenerate(){
   lwBuildStageList();
 
   /* ---- Stage 1: Tectonics ---- */
-  lwSetStage('plates','running'); status('Stage 1/9, Tectonic plates…'); await lwTick(); if(!alive()){ stopDead(); return; } {
+  lwSetStage('plates','running'); status(t('lw.prog.plates')); await lwTick(); if(!alive()){ stopDead(); return; } {
     const N=cfg.plates;
     // farthest-point sampling for seeds
     const seeds=[{x:r()*GW,y:r()*GH}];
@@ -320,6 +324,19 @@ async function lwGenerate(){
       seeds.push(best);
     }
     LW.plates=seeds.map((s,i)=>({x:s.x,y:s.y,vx:(r()-0.5)*2*cfg.tect,vy:(r()-0.5)*2*cfg.tect,oceanic:r()<0.4}));
+    if(cfg.targetContinents>0){
+      // Pick K well-spaced interior plates as continental cores and the rest oceanic
+      const K=Math.min(cfg.targetContinents, LW.plates.length);
+      const interior=LW.plates.map((pl,idx)=>({idx,d:Math.hypot(pl.x/GW-0.5,pl.y/GH-0.5)})).sort((a,b)=>a.d-b.d);
+      const chosen=[];
+      for(const cand of interior){
+        if(chosen.length>=K) break;
+        const p0=LW.plates[cand.idx];
+        if(chosen.every(ci=>Math.hypot((p0.x-LW.plates[ci].x)/GW,(p0.y-LW.plates[ci].y)/GH)>0.22/Math.sqrt(K))) chosen.push(cand.idx);
+      }
+      for(const cand of interior){ if(chosen.length>=K) break; if(!chosen.includes(cand.idx)) chosen.push(cand.idx); }
+      LW.plates.forEach((pl,idx)=>{ pl.oceanic=!chosen.includes(idx); });
+    }
     for(let y=0;y<GH;y++) for(let x=0;x<GW;x++){
       let bi=0,bd=1e9;
       for(let i=0;i<N;i++){const d=(x-seeds[i].x)**2+(y-seeds[i].y)**2; if(d<bd){bd=d;bi=i}}
@@ -370,7 +387,7 @@ async function lwGenerate(){
     }
   }
   lwSetStage('plates','done'); setProg(1); LW.view='plates'; lwBuildTabs(); lwRenderView(); /* ---- Stage 2: Heightmap ---- */
-  lwSetStage('height','running'); status('Stage 2/9, Heightmap (warped FBM)…'); await lwTick(); if(!alive()){ stopDead(); return; }
+  lwSetStage('height','running'); status(t('lw.prog.height')); await lwTick(); if(!alive()){ stopDead(); return; }
   {
     let mn=1e9,mx=-1e9;
     // 1) hard plate base (oceanic low, continental high, with boundary swell)
@@ -393,6 +410,40 @@ async function lwGenerate(){
       raw[lwIdx(x,y)]=v; if(v<mn)mn=v; if(v>mx)mx=v;
     }
     for(let i=0;i<GN;i++) LW.height[i]=(raw[i]-mn)/(mx-mn);
+    // FB6: optional shape mask (cshape, ring, twin, continent, archipelago) & directional relief
+    if((cfg.shape&&cfg.shape!=='normal') || (cfg.reliefDir&&cfg.reliefDir!=='none')){
+      for(let y=0;y<GH;y++) for(let x=0;x<GW;x++){
+        const i=lwIdx(x,y), u=x/(GW-1), v=y/(GH-1);
+        const dx=(u-0.5)*2, dy=(v-0.5)*2, dist=Math.hypot(dx,dy);
+        let h=LW.height[i];
+        if(cfg.shape==='ring'){
+          const ring=Math.exp(-Math.pow((dist-0.56)/0.22,2));
+          h = h*0.55 + ring*0.52 - (dist<0.28?0.28:0);
+        } else if(cfg.shape==='cshape'){
+          const ring=Math.exp(-Math.pow((dist-0.54)/0.24,2));
+          const ang=Math.atan2(dy,dx);
+          const gap=(Math.abs(ang)<0.65 && dx>0.05) ? 0.42 : 0;
+          h = h*0.52 + ring*0.54 - gap - (dist<0.24?0.22:0);
+        } else if(cfg.shape==='twin'){
+          const d1=Math.hypot((u-0.28)*2.3,(v-0.5)*1.7), d2=Math.hypot((u-0.72)*2.3,(v-0.5)*1.7);
+          const domes=Math.max(Math.exp(-d1*d1*1.4), Math.exp(-d2*d2*1.4));
+          const strait=Math.exp(-Math.pow((u-0.5)/0.09,2))*0.35;
+          h = h*0.55 + domes*0.48 - strait;
+        } else if(cfg.shape==='continent'){
+          const dome=Math.max(0, 1 - dist*dist*0.95);
+          h = h*0.62 + dome*0.42;
+        } else if(cfg.shape==='archipelago'){
+          const hi=fbm(x*0.055+19,y*0.055+7,3);
+          h = h*0.45 + hi*0.55;
+        }
+        if(cfg.reliefDir==='north') h += (1-v)*0.16;
+        else if(cfg.reliefDir==='south') h += v*0.16;
+        else if(cfg.reliefDir==='west') h += (1-u)*0.16;
+        else if(cfg.reliefDir==='east') h += u*0.16;
+        else if(cfg.reliefDir==='center') h += Math.max(0,1-dist)*0.18;
+        LW.height[i]=Math.max(0,Math.min(1,h));
+      }
+    }
     // The living world ran its continents into the frame for the same reason the
     // quick generator did: the height field fills the rectangle and the sea level
     // is a percentile. Measured, 5-6% of the land of every world touched the outer
@@ -430,7 +481,7 @@ async function lwGenerate(){
     LW.seaLevel=sorted[Math.floor(GN*(1-cfg.land))];
     }
   lwSetStage('height','done'); setProg(2); LW.view='height'; lwBuildTabs(); lwRenderView(); /* ---- Stage 3: Erosion ---- */
-  lwSetStage('erosion','running'); status('Stage 3/9, Erosion (droplets + talus)…'); await lwTick(); if(!alive()){ stopDead(); return; }
+  lwSetStage('erosion','running'); status(t('lw.prog.erosion')); await lwTick(); if(!alive()){ stopDead(); return; }
   {
     LW.eroDelta.fill(0);
     const h=LW.height;
@@ -470,7 +521,7 @@ async function lwGenerate(){
   lwSetStage('erosion','done'); setProg(3); LW.view='erosion'; lwBuildTabs(); lwRenderView();
 
   /* ---- Stage 4: Climate ---- */
-  lwSetStage('climate','running'); status('Stage 4/9, Climate (temp, winds, rain)…'); await lwTick(); if(!alive()){ stopDead(); return; }
+  lwSetStage('climate','running'); status(t('lw.prog.climate')); await lwTick(); if(!alive()){ stopDead(); return; }
   {
     // Two fields, because one was doing two jobs badly under a name that only
     // described one of them.
@@ -529,6 +580,12 @@ async function lwGenerate(){
         const upH=LW.height[lwIdx(ux,uy)];
         let p=zonal*(0.45+0.55*Math.exp(-LW.coastDist[i]/55));
         if(upH>LW.height[i]+0.03) p*=1.55; else if(upH<LW.height[i]-0.03) p*=0.62;
+        if(cfg.climDir==='north_cold') LW.temp[i] -= (1 - y/GH)*10;
+        else if(cfg.climDir==='south_cold') LW.temp[i] -= (y/GH)*10;
+        else if(cfg.climDir==='north_dry'){ p *= (0.35 + 0.85*(y/GH)); LW.temp[i] += (1-y/GH)*5; }
+        else if(cfg.climDir==='south_dry'){ p *= (0.35 + 0.85*(1-y/GH)); LW.temp[i] += (y/GH)*5; }
+        else if(cfg.climDir==='arid'){ p *= 0.35; LW.temp[i] += 5; }
+        else if(cfg.climDir==='lush'){ p *= 1.55; }
         LW.precip[i]=Math.max(0,p*(0.85+r()*0.3));
       }
     }
@@ -536,7 +593,7 @@ async function lwGenerate(){
   lwSetStage('climate','done'); setProg(4); LW.view='climate'; lwBuildTabs(); lwRenderView();
 
   /* ---- Stage 5: Hydrology ---- */
-  lwSetStage('rivers','running'); status('Stage 5/9, Rivers & lakes (flow accumulation)…'); await lwTick(); if(!alive()){ stopDead(); return; }
+  lwSetStage('rivers','running'); status(t('lw.prog.rivers')); await lwTick(); if(!alive()){ stopDead(); return; }
   {
     LW.flow.fill(1);
     const order=Array.from({length:GN},(_,i)=>i).sort((a,b)=>LW.height[b]-LW.height[a]);
@@ -642,7 +699,7 @@ async function lwGenerate(){
   lwSetStage('rivers','done'); setProg(5); LW.view='rivers'; lwBuildTabs(); lwRenderView();
 
   /* ---- Stage 6: Biomes ---- */
-  lwSetStage('biomes','running'); status('Stage 6/9, Biomes (Köppen-style)…'); await lwTick(); if(!alive()){ stopDead(); return; }
+  lwSetStage('biomes','running'); status(t('lw.prog.biomes')); await lwTick(); if(!alive()){ stopDead(); return; }
   {
     for(let i=0;i<GN;i++){
       if(LW.height[i]<=LW.seaLevel){LW.biome[i]=0;continue}
@@ -672,7 +729,7 @@ async function lwGenerate(){
   lwSetStage('biomes','done'); setProg(6); LW.view='biomes'; lwBuildTabs(); lwRenderView();
 
   /* ---- Stage 7: Peoples & Settlements ---- */
-  lwSetStage('peoples','running'); status('Stage 7/9, Peoples & settlements…'); await lwTick(); if(!alive()){ stopDead(); return; }
+  lwSetStage('peoples','running'); status(t('lw.prog.peoples')); await lwTick(); if(!alive()){ stopDead(); return; }
   {
     // habitability
     const suit={1:0,2:0.15,3:0.1,4:0.7,5:0.95,6:0.85,7:0.35,8:0.5,9:0.75,10:0.4,11:0.55};
@@ -822,7 +879,7 @@ async function lwGenerate(){
   lwSetStage('peoples','done'); setProg(7); LW.view='peoples'; lwBuildTabs(); lwRenderView();
 
   /* ---- Stage 8: Realms ---- */
-  lwSetStage('realms','running'); status('Stage 8/9, Realms & borders…'); await lwTick(); if(!alive()){ stopDead(); return; }
+  lwSetStage('realms','running'); status(t('lw.prog.realms')); await lwTick(); if(!alive()){ stopDead(); return; }
   {
     LW.realm.fill(255);
     for(let i=0;i<GN;i++) if(LW.height[i]>LW.seaLevel && LW.culture[i]<255) LW.realm[i]=LW.culture[i];
@@ -863,7 +920,7 @@ async function lwGenerate(){
   // no roads at all: the simulation tracked trade as a temperament statistic and
   // the editor map showed nothing, so a world with eighteen towns looked like a
   // world where nobody travelled.
-  lwSetStage('roads','running'); status('Stage 8.5/9, Roads and trade routes…'); await lwTick(); if(!alive()){ stopDead(); return; }
+  lwSetStage('roads','running'); status(t('lw.prog.roads')); await lwTick(); if(!alive()){ stopDead(); return; }
   {
     // A road pays for the ground it crosses: cheap through grass and river
     // valleys, expensive over mountains and through marsh, impossible at sea.
@@ -981,7 +1038,7 @@ async function lwGenerate(){
   lwSetStage('roads','done'); setProg(8.5); LW.view='roads'; lwBuildTabs(); lwRenderView();
 
   /* ---- Stage 9: History ---- */
-  lwSetStage('history','running'); status('Stage 9/9, History simulation…'); await lwTick(); if(!alive()){ stopDead(); return; }
+  lwSetStage('history','running'); status(t('lw.prog.history')); await lwTick(); if(!alive()){ stopDead(); return; }
   {
     LW.snapshots=[{year:0, realm:Uint8Array.from(LW.realm)}];
     LW.events=[{year:0,text:`<b>`+t('lw.event.yearzero')+`</b>, `+t('lw.event.founded',{list:fmtList(LW.realms.map(x=>x.name))})}];
@@ -2519,5 +2576,235 @@ function lwRenderHeraldryRow(){
     const lab=document.createElement('span'); lab.textContent=rm.name.split(' ')[0];
     cell.appendChild(cv); cell.appendChild(lab);
     host.appendChild(cell);
+  });
+}
+
+/* ============================================================
+   FB6 — DESCRIBE YOUR WORLD (offline rules + optional free AI)
+   Option A: user provides their own free key (Gemini / Groq / OpenRouter),
+   stored only in localStorage. Without a key (or on error), falls back
+   transparently to the deterministic PT/EN keyword parser.
+   ============================================================ */
+function lwParseDescription(rawText){
+  const txt = String(rawText || '').trim();
+  const s = txt.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const spec = { source: 'rules', chips: [] };
+  if(!s) return spec;
+
+  // Target continents (1..6)
+  const mCont = s.match(/\b([1-6])\s*(continentes?|continents?|massas?)\b/);
+  if(mCont){
+    spec.targetContinents = +mCont[1];
+    spec.scale = spec.targetContinents >= 3 ? 'world' : 'continent';
+  } else if(/\b(unico continente|um continente|um grande continente|single continent|pangea|pangeia)\b/.test(s)){
+    spec.targetContinents = 1; spec.shape = 'continent'; spec.scale = 'continent';
+  } else if(/\b(dois continentes|continentes gemeos|two continents|twin continents)\b/.test(s)){
+    spec.targetContinents = 2; spec.shape = 'twin'; spec.scale = 'world';
+  }
+
+  // Shape masks
+  if(/\b(forma de c|em c|formato de c|c-shape|c shaped|crescente|crescent)\b/.test(s)){
+    spec.shape = 'cshape'; spec.targetContinents = spec.targetContinents || 1;
+  } else if(/\b(anel|atol|atoll|ring|circular|caldeira)\b/.test(s)){
+    spec.shape = 'ring'; spec.targetContinents = spec.targetContinents || 1;
+  } else if(/\b(arquipelago|archipelago|muitas ilhas|varias ilhas|island chain|ilhas)\b/.test(s)){
+    spec.shape = 'archipelago'; spec.scale = 'archipelago';
+  } else if(/\b(ilha isolada|uma ilha|single island|island)\b/.test(s)){
+    spec.scale = 'island'; spec.targetContinents = 1;
+  }
+
+  // Land coverage
+  if(/\b(muito mar|oceanico|pouca terra|mostly ocean|water world)\b/.test(s)) spec.land = 22;
+  else if(/\b(muita terra|pouco mar|continental|mostly land)\b/.test(s)) spec.land = 46;
+
+  // Relief & directional mountains
+  const hasMtn = /\b(montanh\w*|cordilheir\w*|serra\w*|mountain\w*|alpine|peaks)\b/.test(s);
+  const hasFlat = /\b(plano|planicie|flat|plains)\b/.test(s);
+  if(hasMtn){
+    spec.tect = 88;
+    if(/\b(norte|north)\b/.test(s)) spec.reliefDir = 'north';
+    else if(/\b(sul|south)\b/.test(s)) spec.reliefDir = 'south';
+    else if(/\b(leste|east)\b/.test(s)) spec.reliefDir = 'east';
+    else if(/\b(oeste|west)\b/.test(s)) spec.reliefDir = 'west';
+    else if(/\b(centro|central|center|meio)\b/.test(s)) spec.reliefDir = 'center';
+  } else if(hasFlat){
+    spec.tect = 25;
+  }
+
+  // Climate & directional desert/ice
+  const hasDesert = /\b(deserto|arido|seco|desert|arid|dry)\b/.test(s);
+  const hasCold = /\b(frio|gelo|gelado|artico|neve|tundra|cold|ice|arctic|frozen|snow)\b/.test(s);
+  const hasLush = /\b(floresta|selva|umido|tropical|verde|forest|jungle|lush|rainforest)\b/.test(s);
+  if(hasDesert){
+    spec.clim = 76;
+    if(/\b(sul|south)\b/.test(s)) spec.climDir = 'south_dry';
+    else if(/\b(norte|north)\b/.test(s)) spec.climDir = 'north_dry';
+    else spec.climDir = 'arid';
+  } else if(hasCold){
+    spec.clim = 22;
+    if(/\b(norte|north)\b/.test(s)) spec.climDir = 'north_cold';
+    else if(/\b(sul|south)\b/.test(s)) spec.climDir = 'south_cold';
+  } else if(hasLush){
+    spec.clim = 62; spec.climDir = 'lush';
+  }
+
+  // Peoples / realms count (2..8)
+  const mCult = s.match(/\b([2-8])\s*(povos?|reinos?|culturas?|imperios?|nacoes|peoples?|realms?|kingdoms?|cultures?)\b/);
+  if(mCult) spec.cult = +mCult[1];
+
+  // Theme
+  if(/\b(nordic\w*|viking\w*|fiorde\w*|runa\w*)\b/.test(s)) spec.theme = 'nordic';
+  else if(/\b(deserto|sultanato|caravana\w*|oasis|desert|duna\w*)\b/.test(s)) spec.theme = 'desert';
+  else if(/\b(arcan\w*|magi\w*|feitic\w*|arcane|ley)\b/.test(s)) spec.theme = 'arcane';
+  else if(/\b(ruina\w*|caido|decadente|fallen|apocalip\w*)\b/.test(s)) spec.theme = 'fallen';
+  else if(/\b(costeir\w*|pirat\w*|maritim\w*|coastal|naval)\b/.test(s)) spec.theme = 'coastal';
+
+  spec.chips = lwSpecToChips(spec);
+  return spec;
+}
+
+function lwSpecToChips(spec){
+  const pt = typeof getLang === 'function' && getLang() === 'pt';
+  const chips = [];
+  if(spec.targetContinents) chips.push((pt?'Continentes: ':'Continents: ') + spec.targetContinents);
+  const shapes = { cshape: pt?'Forma em C':'C-shaped', ring: pt?'Anel / Atol':'Ring / Atoll', twin: pt?'Continentes gêmeos':'Twin continents', continent: pt?'Continente único':'Single continent', archipelago: pt?'Arquipélago':'Archipelago' };
+  if(spec.shape && shapes[spec.shape]) chips.push(shapes[spec.shape]);
+  if(spec.land) chips.push((pt?'Terra: ':'Land: ') + spec.land + '%');
+  if(spec.tect) chips.push((pt?'Relevo: ':'Mountains: ') + spec.tect + '%');
+  const rdirs = { north: pt?'Montanhas ao norte':'Mountains north', south: pt?'Montanhas ao sul':'Mountains south', east: pt?'Montanhas a leste':'Mountains east', west: pt?'Montanhas a oeste':'Mountains west', center: pt?'Montanhas no centro':'Central mountains' };
+  if(spec.reliefDir && rdirs[spec.reliefDir]) chips.push(rdirs[spec.reliefDir]);
+  const cdirs = { north_cold: pt?'Norte frio':'Cold north', south_cold: pt?'Sul frio':'Cold south', north_dry: pt?'Norte árido':'Dry north', south_dry: pt?'Sul árido':'Dry south', arid: pt?'Árido':'Arid', lush: pt?'Úmido / Florestas':'Lush / Forests' };
+  if(spec.climDir && cdirs[spec.climDir]) chips.push(cdirs[spec.climDir]);
+  if(spec.cult) chips.push((pt?'Povos: ':'Peoples: ') + spec.cult);
+  if(spec.theme) chips.push((pt?'Tema: ':'Theme: ') + spec.theme);
+  return chips;
+}
+
+function lwValidateSpec(raw){
+  const out = { source: 'ai' };
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v))));
+  if(Number.isFinite(+raw.targetContinents) && +raw.targetContinents >= 1) out.targetContinents = clamp(raw.targetContinents, 1, 6);
+  if(['normal','cshape','ring','twin','continent','archipelago'].includes(raw.shape)) out.shape = raw.shape;
+  if(['continent','regional','island','archipelago','world'].includes(raw.scale)) out.scale = raw.scale;
+  if(Number.isFinite(+raw.land)) out.land = clamp(raw.land, 15, 55);
+  if(Number.isFinite(+raw.tect)) out.tect = clamp(raw.tect, 10, 100);
+  if(Number.isFinite(+raw.clim)) out.clim = clamp(raw.clim, 0, 100);
+  if(Number.isFinite(+raw.cult)) out.cult = clamp(raw.cult, 2, 8);
+  if(['classic','nordic','desert','arcane','fallen','coastal'].includes(raw.theme)) out.theme = raw.theme;
+  if(['none','north','south','east','west','center'].includes(raw.reliefDir)) out.reliefDir = raw.reliefDir;
+  if(['none','north_cold','south_cold','north_dry','south_dry','arid','lush'].includes(raw.climDir)) out.climDir = raw.climDir;
+  out.chips = lwSpecToChips(out);
+  return out;
+}
+
+async function lwParseDescriptionWithAI(text, provider, apiKey){
+  if(!provider || provider === 'none' || !apiKey) return lwParseDescription(text);
+  const sys = 'Convert the user fantasy world description into ONLY a JSON object (no markdown, no explanation) with optional keys: targetContinents (1-6), shape ("normal"|"cshape"|"ring"|"twin"|"continent"|"archipelago"), scale ("continent"|"regional"|"island"|"archipelago"|"world"), land (15-55), tect (10-100), clim (0-100), cult (2-8), theme ("classic"|"nordic"|"desert"|"arcane"|"fallen"|"coastal"), reliefDir ("none"|"north"|"south"|"east"|"west"|"center"), climDir ("none"|"north_cold"|"south_cold"|"north_dry"|"south_dry"|"arid"|"lush").';
+  try {
+    let rawJson = '';
+    if(provider === 'gemini'){
+      const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
+      const res = await fetch(url, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ contents:[{ parts:[{ text: sys + '\nDescription: ' + text }] }], generationConfig:{ responseMimeType:'application/json', temperature:0.2 } })
+      });
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    } else {
+      const url = provider === 'groq' ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://openrouter.ai/api/v1/chat/completions';
+      const model = provider === 'groq' ? 'llama-3.3-70b-versatile' : 'openrouter/free';
+      const res = await fetch(url, {
+        method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + apiKey },
+        body: JSON.stringify({ model, temperature:0.2, messages:[{role:'system',content:sys},{role:'user',content:text}] })
+      });
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      rawJson = data?.choices?.[0]?.message?.content || '';
+    }
+    const m = rawJson.match(/\{[\s\S]*\}/);
+    if(!m) throw new Error('No JSON');
+    const parsed = lwValidateSpec(JSON.parse(m[0]));
+    if(!parsed.chips.length) return lwParseDescription(text);
+    return parsed;
+  } catch(err){
+    toast(t('toast.k.desc_ai_fallback'));
+    return lwParseDescription(text);
+  }
+}
+
+function lwRenderDescChips(chips, source){
+  const host = document.getElementById('lwDescChips');
+  if(!host) return;
+  host.innerHTML = '';
+  (chips || []).forEach(label => {
+    const sp = document.createElement('span');
+    sp.className = 'badge';
+    sp.style.fontSize = '11px';
+    sp.textContent = label;
+    host.appendChild(sp);
+  });
+  if(source === 'ai' && chips && chips.length){
+    const sp = document.createElement('span');
+    sp.className = 'badge';
+    sp.style.fontSize = '11px';
+    sp.style.borderColor = 'var(--gold2)';
+    sp.textContent = 'AI';
+    host.appendChild(sp);
+  }
+}
+
+function lwApplyParsedSpec(spec, runGen){
+  window.__lwDescMod = {
+    shape: spec.shape || 'normal',
+    reliefDir: spec.reliefDir || 'none',
+    climDir: spec.climDir || 'none'
+  };
+  const setVal = (id, v, valId) => {
+    const el = document.getElementById(id);
+    if(!el || v == null) return;
+    el.value = String(v);
+    if(valId){ const lb = document.getElementById(valId); if(lb) lb.textContent = String(v); }
+  };
+  if(spec.targetContinents != null) setVal('lwTargetCont', spec.targetContinents);
+  if(spec.scale) setVal('lwScale', spec.scale);
+  if(spec.land != null) setVal('lwLand', spec.land, 'lwLandVal');
+  if(spec.tect != null) setVal('lwTect', spec.tect, 'lwTectVal');
+  if(spec.clim != null) setVal('lwClim', spec.clim, 'lwClimVal');
+  if(spec.cult != null) setVal('lwCult', spec.cult, 'lwCultVal');
+  if(spec.theme) setVal('lwTheme', spec.theme);
+  lwRenderDescChips(spec.chips || lwSpecToChips(spec), spec.source);
+  if(runGen) lwGenerate();
+}
+
+{
+  const prov = document.getElementById('lwAiProvider');
+  const keyEl = document.getElementById('lwAiKey');
+  try {
+    if(prov && localStorage.getItem('realmforge.ai.provider')) prov.value = localStorage.getItem('realmforge.ai.provider');
+    if(keyEl && localStorage.getItem('realmforge.ai.key')) keyEl.value = localStorage.getItem('realmforge.ai.key');
+  } catch(e){}
+  if(prov) prov.addEventListener('change', ()=>{ try{ localStorage.setItem('realmforge.ai.provider', prov.value); }catch(e){} });
+  if(keyEl) keyEl.addEventListener('change', ()=>{ try{ localStorage.setItem('realmforge.ai.key', keyEl.value.trim()); }catch(e){} });
+  const btn = document.getElementById('lwDescApplyBtn');
+  if(btn) btn.addEventListener('click', async ()=>{
+    const text = document.getElementById('lwDescInput')?.value || '';
+    if(!text.trim()){ toast(t('toast.k.desc_empty')); return; }
+    const pVal = prov ? prov.value : 'none';
+    const kVal = keyEl ? keyEl.value.trim() : '';
+    btn.disabled = true;
+    try {
+      const spec = (pVal !== 'none' && kVal) ? await lwParseDescriptionWithAI(text, pVal, kVal) : lwParseDescription(text);
+      if(!spec.chips.length){ toast(t('toast.k.desc_nothing')); return; }
+      lwApplyParsedSpec(spec, true);
+      toast(t('toast.k.desc_applied', { n: spec.chips.length }));
+    } finally { btn.disabled = false; }
+  });
+  const clr = document.getElementById('lwDescClearBtn');
+  if(clr) clr.addEventListener('click', ()=>{
+    window.__lwDescMod = null;
+    const inp = document.getElementById('lwDescInput'); if(inp) inp.value = '';
+    const tc = document.getElementById('lwTargetCont'); if(tc) tc.value = '0';
+    lwRenderDescChips([], 'rules');
   });
 }

@@ -93,7 +93,17 @@ check('FB7 external map loads as tracing overlay (excluded from export by defaul
 check('FB7 Extract land turns tan island into land mask & blue into sea', fb7.landPx > 50000 && fb7.cornerA === 0 && fb7.centerA > 200 && fb7.histDelta === 1, `landPx=${fb7.landPx} corner=${fb7.cornerA} center=${fb7.centerA}`);
 check('FB7 Remove image clears overlay & hides controls', fb7.cleared);
 
-// FB5
+// FB1 free position outside frame
+const fb1Free = await page.evaluate(() => {
+  const cb = document.getElementById('compassFree');
+  cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true }));
+  const x = document.getElementById('compassX');
+  x.value = 4; x.dispatchEvent(new Event('input', { bubbles: true }));
+  return { free: compassState().free, x: compassState().x };
+});
+check('FB1 free position lets compass move near edge (outside frame)', fb1Free.free && fb1Free.x < 0.06, JSON.stringify(fb1Free));
+
+// FB5 + FB2 + FB6
 await page.evaluate(() => { if (typeof backToDashboard === 'function') backToDashboard(); });
 await page.goto(URL + '?lang=en', { waitUntil: 'load', timeout: 120000 });
 await page.waitForTimeout(500);
@@ -106,6 +116,41 @@ const sum = await page.evaluate(() => document.getElementById('lwSummary').textC
 check('FB5 summary reports continents', /Continents: \d+/.test(sum), sum.slice(0, 80));
 const n = +(sum.match(/Continents: (\d+)/) || [0, 0])[1];
 check('FB5 at least one continent detected', n >= 1, 'n=' + n);
+
+// FB6 — Describe your world (offline parser + UI apply + shape/climate generation)
+const fb6Parse = await page.evaluate(() => window.__rf.lwParseDescription('Um continente em forma de C, montanhoso ao norte, deserto ao sul, 4 povos'));
+check('FB6 offline parser extracts shape, relief, climate, continents & peoples',
+  fb6Parse.targetContinents === 1 && fb6Parse.shape === 'cshape' && fb6Parse.reliefDir === 'north' && fb6Parse.climDir === 'south_dry' && fb6Parse.cult === 4 && fb6Parse.chips.length >= 5,
+  JSON.stringify(fb6Parse));
+
+const seqBefore = await page.evaluate(() => LW.genSeq);
+await page.evaluate(() => {
+  const det = document.getElementById('lwDescribeBox');
+  if (det) det.open = true;
+  document.getElementById('lwDescInput').value = '2 continents, mountains in the north, 3 peoples';
+});
+await page.click('#lwDescApplyBtn');
+await page.waitForFunction((prev) => window.LW && LW.genSeq > prev, seqBefore, { timeout: 90000 });
+const fb6Applied = await page.evaluate(() => ({
+  target: +document.getElementById('lwTargetCont').value,
+  cult: +document.getElementById('lwCult').value,
+  chips: document.querySelectorAll('#lwDescChips .badge').length
+}));
+check('FB6 Interpret & Generate updates controls, renders chips and builds world',
+  fb6Applied.target === 2 && fb6Applied.cult === 3 && fb6Applied.chips >= 3,
+  JSON.stringify(fb6Applied));
+
+// FB2 — PT-BR progress messages and theme words
+const fb2 = await page.evaluate(() => {
+  setLang('pt');
+  const prog = t('lw.prog.plates');
+  const realm = lwThemeRealm();
+  setLang('en');
+  return { prog, realm };
+});
+check('FB2 Living World progress & theme words localize to PT-BR',
+  /^Etapa 1\/10/.test(fb2.prog) && !/^(Kingdom|Duchy|Realm|March|Jarldom)$/.test(fb2.realm),
+  JSON.stringify(fb2));
 
 check('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '));
 await browser.close();
