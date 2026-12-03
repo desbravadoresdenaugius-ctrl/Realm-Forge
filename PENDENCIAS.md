@@ -285,3 +285,112 @@ Registrado para não ser rediscutido:
   - Exportar/Importar **Pacotes de Estampas Customizadas** (`realmforge-stamp-pack` v1) e **Presets de Estilo** (`realmforge-style-preset` v1 com paleta customizada e Undo/Redo completo), localizados em EN + PT-BR.
   - Colocação cartográfica de rótulos em `lwToEditor()` (`placeLwEditorLabels`) com **0 sobreposições** em ilhas pequenas e continentes (`onda3-packs-labels` 16/16).
   - Build determinístico de fontes em `tools/build.py` (hash por conteúdo SHA-1) e CI em `.github/workflows/ci.yml` executando build check + `cartographer-user` + `onda3-ruler-heightmap` + `onda3-packs-labels`.
+
+---
+
+## 9. Feedback de usuário (2026-12-03) — análise e plano
+
+Sete pontos vindos de um teste com usuário real. Cada um foi checado no código
+antes de virar item; a coluna **Veredito** diz se é defeito, lacuna ou se a
+decisão atual se justifica. Esforço: P ≤ 1 h · M ≤ meio dia · G > 1 dia.
+
+| ID | Ponto | Veredito | Esforço | Prioridade |
+|---|---|---|---|---|
+| FB1 | Rosa dos ventos não reposicionável | **Defeito de descoberta** (o arrasto existe, mas ninguém acha) | P→M | Alta |
+| FB2 | Mistura de idiomas | **Defeito** (textos fixos em EN) | M | Alta |
+| FB3 | Critério dos nomes inventados | **Lacuna de explicação + 1 defeito** (nomes repetidos) | M | Média |
+| FB4 | Abas Habilidades / Ajuda / Autoteste | **Concordo:** rebaixar | P | Alta |
+| FB5 | Nº de continentes ≠ valor digitado | **Defeito de rótulo** (o controle é de placas) | P + G | Alta |
+| FB6 | Descrever o continente em texto | **Viável offline**, por regras | G | Média |
+| FB7 | Abrir mapa externo para editar | **Viável** (imagem como base/decalque) | M | Média |
+
+### FB1 — Posicionar a rosa livremente
+- **Diagnóstico:** `compassHit()` (`src/interaction.js`) só aceita o arrasto no *anel*
+  (0,62–1,18 do raio). O miolo é do mapa, de propósito (um navio sob a rosa tem de
+  continuar selecionável). Não há cursor de "mão" nem alça visível, então o
+  usuário não sabe que dá para arrastar. Além disso `compassState()` prende a rosa
+  à janela do mapa.
+- **Correção proposta:**
+  1. Cursor `grab` ao passar sobre o anel e um anel tracejado dourado quando a
+     rosa está em foco; toast de dica na primeira vez.
+  2. Alça explícita (ponto dourado) no centro, sempre acionável.
+  3. Campos X/Y no painel da rosa (além de tamanho/rotação) e botão
+     "Clicar no mapa para posicionar".
+  4. Opção "Posição livre" que afrouxa o *clamp* até a borda do canvas.
+  5. Teste de ponteiro (mouse + toque) na suíte `cartographer-user`.
+
+### FB2 — Mistura de idiomas
+- **Diagnóstico (confirmado no código):** o modal "Skills Necessary, Applied" e os
+  cartões "Sprite Creation Skills" estão em inglês fixo, sem `data-i18n`; as
+  mensagens de progresso do Living World (`status('Stage 5/9, Rivers & lakes…')`)
+  são em inglês; mundos em PT usam `ptName()`, mas `lwThemeRealm/lwThemePlace`
+  (palavras do tema) e nomes de categorias/estampas **precisam ser auditados**.
+- **Correção proposta:** (1) traduzir/remover os textos acima; (2) nova suíte
+  `no-english-in-pt`: abre as 3 telas com `?lang=pt` e falha se achar palavras de
+  uma lista de termos ingleses comuns fora de `code`/nomes próprios; (3) opção de
+  idioma única e persistente (hoje há seletor na home e no editor).
+
+### FB3 — Critério dos nomes
+- **Como funciona hoje:** o nome é **fonético, não semântico**. Em EN: 2–3 sílabas
+  (72 % do pool do *tema*, 28 % da *língua da cultura*) + sufixo (60 % do tema).
+  Em PT: `ptName()` monta radical + terminação. O título da home vem de `rfTitle(seed)`.
+  Tudo é determinístico: mesma seed, mesmos nomes (é o que faz o código `RF2-…`
+  reproduzir o mapa — **manter**).
+- **Por que estranha:** o nome não tem relação com a geografia (o "Vale de X" não
+  está num vale) e a saída dos testes mostra o defeito real **"Odemirodemiro"**
+  (radical repetido, `lang.js`).
+- **Correção proposta:** (1) travar repetição de radical em `ptName`; (2) cada
+  cultura ganha uma "assinatura" (sílabas + terminações próprias), para os nomes de
+  um povo se parecerem entre si; (3) tipo geográfico → substantivo
+  (rio/serra/baía/ilha), pelo bioma/relevo real; (4) seletor "Estilo de nomes"
+  (Medieval PT, Fantasia, Nórdico…); (5) tooltip/Ajuda explicando o critério;
+  (6) renomear e **travar** um nome sem perdê-lo ao regenerar.
+
+### FB4 — Habilidades / Ajuda / Autoteste
+- **Justificativa por aba:** *Autoteste* é ferramenta de desenvolvedor; *Habilidades*
+  é bastidor de como o app foi feito (cita "skills" internas). Nenhuma das duas serve
+  ao usuário final. Só *Ajuda* tem valor.
+- **Correção proposta:** manter **Ajuda** como ícone `?` discreto (já existe o
+  atalho `?`); mover Habilidades para um link "Sobre/Créditos" no rodapé, reescrito
+  em linguagem de usuário; esconder Autoteste atrás de `?debug=1` ou dentro da Ajuda.
+  Atualizar `lang-test` e `a11y`, que citam esses botões.
+
+### FB5 — "Continentes" que não obedece
+- **Diagnóstico (confirmado):** o controle `#lwPlates` (6–30) está rotulado
+  "Continentes", mas é o número de **placas tectônicas**. 40 % delas são oceânicas
+  e a cobertura de terra (`#lwLand`) decide quanto fica emerso; o nº de continentes
+  é *resultado*, não entrada. O usuário tem razão: o rótulo promete o que o código
+  não entrega.
+- **Correção em duas etapas:**
+  1. *(P, imediato)* renomear para "Placas tectônicas" (+ dica) e mostrar na
+     síntese "N continentes detectados" (componentes conexos de terra acima de
+     um limite).
+  2. *(G)* controle real **"Continentes: 1–8"**: sementear N placas continentais
+     grandes e o resto oceânico, medir os continentes resultantes e reajustar a
+     semente até bater (com limite de tentativas). Definir "continente" =
+     massa de terra ≥ X % da terra total, senão ilhas bagunçam a contagem.
+
+### FB6 — Descrever o continente em texto
+- **Resposta:** dá, **sem IA e sem rede** (respeita o princípio 100 % offline): um
+  campo "Descreva seu mundo" com um vocabulário de ~40 termos PT/EN
+  ("arquipélago", "um grande continente em forma de C", "montanhoso ao norte",
+  "deserto ao sul", "frio", "3 reinos", "rios longos") que vira parâmetros.
+- **Transparência:** os termos entendidos aparecem como *chips* editáveis antes de
+  gerar, para o usuário ver como foi interpretado (evita repetir o problema do FB5).
+- **Pré-requisitos no gerador:** máscara de forma (C, anel, arquipélago) e
+  gradientes direcionais de clima/relevo — hoje só há placas + sliders.
+- **Fora de escopo agora:** LLM com chave própria do usuário (quebra o "offline").
+
+### FB7 — Abrir mapa externo
+- **Hoje:** só `Load JSON`, formato próprio. A importação de mapa de altura foi
+  **retirada a pedido** (símbolica e pouco clara) — este item não a ressuscita.
+- **Proposta:** "Abrir imagem de mapa" em dois modos: (a) **Decalque** — a imagem
+  vira camada de referência com opacidade, e o usuário desenha por cima com as
+  ferramentas normais (mais simples e previsível); (b) **Extrair terra** — limiar
+  mar/terra com prévia ao vivo, gerando máscara editável. Formatos de outros
+  programas (ex.: Azgaar) ficam para depois.
+
+### Ordem sugerida
+FB4 → FB5 (etapa 1) → FB1 → FB2 → FB3 → FB7 → FB6 → FB5 (etapa 2).
+Primeiro o que é barato e muda a primeira impressão; por último o que mexe no
+gerador.

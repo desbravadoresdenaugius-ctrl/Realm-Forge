@@ -3309,3 +3309,6 @@ de idioma não é um gerador.
 - Removidos da UI: grade "Bubble", botão "Draw a hero" (home), "Import Heightmap" (editor) e "Export Heightmap" (Living World). Funções internas ficam inertes; testes que referenciam esses botões (lang, living-world, onda3-ruler-heightmap) precisam de ajuste.
 - Lagos do Living World: componentes com menos de 9 células agora são removidos (só lagos grandes ficam).
 - Testes lang/living-world/onda3-ruler-heightmap ajustados às remoções.
+
+## Feedback de usuário (2026-12-03)
+- Registrados FB1–FB7 em PENDENCIAS.md §9 (rosa, idiomas, nomes, abas, continentes, descrição em texto, importar mapa).
