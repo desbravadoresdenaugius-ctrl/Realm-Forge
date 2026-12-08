@@ -101,7 +101,7 @@ function drawFrameRules(g, w, h){
   if (m.none || !spec.ruleInk) return;
   const [ir, ig, ib] = spec.ruleInk;
   const ink = `rgba(${ir},${ig},${ib},0.90)`;
-  const gold = STYLES[S.style].border;
+  const gold = activeStyle().border;
   g.save();
   if (spec.gold){
     // gold line just outside the rule, then the dark rule, then a fine gold line
@@ -148,7 +148,7 @@ function drawFrameRules(g, w, h){
    sheet, but their DENSITY of gold and their inked outline is the thing that
    makes the corner read as illumination rather than as a line. */
 function drawCorner(g, cx, cy, size, sx, sy){
-  const gold  = STYLES[S.style].border;
+  const gold  = activeStyle().border;
   const edge  = 'rgba(43,30,14,0.92)';       // the engraver's outline
   const inner = 'rgba(255,238,185,0.50)';    // highlight on the spine
   g.save();
@@ -272,7 +272,7 @@ function drawCartouche(g, w, h, title){
   g.fillStyle = 'rgba(239,227,194,0.96)';
   g.strokeStyle = 'rgba(43,30,14,0.85)'; g.lineWidth = Math.max(1.5, s * 0.004);
   g.fillRect(bx, by, bw, bh); g.strokeRect(bx, by, bw, bh);
-  g.strokeStyle = STYLES[S.style].border; g.lineWidth = Math.max(1, s * 0.0022);
+  g.strokeStyle = activeStyle().border; g.lineWidth = Math.max(1, s * 0.0022);
   const ci = Math.max(2, s * 0.0055);
   g.strokeRect(bx + ci, by + ci, bw - ci * 2, bh - ci * 2);
   // the name
@@ -280,7 +280,7 @@ function drawCartouche(g, w, h, title){
   g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(title, w / 2, by + bh / 2 + fs * 0.04);
   // flourishes: a small lozenge either side, turning out
-  g.fillStyle = STYLES[S.style].border;
+  g.fillStyle = activeStyle().border;
   const fy = by + bh / 2, fr = Math.max(2, s * 0.006);
   for (const dir of [-1, 1]){
     const fx = dir < 0 ? bx - fr * 2.4 : bx + bw + fr * 2.4;

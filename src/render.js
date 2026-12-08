@@ -24,16 +24,18 @@ function drawWorld(g){
     // belongs to the chart: the rhumb lines radiate to the edge of the sheet and
     // would otherwise draw over the paper margin. Measured on the first version:
     // the web was visible across the border on all four sides.
+    const freeCompass = (typeof compassState === 'function') && compassState().free;
     g.save();
     g.beginPath();
     g.rect(m.x0, m.y0, m.x1 - m.x0, m.y1 - m.y0);
     g.clip();
     drawLayers(g);
-    drawCarto();
+    if(!freeCompass) drawCarto();
     g.restore();
     // The margin rules and corner blocks sit ON the boundary, so they are drawn
     // after the clip is released.
     drawMarginRules(g);
+    if(freeCompass) drawCarto();
   } else {
     drawLayers(g);
     drawCarto();
@@ -100,6 +102,19 @@ function drawLayers(g){
     if(lightC){ g.globalCompositeOperation='screen';   g.drawImage(lightC,0,0); }
     if(shadeC){ g.globalCompositeOperation='multiply'; g.drawImage(shadeC,0,0); }
     g.restore();
+  }
+  if(S.refImage && S.refImage.img && S.refImage.visible){
+    const isExport = (typeof ctx !== 'undefined' && g !== ctx);
+    if(!isExport || S.refImage.includeExport){
+      const img = S.refImage.img;
+      const sc = Math.min(W / img.width, H / img.height);
+      const dw = img.width * sc, dh = img.height * sc;
+      const dx = (W - dw) / 2, dy = (H - dh) / 2;
+      g.save();
+      g.globalAlpha = Math.max(0.05, Math.min(1, S.refImage.opacity ?? 0.45));
+      g.drawImage(img, dx, dy, dw, dh);
+      g.restore();
+    }
   }
   drawRenderModeOverlay(g, rMode);
   if(rMode === 'ink'){

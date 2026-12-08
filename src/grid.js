@@ -56,17 +56,6 @@ function drawGrid(g){
         g.closePath(); g.stroke();
       }
     }
-  } else {
-    // bubble: circles on a square lattice, alternating rows half a step over,
-    // so the arcs touch like a soap-film without the geometry of a hex
-    const rows = Math.ceil(H/step)+2, cols = Math.ceil(W/step)+2;
-    for(let r=0;r<rows;r++){
-      for(let c=0;c<cols;c++){
-        const cx = c*step + (r&1 ? step/2 : 0);
-        const cy = r*step;
-        g.beginPath(); g.arc(cx,cy,step*0.5,0,7); g.stroke();
-      }
-    }
   }
   g.restore();
 }
@@ -108,14 +97,16 @@ function compassState(){
   // the rose cross the window on a sheet that is not square: measured on a
   // 1600x1050 sheet with r = 0.15, the centre landed at x = 0.9999 and the ring
   // ran 100 px past the right rule. The bound is the window itself.
-  const loX = (m.x0 + need) / W, hiX = (W - m.x0 - need) / W;
-  const loY = (m.y0 + need) / H, hiY = (H - m.y0 - need) / H;
+  const free = !!c.free;
+  const loX = free ? 0.02 : (m.x0 + need) / W, hiX = free ? 0.98 : (W - m.x0 - need) / W;
+  const loY = free ? 0.02 : (m.y0 + need) / H, hiY = free ? 0.98 : (H - m.y0 - need) / H;
   const clamp = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : Math.min(Math.max(v, lo), hi);
   return {
     x: clamp(typeof c.x === 'number' ? c.x : 0.72, loX, hiX),
     y: clamp(typeof c.y === 'number' ? c.y : 0.66, loY, hiY),
     r, rot,
     rhumb: c.rhumb !== false,
+    free,
   };
 }
 /* Just the rules and the corner blocks: drawn on the boundary, after the chart

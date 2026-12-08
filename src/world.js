@@ -195,6 +195,31 @@ function rollRivers(seed, want){
     if(y < ny-1 && dist[i+nx] < 0){ dist[i+nx] = nd; q[qt++] = i+nx; }
   }
 
+  // Build a smooth coherent noise field so rivers meander around virtual hills
+  // instead of marching in straight Manhattan lines or symmetric staircases.
+  const nGridW = Math.ceil(nx / 4) + 3, nGridH = Math.ceil(ny / 4) + 3;
+  const nGrid = new Float32Array(nGridW * nGridH);
+  for(let i = 0; i < nGrid.length; i++) nGrid[i] = rand();
+  const sampleNoise = (gx, gy) => {
+    const fx = gx / 4, fy = gy / 4;
+    const x0 = ((Math.floor(fx) % nGridW) + nGridW) % nGridW;
+    const y0 = ((Math.floor(fy) % nGridH) + nGridH) % nGridH;
+    const x1 = (x0 + 1) % nGridW, y1 = (y0 + 1) % nGridH;
+    const tx = fx - Math.floor(fx), ty = fy - Math.floor(fy);
+    const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+    const v00 = nGrid[y0 * nGridW + x0], v10 = nGrid[y0 * nGridW + x1];
+    const v01 = nGrid[y1 * nGridW + x0], v11 = nGrid[y1 * nGridW + x1];
+    return (v00 * (1 - sx) + v10 * sx) * (1 - sy) + (v01 * (1 - sx) + v11 * sx) * sy;
+  };
+  const pot = new Float32Array(nx * ny);
+  for(let y = 0; y < ny; y++) for(let x = 0; x < nx; x++){
+    const i = y * nx + x;
+    if(sea[i] || dist[i] < 0){ pot[i] = 0; continue; }
+    const n1 = sampleNoise(x, y);
+    const n2 = sampleNoise(x * 2.1 + 3, y * 2.1 + 5);
+    pot[i] = dist[i] + (n1 * 0.7 + n2 * 0.3 - 0.5) * 2.2;
+  }
+
   // springs: interior ground with room around it
   const solid = (x,y) => {
     for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++){
@@ -204,38 +229,62 @@ function rollRivers(seed, want){
     }
     return true;
   };
+  const dirs8 = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
   const paths = [];
   for(let t=0; t<want*40 && paths.length<want; t++){
     const sx = 2 + Math.floor(rand()*(nx-4)), sy = 2 + Math.floor(rand()*(ny-4));
     if(sea[sy*nx+sx] || !solid(sx,sy)) continue;
     const pts = [[sx,sy]];
-    let x = sx, y = sy, reached = false;
-    for(let step=0; step<300; step++){
-      let bx=-1, by=-1, bd = dist[y*nx+x];
-      // three candidates: straight down the distance field, or one cell aside.
-      // The sideways bias is what gives a river its meander; without it every
-      // river is a straight line to the nearest beach.
-      const dirs = [[1,0],[-1,0],[0,1],[0,-1]].sort(()=>rand()-0.5);
-      for(const [dx,dy] of dirs){
+    const seen = new Set([sy * nx + sx]);
+    let x = sx, y = sy, reached = false, flatRun = 0;
+    let prevDx = 0, prevDy = 0, phase = rand() * Math.PI * 2;
+    const freq = 0.30 + rand() * 0.25;
+    for(let step=0; step<260; step++){
+      const curD = dist[y * nx + x];
+      let bx=-1, by=-1, bestScore = 1e9;
+      const sway = Math.sin(step * freq + phase);
+      for(const [dx,dy] of dirs8){
         const xx = x+dx, yy = y+dy;
         if(xx<0 || yy<0 || xx>=nx || yy>=ny) continue;
         const i2 = yy*nx+xx;
-        if(dist[i2] < 0) continue;
+        if(dist[i2] < 0 || seen.has(i2)) continue;
         if(sea[i2] && dist[i2] === 0){ bx = xx; by = yy; reached = true; break; }
-        const key = dist[i2] + rand()*0.4;
-        if(dist[i2] < bd || (bd >= dist[y*nx+x] && dist[i2] <= dist[y*nx+x] && key < bd + rand()*0.4)){
-          bd = Math.min(bd, dist[i2]); bx = xx; by = yy;
-        }
+        // Never walk away from the sea; allow sideways steps (same dist) up to 3 in a row for meander
+        if(dist[i2] > curD) continue;
+        if(flatRun >= 3 && dist[i2] >= curD) continue;
+        const len = (dx && dy) ? 1.414 : 1;
+        const dot = (prevDx || prevDy) ? (dx*prevDx + dy*prevDy) / (len * Math.hypot(prevDx, prevDy)) : 0;
+        const cross = (prevDx || prevDy) ? (prevDx*dy - prevDy*dx) / (len * Math.hypot(prevDx, prevDy)) : 0;
+        const score = pot[i2] - dot * 0.35 - cross * sway * 0.95 + (rand() - 0.5) * 0.45;
+        if(score < bestScore){ bestScore = score; bx = xx; by = yy; }
       }
-      if(reached) break;
-      if(bx < 0 || (bx === x && by === y)){ break; }
-      // never revisit a cell in the same walk
-      if(pts.some(([px,py]) => px === bx && py === by)){ break; }
-      x = bx; y = by; pts.push([x,y]);
+      if(reached){ pts.push([bx,by]); break; }
+      if(bx < 0) break;
+      flatRun = (dist[by * nx + bx] < curD) ? 0 : (flatRun + 1);
+      prevDx = bx - x; prevDy = by - y;
+      x = bx; y = by;
+      seen.add(y * nx + x);
+      pts.push([x,y]);
     }
-    if(!reached || pts.length < 12) continue;
+    if(!reached || pts.length < 8) continue;
+    // Convert to map pixels with subtle organic jitter, then 2 passes of Chaikin smoothing
+    let mp = pts.map(([px,py], idx) => {
+      const j = (idx === 0 || idx === pts.length - 1) ? 0 : (rand() - 0.5) * STEP * 0.45;
+      const j2 = (idx === 0 || idx === pts.length - 1) ? 0 : (rand() - 0.5) * STEP * 0.45;
+      return [(px + 0.5) * STEP + j, (py + 0.5) * STEP + j2];
+    });
+    for(let pass = 0; pass < 2; pass++){
+      const sm = [mp[0]];
+      for(let k = 0; k < mp.length - 1; k++){
+        const a = mp[k], b = mp[k + 1];
+        sm.push([a[0]*0.75 + b[0]*0.25, a[1]*0.75 + b[1]*0.25]);
+        sm.push([a[0]*0.25 + b[0]*0.75, a[1]*0.25 + b[1]*0.75]);
+      }
+      sm.push(mp[mp.length - 1]);
+      mp = sm;
+    }
     paths.push({
-      points: pts.map(([px,py]) => [ (px+0.5)*STEP, (py+0.5)*STEP ]),
+      points: mp,
       kind: 'river', color: '#3a7ca5', width: 2.2 + rand()*1.8, dash: false
     });
   }
@@ -308,9 +357,9 @@ const Roller = {
     };
     S.style = prevStyle; S.silent = prevSilent;
     this.count++;
-    document.getElementById('rollSeed').textContent = 'seed ' + s;
+    document.getElementById('rollSeed').textContent = t('roll.seed', { seed: s });
     document.getElementById('rollCount').textContent =
-      this.count === 1 ? 'first roll' : this.count + ' rolls';
+      this.count === 1 ? t('roll.first') : t('roll.count', { n: this.count });
     const facts = document.getElementById('rollFacts');
     facts.hidden = false;
     document.getElementById('factSeed').textContent = s;
@@ -318,8 +367,7 @@ const Roller = {
     document.getElementById('factRivers').textContent = this.last.rivers;
     document.getElementById('factTowns').textContent = this.last.towns;
     document.getElementById('rollKeepBtn').disabled = false;
-    document.getElementById('rollHint').textContent =
-      'Not the coast you wanted? Roll again, hold the dice down, or keep this one and edit it.';
+    document.getElementById('rollHint').textContent = t('roll.after');
     this.busy = false;
   },
   keep(){
@@ -584,7 +632,7 @@ function setArtPack(P){
   if(P === ART_PACK) return true;
   ART_PACK = P;
   try{ localStorage.setItem(ART_PACK_KEY, P); }catch(e){}
-  Object.keys(spriteImages).forEach(k=>delete spriteImages[k]);
+  Object.keys(spriteImages).forEach(k=>{ if(spriteSource[k] !== 'custom') delete spriteImages[k]; });
   Object.keys(spriteHiRes).forEach(k=>delete spriteHiRes[k]);
   ['smallSprites','smallWanted','hiWanted','spriteLoading'].forEach(n=>{
     const o = { smallSprites, smallWanted, hiWanted, spriteLoading }[n];
@@ -599,10 +647,11 @@ function setArtPack(P){
    callers ask "are the buttons in sync" and must get an answer, not a throw. */
 function syncPackButtons(){ /* no buttons to sync */ }
 
-window.__rf = { S, spriteImages, spriteSource, spriteHiRes,
+window.__rf = { S, spriteImages, spriteSource, spriteHiRes, customSprites,
   get LW(){ return LW; }, get lwTheme(){ return lwTheme; }, get lwTemper(){ return lwTemper; },
   generateWorld, render, fitView, runSelfTest, objCount:()=>S.objects.length,
   get artPack(){ return ART_PACK; }, setArtPack,
+  activeStyle: ()=> typeof activeStyle==='function' ? activeStyle() : STYLES[S.style],
   get W(){return W}, get H(){return H}, get ratio(){return MAP_RATIO}, get layers(){return S.layers},
   snapshot, restore, paintLand, paintLight,
   historyStats: ()=> typeof historyStats==='function' ? historyStats() : null,
@@ -612,6 +661,16 @@ window.__rf = { S, spriteImages, spriteSource, spriteHiRes,
   setMeasureMode: (on)=> typeof setMeasureMode==='function' && setMeasureMode(on),
   measureStats: ()=> typeof measureDistanceInfo==='function' ? measureDistanceInfo() : null,
   importHeightmapImage: (img, sea)=> typeof importHeightmapImage==='function' ? importHeightmapImage(img, sea) : false,
+  exportStampPack: (o)=> typeof exportStampPack==='function' ? exportStampPack(o) : null,
+  importStampPack: (raw)=> typeof importStampPack==='function' ? importStampPack(raw) : Promise.resolve({ imported:0, ids:[], error:true }),
+  exportStylePreset: (o)=> typeof exportStylePreset==='function' ? exportStylePreset(o) : null,
+  importStylePreset: (raw)=> typeof importStylePreset==='function' ? importStylePreset(raw) : false,
+  loadExternalMapImage: (img)=> typeof loadExternalMapImage==='function' ? loadExternalMapImage(img) : false,
+  extractExternalMapLand: (o)=> typeof extractExternalMapLand==='function' ? extractExternalMapLand(o) : false,
+  clearExternalMap: ()=> typeof clearExternalMap==='function' && clearExternalMap(),
+  refImageState: ()=> S.refImage ? { visible: !!S.refImage.visible, opacity: S.refImage.opacity, includeExport: !!S.refImage.includeExport, w: S.refImage.img?.width||0, h: S.refImage.img?.height||0 } : null,
+  lwParseDescription: (txt)=> typeof lwParseDescription==='function' ? lwParseDescription(txt) : null,
+  lwApplyParsedSpec: (sp, run)=> typeof lwApplyParsedSpec==='function' && lwApplyParsedSpec(sp, run),
   lwExportStyledMap: (v, o)=> typeof lwExportStyledMap==='function' ? lwExportStyledMap(v, o) : null,
   get overlayCanvas(){ return overlayCanvas; },
   get lightCtx(){return lightCtx}, get shadeCtx(){return shadeCtx}, get landCtx(){return landCtx}, get terrainCtx(){return terrainCtx} };
@@ -720,13 +779,15 @@ function lwTick(){return new Promise(r=>setTimeout(r,10))}
 function lwTheme(){ return LW_THEMES[document.getElementById('lwTheme')?.value] || LW_THEMES.classic; }
 function lwTemper(){ return LW_TEMPER[document.getElementById('lwTemper')?.value] || LW_TEMPER.balanced; }
 function lwRandName(lang, r){
-  /* Portuguese worlds are named in Portuguese: the morphological builder in
-     lang.js (stem + ending) instead of stacked syllables, which produce
-     "Frebupore" when poured through Portuguese vowels. The seed still decides
-     everything else, so the same world read in English keeps its old names. */
-  if(typeof getLang === 'function' && getLang() === 'pt' && typeof ptName === 'function') return ptName(r);
+  /* Naming style override (FB3b): 'auto' preserves bilingual behavior (PT uses
+     ptName, EN uses theme+culture syllables); explicit styles let any user pick
+     Lusophone, High Fantasy, Nordic, Desert or Arcane names on demand. */
+  const styleEl = typeof document !== 'undefined' ? document.getElementById('lwNameStyle') : null;
+  const ns = styleEl ? styleEl.value : 'auto';
+  if(ns === 'pt' && typeof ptName === 'function') return ptName(r, lang);
+  if(ns === 'auto' && typeof getLang === 'function' && getLang() === 'pt' && typeof ptName === 'function') return ptName(r, lang);
   const L=LANGS[lang%LANGS.length];
-  const T=lwTheme();
+  const T=(ns !== 'auto' && LW_THEMES[ns]) ? LW_THEMES[ns] : lwTheme();
   // the theme's own syllables are mixed into the language pool, so names sit
   // inside the chosen setting instead of always reading as generic fantasy
   // The theme carries the majority of the syllables; the language pool supplies
@@ -734,12 +795,41 @@ function lwRandName(lang, r){
   // base list and all worlds read alike.
   const syl = r()<0.72 ? T.syl : L.syl;
   const suf = r()<0.6 ? T.suf : L.suf;
-  let n=syl[Math.floor(r()*syl.length)];
-  n+=syl[Math.floor(r()*syl.length)].toLowerCase();
-  if(r()<0.6) n+=syl[Math.floor(r()*syl.length)].toLowerCase();
-  n+=suf[Math.floor(r()*suf.length)];
+  const pickDistinct = (pool, prev) => {
+    let v = pool[Math.floor(r()*pool.length)];
+    for(let k=0; k<6 && v.toLowerCase()===prev; k++) v = pool[Math.floor(r()*pool.length)];
+    return v;
+  };
+  let s1 = syl[Math.floor(r()*syl.length)];
+  let s2 = pickDistinct(syl, s1.toLowerCase());
+  let n = s1 + s2.toLowerCase();
+  let last = s2.toLowerCase();
+  if(r()<0.6){
+    const s3 = pickDistinct(syl, last);
+    n += s3.toLowerCase();
+    last = s3.toLowerCase();
+  }
+  const sf = pickDistinct(suf, last);
+  n += sf;
   return n.charAt(0).toUpperCase()+n.slice(1);
 }
-function lwThemeRealm(){ const w=lwTheme().words.realm; return w[Math.floor(Math.random()*w.length)]; }
-function lwThemePlace(){ const w=lwTheme().words.place; return w[Math.floor(Math.random()*w.length)]; }
+const PT_THEME_WORDS={
+  classic:{realm:['Reino','Ducado','Domínio','Marca'],place:['Forte','Vale','Covão','Vau']},
+  nordic:{realm:['Jarlado','Clã','Bastião','Assembleia'],place:['Fiorde','Escarpa','Ilhote','Enseada']},
+  desert:{realm:['Emirado','Sultanato','Liga das Caravanas','Tribo'],place:['Oásis','Uádi','Souq','Duna']},
+  arcane:{realm:['Conclave','Arcano','Círculo','Domínio'],place:['Torre','Linha Ley','Selo','Éter']},
+  fallen:{realm:['Remanescente','Estado Sucessor','Exarcado','Companhia Franca'],place:['Ruína','Cinza','Ermo','Relíquia']},
+  coastal:{realm:['Reino do Mar','Liga de Comércio','Almirantado','Ilhas'],place:['Porto','Estreito','Baía','Enseada']}
+};
+function lwThemeKey(){ return document.getElementById('lwTheme')?.value || 'classic'; }
+function lwThemeRealm(){
+  const usePt = typeof getLang === 'function' && getLang() === 'pt';
+  const w = (usePt && PT_THEME_WORDS[lwThemeKey()] ? PT_THEME_WORDS[lwThemeKey()].realm : lwTheme().words.realm);
+  return w[Math.floor(Math.random()*w.length)];
+}
+function lwThemePlace(){
+  const usePt = typeof getLang === 'function' && getLang() === 'pt';
+  const w = (usePt && PT_THEME_WORDS[lwThemeKey()] ? PT_THEME_WORDS[lwThemeKey()].place : lwTheme().words.place);
+  return w[Math.floor(Math.random()*w.length)];
+}
 

@@ -61,7 +61,10 @@ def build_font_css():
     wanted = [(f, FONTS / f'{f}.ttf') for f in INTERFACE_FONTS]
     if not all(p.exists() for _, p in wanted):
         sys.exit('build: missing font file(s): ' + ', '.join(str(p) for _, p in wanted if not p.exists()))
-    raw = '\n'.join(f'{f} {p.stat().st_mtime_ns} {p.stat().st_size}' for f, p in wanted)
+    raw = SUBSET + '\n' + '\n'.join(
+        f'{f} {hashlib.sha1(p.read_bytes()).hexdigest()[:16]} {p.stat().st_size}'
+        for f, p in wanted
+    )
     stamp = hashlib.sha1(raw.encode()).hexdigest()[:12]
     if FONT_CSS.exists():
         first = FONT_CSS.read_text().splitlines()[:1]

@@ -58,6 +58,7 @@ function _statePayload(){
     objects: S.objects, texts: S.texts, paths: S.paths, lines: S.lines, shapes: S.shapes,
     lore: S.lore || [], routes: S.routes || [],
     style: S.style, renderMode: S.renderMode || 'vivid',
+    customPalette: S.customPalette ? Object.assign({}, S.customPalette) : null,
     // The colour in the hand. It was never saved: reopening a map put the brush
     // back on grass even if you had been painting lava. With a custom colour it
     // would be worse — the colour would be gone and nothing would say so.
@@ -77,12 +78,17 @@ function _statePayload(){
   };
 }
 function snapshot(){
-  return JSON.stringify(Object.assign({
+  const out = Object.assign({
     land: _pixelUrl('land', landMask),
     terrain: _pixelUrl('terrain', terrainC),
     light: _pixelUrl('light', lightC),
     shade: _pixelUrl('shade', shadeC)
-  }, _statePayload()));
+  }, _statePayload());
+  if(typeof customSprites !== 'undefined'){
+    const list = Object.values(customSprites);
+    if(list.length) out.customSprites = list;
+  }
+  return JSON.stringify(out);
 }
 function _historyEntry(){
   return {
@@ -191,6 +197,14 @@ function restore(snap){
   if(rmEl) rmEl.value = S.renderMode;
   if(S.selectedLore && !S.lore.some(e => e.id === S.selectedLore)) S.selectedLore = S.lore[0] ? S.lore[0].id : null;
   if(typeof buildLorePanel === 'function') buildLorePanel();
+  S.customPalette = (d.customPalette && typeof d.customPalette === 'object') ? Object.assign({}, d.customPalette) : null;
+  if(Array.isArray(d.customSprites) && d.customSprites.length && typeof registerCustomSprite === 'function'){
+    Promise.all(d.customSprites.map(cs => registerCustomSprite(cs))).then(() => {
+      if(typeof buildSpriteCatSelect === 'function') buildSpriteCatSelect(true);
+      if(typeof buildSpriteGrid === 'function') buildSpriteGrid();
+      render();
+    });
+  }
   // Maps saved before objects had ids carry none, and two objects sharing an id
   // is worse than none: `objById` would return the wrong stamp and the panel
   // would edit it. Fill what is missing, and push `nextObjId` past the highest

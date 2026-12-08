@@ -1,0 +1,37 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Verify index.html is current
+        run: |
+          python3 tools/build.py
+          git diff --exit-code -- index.html realmforge-plates.js src/fonts.woff2.css
+      - name: Run Playwright verification suites
+        run: |
+          python3 -m http.server 8001 >/dev/null 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8001/index.html >/dev/null && break
+            sleep 0.5
+          done
+          node tests/cartographer-user-test.mjs http://127.0.0.1:8001/index.html
+          node tests/onda3-ruler-heightmap-test.mjs
+          node tests/onda3-packs-labels-test.mjs
+          node tests/feedback-cheap-test.mjs http://127.0.0.1:8001/index.html
+          node tests/no-english-pt-test.mjs http://127.0.0.1:8001/index.html
+          node tests/pack-switch-test.mjs http://127.0.0.1:8001/index.html

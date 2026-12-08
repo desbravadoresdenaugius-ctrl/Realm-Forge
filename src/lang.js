@@ -55,9 +55,9 @@ const T = {
   'app.tagline':            { en: 'Fantasy map maker',                    pt: 'Gerador de mapas de fantasia' },
   'app.title':              { en: 'RealmForge — a fantasy map maker that draws its own art',
                               pt: 'RealmForge — um gerador de mapas de fantasia que desenha a própria arte' },
-  'nav.skills':             { en: 'Skills',        pt: 'Habilidades' },
+  'nav.skills':             { en: 'Built with',    pt: 'Feito com' },
   'nav.help':               { en: 'Help',          pt: 'Ajuda' },
-  'nav.selftest':           { en: 'Self-test',     pt: 'Autoteste' },
+  'nav.selftest':           { en: 'Self-test',     pt: 'Diagnóstico' },
   'nav.livingworld':        { en: 'Living world',  pt: 'Mundo vivo' },
   'nav.newmap':             { en: '+ New map',     pt: '+ Novo mapa' },
 
@@ -414,6 +414,14 @@ function applyLang(root){
   });
   if(typeof translateEditorUi === 'function') translateEditorUi(doc);
   if(typeof translateDashboardUi === 'function') translateDashboardUi(doc);
+  const heroImg = doc.getElementById && doc.getElementById('heroImg');
+  if(heroImg){
+    const wantSrc = getLang() === 'pt' ? 'assets/hero-map-pt.jpg' : 'assets/hero-map.jpg';
+    if(heroImg.getAttribute('src') !== wantSrc) heroImg.setAttribute('src', wantSrc);
+    heroImg.setAttribute('alt', getLang() === 'pt'
+      ? 'Um mapa antigo de um mundo fictício, desenhado em tinta e aquarela'
+      : 'An antique map of a made-up world, drawn in ink and watercolour');
+  }
   // the title of the document too — it is the name in the browser tab
   try { doc.title = t('app.title'); } catch(e){}
   if(typeof refreshLangPicker === 'function') refreshLangPicker();
@@ -511,22 +519,48 @@ try {
    join never produces "aa" or "eia" by accident. */
 const PT_STEM = ['Savelh','Corv','Mirel','Port','Barroc','Gav','Queir','Tav','Mont','Alvor','Castel','Font','Serr','Camp','Ribei','Estrel','Far','Luz','Marinh','Vilh','Redond','Granh','Torr','Prad','Avel','Siqueir','Fregues','Orvalh','Pedralh','Curvalh','Espinh','Zambuj','Alandr','Borb','Cerdeir','Douro','Fal','Figueir','Galeg','Junc','Louz','Maced','Noronh','Oliveir','Pereir','Quaresm','Rosmaninh','Sout','Tom','Val','Xav','Azeiteir','Bragan','Caminh','Dur','Ermid','Ferrei','Guimar','Herv','Lameir','Mend','Neiv','Odemir','Pinheir','Queim','Resend','Salv','Tavare','Urr','Vasc','Zebr'];
 const PT_END = ['a','o','as','os','al','ais','ão','ões','inha','inho','ada','ado','edo','eda','eira','eiro','ela','elo','ense','ana','ânia','ura','agem','il','ilha','ume'];
+/* Per-culture phonetic clusters (FB3): each culture favors a coherent subset of
+   stems and endings so places belonging to the same people share an accent. */
+const PT_CULTURES = [
+  { stems:['Marinh','Port','Far','Ribei','Avel','Douro','Neiv','Luz','Salv','Vasc','Galeg','Fal','Alandr','Caminh'], ends:['eira','eiro','ilha','inha','inho','al','a','o','agem'] },
+  { stems:['Serr','Mont','Pedralh','Barroc','Castel','Torr','Bragan','Dur','Redond','Granh','Ferrei','Maced','Tom'], ends:['edo','eda','al','ão','ões','ura','o','os','a'] },
+  { stems:['Camp','Prad','Val','Font','Oliveir','Pinheir','Sout','Herv','Azeiteir','Pereir','Ermid','Fregues','Quaresm'], ends:['ada','ado','ela','elo','al','ais','a','as','eira'] },
+  { stems:['Alvor','Estrel','Mirel','Savelh','Guimar','Noronh','Tavare','Vilh','Siqueir','Resend','Mend','Odemir','Borb'], ends:['ânia','ana','ense','il','a','o','eira','ela'] },
+  { stems:['Corv','Espinh','Zambuj','Queim','Curvalh','Urr','Zebr','Xav','Gav','Queir','Tav','Barroc','Dur'], ends:['ão','ões','ume','agem','os','as','edo','o'] },
+  { stems:['Figueir','Cerdeir','Lameir','Orvalh','Junc','Louz','Rosmaninh','Ribei','Font','Avel','Pinheir','Sout','Val'], ends:['eira','eiro','inha','inho','ais','al','edo','a'] }
+];
 /* Two stems only join cleanly when the first one ENDS in a vowel and the second
    does not double it: "Siqueira" + "Brandão" works, "Torres" + "Resende" gives
    "Torrresend". So the pair is filtered, not patched after the fact — fixing a
    name with a regex is how you get "Caminhão" out of "Caminho" + "ão". */
-function ptName(r){
+function ptName(r, lang){
   const endsVowel = s => /[aeiouáéíóúâêôãõ]$/i.test(s);
   const startsVowel = s => /^[aeiouáéíóúâêôãõ]/i.test(s);
-  let stem = PT_STEM[Math.floor(r()*PT_STEM.length)];
-  if(r() < 0.28){
+  const cluster = (typeof lang === 'number' && isFinite(lang)) ? PT_CULTURES[Math.abs(lang) % PT_CULTURES.length] : null;
+  const pickStem = () => (cluster && r() < 0.8) ? cluster.stems[Math.floor(r()*cluster.stems.length)] : PT_STEM[Math.floor(r()*PT_STEM.length)];
+  const pickEnd = () => (cluster && r() < 0.8) ? cluster.ends[Math.floor(r()*cluster.ends.length)] : PT_END[Math.floor(r()*PT_END.length)];
+  let stem = pickStem();
+  if(r() < 0.24){
+    const sLow = stem.toLowerCase();
     for(let t=0; t<12; t++){
-      const two = PT_STEM[Math.floor(r()*PT_STEM.length)];
+      const two = pickStem();
+      const tLow = two.toLowerCase();
+      // Never repeat the same stem or share a 4-char prefix (prevents "Odemirodemiro").
+      if(tLow === sLow || sLow.includes(tLow) || tLow.includes(sLow) || (sLow.length >= 4 && tLow.startsWith(sLow.slice(0,4)))) continue;
       // the join is clean when exactly one of the two sides is a vowel boundary
-      if(endsVowel(stem) !== startsVowel(two)){ stem = stem + two.toLowerCase(); break; }
+      if(endsVowel(stem) !== startsVowel(two)){ stem = stem + tLow; break; }
     }
   }
-  let n = stem + PT_END[Math.floor(r()*PT_END.length)];
+  let end = pickEnd();
+  // Avoid echoing the end of the stem in the ending (e.g. "Vilhilha", "Oliveireira").
+  const stLow = stem.toLowerCase();
+  for(let t=0; t<8; t++){
+    const eLow = end.toLowerCase();
+    const echo = (eLow.length >= 3 && stLow.endsWith(eLow.slice(0, 3))) || (eLow.length >= 4 && stLow.endsWith(eLow.slice(1, 4)));
+    if(!echo) break;
+    end = pickEnd();
+  }
+  let n = stem + end;
   // one collision only, and only where it is a geminate the language allows
   n = n.replace(/([aeiouáéíóúâêôãõ])\1+/gi, '$1');
   // "Caminhão" is a word, not a myth: -inho/-ão stems keep their own vowel
@@ -657,7 +691,8 @@ T['lw.scale.regional'] = { en: 'Regional — valleys, provinces & roads', pt: 'R
 T['lw.scale.island']   = { en: 'Island — single isolated landmass', pt: 'Ilha — massa principal isolada' };
 T['lw.scale.archipelago'] = { en: 'Archipelago — island chains & straits', pt: 'Arquipélago — cadeia de ilhas e estreitos' };
 T['lw.scale.world']    = { en: 'World — multiple continents & oceans', pt: 'Mundo — vários continentes e oceanos' };
-T['lw.plates']         = { en: 'Continents',        pt: 'Continentes' };
+T['lw.plates']         = { en: 'Tectonic plates',   pt: 'Placas tectônicas' };
+T['lw.plates.hint']    = { en: 'More plates means more, smaller land masses. The number of continents you get is shown in the summary.', pt: 'Mais placas significam mais massas de terra, menores. O número de continentes obtido aparece no resumo.' };
 T['lw.land']           = { en: 'Land coverage',     pt: 'Cobertura de terra' };
 T['lw.tect']           = { en: 'Mountain building', pt: 'Formação de montanhas' };
 T['lw.ero']            = { en: 'Weathering',        pt: 'Intemperismo' };
@@ -712,6 +747,56 @@ T['toast.k.pixel_sprite_saved_click_the_map_t'] = { en: 'Pixel sprite saved, cli
 T['toast.k.random_world_generated_edit_it_fre'] = { en: 'Random world generated, edit it freely!', pt: 'Mundo sorteado, edite à vontade!' };
 T['toast.k.label_removed_ctrl_z_brings_it_bac'] = { en: 'Label removed — Ctrl+Z brings it back', pt: 'Rótulo removido — Ctrl+Z traz de volta' };
 T['toast.k.line_removed_ctrl_z_brings_it_back'] = { en: 'Line removed — Ctrl+Z brings it back', pt: 'Linha removida — Ctrl+Z traz de volta' };
+T['help.title']       = { en: 'Help & Shortcuts', pt: 'Ajuda e atalhos' };
+T['help.start.title'] = { en: 'Getting started:', pt: 'Para começar:' };
+T['help.start.body']  = { en: 'Randomize for a ready-made world, or Land+ to sculpt. Paint terrain, place stamps/sprites, add labels, Export PNG.', pt: 'Use Sortear para um mundo pronto, ou Terra+ para esculpir. Pinte o terreno, posicione estampas, adicione rótulos e exporte em PNG.' };
+T['help.spritepack']  = { en: 'Sprite Pack: click a PNG sprite, then click the map to place it. Scroll over a placed stamp to resize it. Upload your own PNG or draw one in the Pixel Editor.', pt: 'Pacote de estampas: clique em uma estampa e depois no mapa para posicioná-la. Use a roda do mouse sobre uma estampa para redimensionar. Envie seu PNG ou desenhe no Editor de Pixels.' };
+T['help.naming.title'] = { en: 'How names are invented:', pt: 'Como os nomes são gerados:' };
+T['help.naming.body']  = { en: 'each culture has its own phonetic signature (stems and endings) combined deterministically from the world seed, so the same seed always reproduces the same names.', pt: 'cada povo tem sua própria assinatura sonora (radicais e terminações) combinados de forma determinística a partir da seed do mundo, assim a mesma seed sempre reproduz os mesmos nomes.' };
+T['lw.prog.plates']  = { en: 'Stage 1/10, Tectonic plates…', pt: 'Etapa 1/10, Placas tectônicas…' };
+T['lw.prog.height']  = { en: 'Stage 2/10, Elevation & coastlines…', pt: 'Etapa 2/10, Relevo e litorais…' };
+T['lw.prog.erosion'] = { en: 'Stage 3/10, Weathering & erosion…', pt: 'Etapa 3/10, Erosão e desgaste…' };
+T['lw.prog.climate'] = { en: 'Stage 4/10, Climate (temp, winds, rain)…', pt: 'Etapa 4/10, Clima (temperatura, ventos, chuva)…' };
+T['lw.prog.rivers']  = { en: 'Stage 5/10, Rivers & lakes…', pt: 'Etapa 5/10, Rios e lagos…' };
+T['lw.prog.biomes']  = { en: 'Stage 6/10, Biomes…', pt: 'Etapa 6/10, Biomas…' };
+T['lw.prog.peoples'] = { en: 'Stage 7/10, Peoples & settlements…', pt: 'Etapa 7/10, Povos e assentamentos…' };
+T['lw.prog.realms']  = { en: 'Stage 8/10, Realms & borders…', pt: 'Etapa 8/10, Reinos e fronteiras…' };
+T['lw.prog.roads']   = { en: 'Stage 9/10, Roads and trade routes…', pt: 'Etapa 9/10, Estradas e rotas comerciais…' };
+T['lw.prog.history'] = { en: 'Stage 10/10, History simulation…', pt: 'Etapa 10/10, Simulação de história…' };
+T['lw.targetcont']      = { en: 'Target continents', pt: 'Continentes alvo' };
+T['lw.targetcont.auto'] = { en: 'Auto (from plates & land)', pt: 'Automático (pelas placas e terra)' };
+T['lw.desc.title']      = { en: 'Describe your world (beta)', pt: 'Descrever seu mundo (beta)' };
+T['lw.desc.ph']         = { en: 'Ex: 2 continents, C-shaped, mountains in the north, desert in the south, 4 peoples...', pt: 'Ex: 2 continentes, forma de C, montanhas ao norte, deserto ao sul, 4 povos...' };
+T['lw.desc.apply']      = { en: 'Interpret & Generate', pt: 'Interpretar e gerar' };
+T['lw.desc.clear']      = { en: 'Reset', pt: 'Limpar' };
+T['lw.desc.aiopt']      = { en: 'Optional free AI key (uses your own key)', pt: 'Chave de IA gratuita opcional (sua própria chave)' };
+T['lw.desc.aionlyrules']= { en: 'Offline rules only (no key)', pt: 'Apenas regras offline (sem chave)' };
+T['lw.namelock']         = { en: 'Lock world name', pt: 'Travar nome do mundo' };
+T['lw.namestyle']        = { en: 'Naming style', pt: 'Estilo de nomes' };
+T['lw.namestyle.auto']   = { en: 'Auto (follows language & theme)', pt: 'Automático (segue idioma e tema)' };
+T['lw.namestyle.pt']     = { en: 'Lusophone / Medieval PT', pt: 'Lusófono / Medieval PT' };
+T['lw.namestyle.classic']= { en: 'High Fantasy', pt: 'Alta Fantasia' };
+T['lw.namestyle.nordic'] = { en: 'Nordic / Runic', pt: 'Nórdico / Rúnico' };
+T['lw.namestyle.desert'] = { en: 'Desert / Sands', pt: 'Deserto / Areias' };
+T['lw.namestyle.arcane'] = { en: 'Arcane / Mystic', pt: 'Arcano / Místico' };
+T['lw.desc.aiproxy']     = { en: 'Custom AI Proxy URL (no key)', pt: 'URL de Proxy de IA (sem chave)' };
+T['lw.desc.proxyph']     = { en: 'https://your-worker.workers.dev/describe', pt: 'https://seu-worker.workers.dev/describe' };
+T['lw.desc.keyph']       = { en: 'Paste your API key (stored only in this browser)', pt: 'Cole sua chave de API (salva apenas neste navegador)' };
+T['roll.seed']           = { en: 'seed {seed}', pt: 'semente {seed}' };
+T['roll.first']          = { en: 'first roll', pt: 'primeiro sorteio' };
+T['roll.count']          = { en: '{n} rolls', pt: '{n} sorteios' };
+T['roll.after']          = { en: 'Not the coast you wanted? Roll again, hold the dice down, or keep this one and edit it.', pt: 'Não era o litoral que você queria? Lance novamente, segure o botão ou mantenha este mapa para editar.' };
+T['lw.canvas.ready']     = { en: 'Configure a world, then press Generate', pt: 'Configure o mundo e clique em Gerar' };
+T['lw.cancelled']        = { en: 'Cancelled — the world was not finished. Press Generate to start again.', pt: 'Cancelado — o mundo não foi concluído. Clique em Gerar para recomeçar.' };
+T['toast.k.desc_empty']       = { en: 'Write a short description of your world first', pt: 'Escreva uma breve descrição do seu mundo primeiro' };
+T['toast.k.desc_nothing']     = { en: 'No known terms matched — try words like continents, archipelago, mountains north, desert, 4 peoples', pt: 'Nenhum termo reconhecido — tente palavras como continentes, arquipélago, montanhas ao norte, deserto, 4 povos' };
+T['toast.k.desc_applied']     = { en: 'Applied {n} traits from your description', pt: '{n} características aplicadas a partir da descrição' };
+T['toast.k.desc_ai_fallback'] = { en: 'AI unavailable — used offline rules instead', pt: 'IA indisponível — aplicadas as regras offline' };
+T['toast.k.extmap_loaded']    = { en: 'External map loaded as tracing overlay', pt: 'Mapa externo carregado como camada de decalque' };
+T['toast.k.extmap_invalid']   = { en: 'Could not read that image file', pt: 'Não foi possível ler esse arquivo de imagem' };
+T['toast.k.extmap_extracted'] = { en: 'Land mask extracted from external map', pt: 'Máscara de terra extraída do mapa externo' };
+T['toast.k.extmap_removed']   = { en: 'External map overlay removed', pt: 'Camada de mapa externo removida' };
+T['toast.k.compass_move_armed'] = { en: 'Drag anywhere on the map to place the compass', pt: 'Arraste em qualquer ponto do mapa para posicionar a rosa dos ventos' };
 T['toast.k.compass_moved_to_the_open_sea'] = { en: 'Compass moved to the open sea', pt: 'Rosa dos ventos movida para o mar aberto' };
 T['toast.k.no_autosave_draft_to_restore'] = { en: 'No autosave draft to restore', pt: 'Não há rascunho para restaurar' };
 T['toast.k.could_not_draw_the_hero'] = { en: "Could not draw the hero: ", pt: "Não foi possível desenhar o herói: " };
@@ -774,11 +859,11 @@ const UI_TEXT = {
   'Show grid':'Exibir grade','Grid shape':'Formato da grade','Square':'Quadrado','Diamond (45° rhombus)':'Losango (45°)','Hexagon':'Hexágono','Bubble (round)':'Bolhas (redondas)','Grid size':'Tamanho da grade','The grid is a guide, not ink: it never exports. Turn on Show grid, pick the cell shape and drag the size to fit the scale of your world.':'A grade é uma guia, não tinta: nunca aparece na exportação. Ative Exibir grade, escolha o formato das células e ajuste o tamanho à escala do mundo.',
   'Pan moves the view. Drag anywhere on the map to slide it, scroll to zoom at the pointer, and double-click to fit the whole sheet back in the window.':'Mover desloca a visualização. Arraste o mapa para movê-lo, role para aproximar no ponteiro e dê dois cliques para ajustar a folha à janela.','Fit to window':'Ajustar à janela','Reset zoom':'Redefinir zoom','Shortcuts':'Atalhos','Scroll':'Rolar','Zoom at pointer':'Zoom no ponteiro','Dbl-click':'Dois cliques',
   'Select moves what is already on the map. Click a stamp or a label to pick it up, drag to move it, and the arrows nudge it one pixel at a time.':'Selecionar move o que já está no mapa. Clique numa estampa ou num rótulo para selecioná-lo; arraste para mover ou use as setas para deslocar um pixel.',
-  'Map element':'Elemento do mapa','Stamp options':'Opções da estampa','Shape options':'Opções da forma','Scroll over a stamp to resize it, or press Delete to remove the selection.':'Role sobre uma estampa para redimensioná-la ou pressione Delete para remover a seleção.','On the selected stamp':'Na estampa selecionada','Right-click':'Clique direito','Every verb on it':'Todas as ações','Lock / unlock':'Travar / destravar','Rename':'Renomear','Add to the selection':'Adicionar à seleção','Marquee':'Seleção retangular','Tools':'Ferramentas','Land':'Terra','Move view':'Mover visualização','This sheet':'Esta folha',
+  'Map element':'Elemento do mapa','Stamp options':'Opções da estampa','Shape options':'Opções da forma','Scroll over a stamp to resize it, or press Delete to remove the selection.':'Role sobre uma estampa para redimensioná-la ou pressione Delete para remover a seleção.','On the selected stamp':'Na estampa selecionada','Right-click':'Clique direito','Every verb on it':'Todas as ações','Lock / unlock':'Travar / destravar','Rename':'Renomear','Add to the selection':'Adicionar à seleção','Marquee':'Seleção retangular','Tools':'Ferramentas','Land':'Terra','Move view':'Mover visualização','This sheet':'Ajuda e atalhos',
   'Light & Shadow':'Luz e sombra','Open':'Visível','Blend':'Mesclagem','Normal':'Normal','Multiply':'Multiplicar','Screen':'Tela','Overlay':'Sobrepor','Darken':'Escurecer','Filter':'Filtro','None':'Nenhum','Sepia':'Sépia','Grayscale':'Escala de cinza','Vintage':'Antigo','Cold':'Frio','Warm':'Quente','Inky':'Tinta','Faded':'Desbotado','Soft blur':'Desfoque suave','Night':'Noite','Labels':'Rótulos','Rivers & Roads':'Rios e estradas','Land & Terrain':'Terra e terreno','Water':'Água','+ Add layer':'+ Adicionar camada','Drag to reorder. Click a layer to select it, then set opacity and blending.':'Arraste para reordenar. Clique numa camada para selecioná-la e ajuste opacidade e mesclagem.',
   'Objects':'Objetos','Everything':'Tudo','Stamps':'Estampas','Roads & rivers':'Estradas e rios','Nothing on the map yet. Pick a tool and click the map.':'Ainda não há nada no mapa. Escolha uma ferramenta e clique no mapa.',
   'Frame':'Moldura','Gold — warm paper, scroll corners':'Dourada — papel quente, cantos enrolados','Ink — narrow, printed, corner ticks':'Tinta — estreita, impressa, cantos marcados','Plate mark — wide cream, fine double rule':'Prancha — creme larga, filete duplo','None — the map runs to the edge':'Nenhuma — o mapa vai até a borda','Choose a frame to set the paper margin as well as the rules — your drawing area changes with it.':'Escolha uma moldura para definir as margens do papel e os filetes — a área de desenho também muda.',
-  'Compass size:':'Tamanho da bússola:','% of the width':'% da largura','Compass rotation:':'Rotação da bússola:','Rhumb lines':'Linhas de rumo','Drag the rose on the map to move it. It stays inside the frame.':'Arraste a rosa dos ventos no mapa para movê-la. Ela permanece dentro da moldura.','Place at the open sea':'Posicionar em mar aberto','Grid: off. Turn it on with the Grid tool in the toolbar.':'Grade: desligada. Ative-a na ferramenta Grade da barra de ferramentas.','Compass rose':'Rosa dos ventos','Map title cartouche':'Cartucho do título do mapa','Aged parchment (grain, folds, stains)':'Pergaminho envelhecido (textura, dobras, manchas)',
+  'Compass size:':'Tamanho da bússola:','% of the width':'% da largura','Compass rotation:':'Rotação da bússola:','Rhumb lines':'Linhas de rumo','With the Select tool, drag the ring of the rose. With any other tool, press "Move on the map" and drag anywhere. It stays inside the frame.':'Com a ferramenta Selecionar, arraste o anel da rosa. Com qualquer outra ferramenta, toque em "Mover no mapa" e arraste em qualquer ponto. Ela permanece dentro da moldura.','Move on the map':'Mover no mapa','Compass position X:':'Posição X da rosa:','Compass position Y:':'Posição Y da rosa:','Place at the open sea':'Posicionar em mar aberto','Grid: off. Turn it on with the Grid tool in the toolbar.':'Grade: desligada. Ative-a na ferramenta Grade da barra de ferramentas.','Compass rose':'Rosa dos ventos','Map title cartouche':'Cartucho do título do mapa','Aged parchment (grain, folds, stains)':'Pergaminho envelhecido (textura, dobras, manchas)',
   'Map shape':'Formato do mapa','16:10 landscape (default)':'16:10 paisagem (padrão)','16:9 widescreen':'16:9 panorâmico','4:3 classic':'4:3 clássico','2:1 panorama':'2:1 panorama','1:1 square (city maps)':'1:1 quadrado (mapas de cidades)','3:4 portrait (book page)':'3:4 retrato (página de livro)','Export width':'Largura da exportação','2048 px (fast)':'2048 px (rápido)','4096 px (4K, print)':'4096 px (4K, impressão)','6144 px':'6144 px','8000 px (8K, poster)':'8000 px (8K, pôster)','Export JPG':'Exportar JPG','Save JSON':'Salvar JSON','Save stores to this browser. Changing map shape resizes the canvas and clears the current drawing. Uploaded custom sprites persist for this session.':'Salvar guarda os dados neste navegador. Mudar o formato redimensiona a tela e apaga o desenho atual. Estampas enviadas ficam disponíveis nesta sessão.',
   'Stamp':'Estampa','Text':'Texto','River':'Rio','Road':'Estrada','Light':'Luz','Line':'Linha','Shape':'Forma','Select':'Selecionar','Pan':'Mover','Grid':'Grade','Compass':'Bússola',
   'Fantasy World, teal seas, parchment land':'Mundo fantástico, mares verde-azulados, terra de pergaminho','Dark Fantasy, midnight seas':'Fantasia sombria, mares da meia-noite','Vintage, sepia old map':'Antigo, mapa sépia','Arctic, pale ice seas':'Ártico, mares de gelo pálido','Desert World, warm seas':'Mundo desértico, mares quentes','Elven Forest, deep green seas':'Floresta élfica, mares verde-escuros'
@@ -898,10 +983,40 @@ Object.assign(UI_TEXT, {
   'Save this journey on the map':'Salvar esta jornada no mapa',
   'Horse':'Cavalo',
   'Foot':'A pé',
-  'Ship':'Navio'
+  'Ship':'Navio',
+  'Export Pack':'Exportar pacote',
+  'Import Pack':'Importar pacote',
+  'Export Preset':'Exportar preset',
+  'Import Preset':'Importar preset',
+  'Open external map':'Abrir mapa externo',
+  'Show tracing overlay':'Mostrar camada de decalque',
+  'Overlay opacity:':'Opacidade do decalque:',
+  'Include in export':'Incluir na exportação',
+  'Land/sea threshold:':'Limiar terra/mar:',
+  'Invert (dark = land)':'Inverter (escuro = terra)',
+  'Extract land':'Extrair terra',
+  'Remove image':'Remover imagem',
+  'Free position (outside frame)':'Posição livre (fora da moldura)',
+  'Custom palette':'Paleta personalizada',
+  'Shallow water':'Água rasa',
+  'Mid water':'Água média',
+  'Deep sea':'Mar profundo',
+  'Border':'Moldura',
+  'Reset palette':'Restaurar paleta',
+  'Help & Shortcuts':'Ajuda e atalhos',
+  'Getting started:':'Para começar:',
+  'Randomize for a ready-made world, or Land+ to sculpt. Paint terrain, place stamps/sprites, add labels, Export PNG.':'Use Sortear para um mundo pronto, ou Terra+ para esculpir. Pinte o terreno, posicione estampas, adicione rótulos e exporte em PNG.',
+  'Sprite Pack: click a PNG sprite, then click the map to place it. Scroll over a placed stamp to resize it. Upload your own PNG or draw one in the Pixel Editor.':'Pacote de estampas: clique em uma estampa e depois no mapa para posicioná-la. Use a roda do mouse sobre uma estampa para redimensionar. Envie seu PNG ou desenhe no Editor de Pixels.'
 });
 T['toast.k.heightmap_imported'] = { en:'Heightmap imported — coastline & relief sculpted', pt:'Mapa de altura importado — litoral e relevo esculpidos' };
 T['toast.k.heightmap_invalid']  = { en:'That file could not be read as a heightmap image', pt:'Não foi possível ler esse arquivo como imagem de mapa de altura' };
+T['toast.k.stamp_pack_empty']    = { en:'Upload or draw at least one custom stamp before exporting a pack', pt:'Envie ou desenhe ao menos uma estampa personalizada antes de exportar o pacote' };
+T['toast.k.stamp_pack_exported'] = { en:'Stamp pack exported ({count} custom stamps)', pt:'Pacote de estampas exportado ({count} estampas personalizadas)' };
+T['toast.k.stamp_pack_imported'] = { en:'Imported {count} custom stamp(s) from pack', pt:'{count} estampa(s) personalizada(s) importada(s) do pacote' };
+T['toast.k.stamp_pack_invalid']  = { en:'Could not read that stamp pack — export a pack from RealmForge and try again', pt:'Não foi possível ler este pacote de estampas — exporte um pacote pelo RealmForge e tente novamente' };
+T['toast.k.preset_exported']     = { en:'Style preset exported: {name}', pt:'Preset de estilo exportado: {name}' };
+T['toast.k.preset_imported']     = { en:'Style preset applied: {name}', pt:'Preset de estilo aplicado: {name}' };
+T['toast.k.preset_invalid']      = { en:'Could not read that style preset — export a preset from RealmForge and try again', pt:'Não foi possível ler este preset de estilo — exporte um preset pelo RealmForge e tente novamente' };
 T['measure.prompt'] = { en:'Click points on the map to measure distance', pt:'Clique em pontos no mapa para medir a distância' };
 T['measure.readout'] = { en:'{dist} {unit} · Foot {foot} · Horse {horse} · Ship {ship}', pt:'{dist} {unit} · A pé {foot} · Cavalo {horse} · Navio {ship}' };
 T['measure.days'] = { en:'{n} d', pt:'{n} d' };
@@ -1173,7 +1288,7 @@ Object.assign(T, {
   'lw.legend.Hot':             { en:'Hot',             pt:'Quente' },
   // Living World summary lines
   'lw.sum.seed':               { en:'seed {seed}', pt:'semente {seed}' },
-  'lw.sum.geo':                { en:'Plates: {plates} · Land: {land}% · Longest river: {river} cells', pt:'Placas: {plates} · Terra: {land}% · Maior rio: {river} células' },
+  'lw.sum.geo':                { en:'Continents: {continents} · Plates: {plates} · Land: {land}% · Longest river: {river} cells', pt:'Continentes: {continents} · Placas: {plates} · Terra: {land}% · Maior rio: {river} células' },
   'lw.sum.biomes':             { en:'Biomes: {list}', pt:'Biomas: {list}' },
   'lw.sum.cultures':           { en:'Cultures: {list}', pt:'Culturas: {list}' },
   'lw.sum.settlements':        { en:'Settlements: {total} ({cities} cities)', pt:'Assentamentos: {total} ({cities} cidades)' },

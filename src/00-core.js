@@ -201,7 +201,7 @@ const S = {
   // default has to be one too — with the bare id the very first click on the map
   // placed the legacy vector mountain no matter which stamp was picked, because
   // nothing in the UI had written S.stamp yet.
-  terrain:'grass', stamp:'png:mountain', style:'fantasy', renderMode:'vivid', border:'none', mapScale:'continent',
+  terrain:'grass', stamp:'png:mountain', style:'fantasy', customPalette:null, renderMode:'vivid', border:'none', mapScale:'continent',
   showGrid:false, showCompass:true, showTitle:true, aged:true,
   showScale:false, scaleWidth:1000, scaleUnit:'mi',
   // E4b — where the compass sits, how big it is and which way it turns. It used
@@ -493,6 +493,11 @@ const STYLES = {
   desert:{waterTop:'#7ab5c4', waterBot:'#4a8a9e', waterDeep:'#35707f', border:'#a87a3a', name:'Desert World'},
   forest:{waterTop:'#2e6b5a', waterBot:'#1a4a3d', waterDeep:'#0f332a', border:'#c9a86a', name:'Elven Forest'}
 };
+function activeStyle(){
+  const base = STYLES[S.style] || STYLES.fantasy;
+  if(!S.customPalette || typeof S.customPalette !== 'object') return base;
+  return Object.assign({}, base, S.customPalette);
+}
 
 const TERRAINS = {
   // E6 — measured against the reference's land, which averages 148/136/94 at

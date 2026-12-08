@@ -19,7 +19,7 @@
    Cost is the reason this is a coarse grid with two lifts: a per-pixel distance
    transform over 1600x1000 would be 1.6 M iterations in JS on every generate. */
 function paintShelf(){
-  const st = STYLES[S.style];
+  const st = activeStyle();
   // STEP 6, not 4: the transform is O(cells x passes) and at 4 px it cost
   // 200 ms per generation even with the fbm lattice. At 6 the grid is 267x167,
   // and the upscale blur hides the coarser quantisation completely.
@@ -204,7 +204,7 @@ function waterGrainTexture(){
 }
 
 function paintWater(){
-  const st = STYLES[S.style];
+  const st = activeStyle();
   const grad = waterCtx.createLinearGradient(0,0,W,H);
   grad.addColorStop(0,st.waterTop); grad.addColorStop(.55,st.waterBot); grad.addColorStop(1,st.waterDeep);
   waterCtx.fillStyle=grad; waterCtx.fillRect(0,0,W,H);
@@ -227,7 +227,7 @@ function paintWater(){
   // That is what this draws: 44 large tonal patches of the water colours, a
   // light speck field, and the wave strokes kept sparse.
   const r = mulberry32(42);
-  const st2 = STYLES[S.style];
+  const st2 = activeStyle();
   const wash = [st2.waterTop, st2.waterBot, st2.waterDeep];
   // E6 — 44 pale discs at 5-10% gave the sea a local deviation of 1.8 in a 24 px
   // window; the reference's sea is 12.3 at the same size, and the E1a note above

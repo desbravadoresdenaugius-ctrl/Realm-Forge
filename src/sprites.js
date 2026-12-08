@@ -30,7 +30,38 @@ const SPRITE_META = {
   camp:{name:'Camp',cat:'Camps',tags:'tent rest sleep outdoors'}
 };
 const spriteImages = {};
+const customSprites = {};   // id -> { id, name, cat, tags, dataUrl }
 let customCount = 0;
+function sanitizeCustomSpriteId(raw){
+  let slug = String(raw || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+  if(!slug) slug = 'custom_' + (++customCount);
+  if(SPRITE_IDS.includes(slug)) slug = 'custom_' + slug;
+  return slug.slice(0, 48);
+}
+function registerCustomSprite(entry){
+  if(!entry || typeof entry.dataUrl !== 'string') return Promise.resolve(null);
+  const id = sanitizeCustomSpriteId(entry.id || ('custom' + (++customCount)));
+  const name = String(entry.name || id.replace(/^custom_?/, '').replace(/[_-]+/g, ' ') || 'Custom Stamp').trim().slice(0, 48) || 'Custom Stamp';
+  const cat = String(entry.cat || 'Custom').trim().slice(0, 28) || 'Custom';
+  const tags = String(entry.tags || 'custom').trim().toLowerCase().slice(0, 96);
+  const dataUrl = entry.dataUrl;
+  const finish = (img) => {
+    spriteImages[id] = img;
+    spriteSource[id] = 'custom';
+    SPRITE_META[id] = { name, cat, tags };
+    customSprites[id] = { id, name, cat, tags, dataUrl };
+    return id;
+  };
+  if(entry.img && entry.img.complete && entry.img.naturalWidth > 0){
+    return Promise.resolve(finish(entry.img));
+  }
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => resolve(finish(img));
+    img.onerror = () => resolve(null);
+    img.src = dataUrl;
+  });
+}
 /* Art pack selection.
    'ai'      -> hand-painted watercolour stamps in sprites/ai/
    'classic' -> the procedural vector kit in sprites/
@@ -80,13 +111,13 @@ function loadOnce(id, cache, wanted, url){
   return spriteImages[id] || null;
 }
 function smallFor(id){
-  if(ART_PACK!=='ai') return spriteImages[id];
+  if(spriteSource[id]==='custom' || ART_PACK!=='ai') return spriteImages[id];
   return loadOnce(id, smallSprites, smallWanted, smallUrl(id));
 }
 /* The panel grid only needs the 128 px file. The map draws at up to a few hundred
    pixels, so it asks for the 256 px art once, on first use, and caches it. */
 function hiResFor(id){
-  if(ART_PACK!=='ai') return spriteImages[id];
+  if(spriteSource[id]==='custom' || ART_PACK!=='ai') return spriteImages[id];
   return loadOnce(id, spriteHiRes, hiWanted, spriteUrl(id, true));
 }
 // Each arriving sprite used to rebuild the whole panel grid and repaint the map.
