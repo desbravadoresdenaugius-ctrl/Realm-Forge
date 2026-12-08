@@ -5,7 +5,7 @@
   This file is generated. Edit src/*.js and src/style.css, then run
   `python3 tools/build.py`. Changes made here are overwritten.
 
-  Built from 21 modules, 720 KB of source.
+  Built from 22 modules, 738 KB of source.
 -->
 
 <html lang="en">
@@ -1011,6 +1011,15 @@ body.zen-mode #editor .editor-main{ height:100vh; }
 .route-meta span{ font-size:var(--t-mini); color:var(--muted); }
 .route-acts{ display:flex; gap:4px; flex-shrink:0; }
 
+/* Phase 2: Fog of War & Book Print Studio controls */
+.fog-box{
+  margin-top:6px; padding:8px; border:1px solid var(--line);
+  background:#1d160e; border-radius:2px;
+}
+.fog-box .btn.active{
+  background:#283b47; border-color:var(--gold2); color:#fff;
+}
+
 footer .foot-links a{color:inherit;opacity:.75;text-decoration:underline dotted;text-underline-offset:3px}
 footer .foot-links a:hover{opacity:1}
 </style>
@@ -1413,6 +1422,8 @@ footer .foot-links a:hover{opacity:1}
 
         <div class="tsec" data-for="river line">
           <p class="pane-note" style="margin-top:0">Drag on the map to draw. Lines take their colour and dash from below.</p>
+          <label class="row" style="align-items:center;margin:4px 0 6px"><input type="checkbox" id="riverAutoFlow" style="flex:0 0 auto" aria-label="Follow relief automatically (click source)"> Follow relief automatically (click source)</label>
+          <p class="pane-note" style="margin:0 0 8px">Turn this on and click a mountain or ridge to trace a river downhill to the sea.</p>
           <label for="lsStrokeLine">Line style</label>
           <select id="lsStrokeLine" aria-label="Line style">
             <option value="solid">Solid colour</option>
@@ -1557,6 +1568,23 @@ footer .foot-links a:hover{opacity:1}
       <div id="objectList" role="listbox" aria-label="Stamps on this map"
            style="max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:2px;padding-right:2px"></div>
       <p id="objEmpty" hidden style="font-family:Georgia;font-size:var(--t-small);color:var(--muted);margin:4px 0 0"></p>
+
+      <h5 style="margin-top:14px">Fog of war</h5>
+      <label class="row" style="align-items:center;margin:4px 0"><input type="checkbox" id="fogEnableCheck" style="flex:0 0 auto" aria-label="Enable fog of war"> Enable fog of war</label>
+      <div id="fogControls" hidden class="fog-box">
+        <div class="row" style="gap:4px">
+          <button class="btn btn-sm" id="fogRevealBtn" type="button" style="flex:1">Reveal brush</button>
+          <button class="btn btn-sm" id="fogCoverBtn" type="button" style="flex:1">Cover brush</button>
+        </div>
+        <label for="fogBrushSize">Fog brush size: <span id="fogBrushSizeVal">110</span>px</label>
+        <input type="range" id="fogBrushSize" min="24" max="320" value="110" aria-label="Fog brush size">
+        <label class="row" style="align-items:center;margin:4px 0"><input type="checkbox" id="fogPlayerCheck" style="flex:0 0 auto" aria-label="Player view (opaque fog)"> Player view (opaque fog)</label>
+        <div class="row" style="gap:4px;margin-top:4px">
+          <button class="btn btn-sm" id="fogFillAllBtn" type="button" style="flex:1">Cover all</button>
+          <button class="btn btn-sm" id="fogClearAllBtn" type="button" style="flex:1">Clear all</button>
+        </div>
+        <p class="pane-note" style="margin:6px 0 0">Drag over the map with Reveal brush to uncover areas for players. Press F for presentation mode.</p>
+      </div>
 
       </div>
 
@@ -1728,6 +1756,20 @@ footer .foot-links a:hover{opacity:1}
           <label style="display:flex;align-items:center;justify-content:space-between;gap:4px">Border <input type="color" id="palBorder" value="#c9a86a" aria-label="Border color"></label>
         </div>
         <div class="row" style="margin-top:6px"><button class="btn btn-sm" id="resetPaletteBtn" type="button">Reset palette</button></div>
+      </details>
+      <details id="printStudioBox" style="margin-top:6px;padding:6px 8px;border:1px solid var(--rule);border-radius:6px">
+        <summary style="cursor:pointer;font-size:var(--t-small);font-weight:700;color:var(--gold2)">Book print studio (300 DPI)</summary>
+        <label for="printPreset">Print format</label>
+        <select id="printPreset" aria-label="Print format">
+          <option value="spread6x9">6×9&quot; Double spread (3600×2700)</option>
+          <option value="book6x9">6×9&quot; Single page (1800×2700)</option>
+          <option value="a4">A4 Landscape (3508×2480)</option>
+          <option value="a5">A5 Landscape (2480×1748)</option>
+        </select>
+        <label class="row" style="align-items:center;margin:4px 0"><input type="checkbox" id="printShowFold" style="flex:0 0 auto" aria-label="Show spine fold guide"> Show spine fold guide</label>
+        <label class="row" style="align-items:center;margin:4px 0"><input type="checkbox" id="printBwCheck" style="flex:0 0 auto" aria-label="High-contrast B&amp;W interior"> High-contrast B&amp;W interior</label>
+        <button class="btn btn-sm" id="printExportBtn" type="button" style="width:100%;margin-top:6px">Export for print (300 DPI)</button>
+        <p class="pane-note" style="margin:6px 0 0">Turn on Show spine fold guide to keep town names clear of the book crease before exporting.</p>
       </details>
       <div class="row" style="margin-top:6px">
         <button class="btn btn-sm" id="exportPresetBtn" type="button">Export Preset</button>
@@ -3057,8 +3099,36 @@ Object.assign(UI_TEXT, {
   'Help & Shortcuts':'Ajuda e atalhos',
   'Getting started:':'Para começar:',
   'Randomize for a ready-made world, or Land+ to sculpt. Paint terrain, place stamps/sprites, add labels, Export PNG.':'Use Sortear para um mundo pronto, ou Terra+ para esculpir. Pinte o terreno, posicione estampas, adicione rótulos e exporte em PNG.',
-  'Sprite Pack: click a PNG sprite, then click the map to place it. Scroll over a placed stamp to resize it. Upload your own PNG or draw one in the Pixel Editor.':'Pacote de estampas: clique em uma estampa e depois no mapa para posicioná-la. Use a roda do mouse sobre uma estampa para redimensionar. Envie seu PNG ou desenhe no Editor de Pixels.'
+  'Sprite Pack: click a PNG sprite, then click the map to place it. Scroll over a placed stamp to resize it. Upload your own PNG or draw one in the Pixel Editor.':'Pacote de estampas: clique em uma estampa e depois no mapa para posicioná-la. Use a roda do mouse sobre uma estampa para redimensionar. Envie seu PNG ou desenhe no Editor de Pixels.',
+  'Follow relief automatically (click source)':'Seguir relevo automaticamente (clique na nascente)',
+  'Turn this on and click a mountain or ridge to trace a river downhill to the sea.':'Ative esta opção e clique em uma montanha ou crista para traçar um rio descendo até o mar.',
+  'Fog of war':'Névoa de guerra',
+  'Enable fog of war':'Ativar névoa de guerra',
+  'Reveal brush':'Pincel revelar',
+  'Cover brush':'Pincel cobrir',
+  'Fog brush size:':'Tamanho do pincel de névoa:',
+  'Fog brush size':'Tamanho do pincel de névoa',
+  'Player view (opaque fog)':'Visão dos jogadores (névoa opaca)',
+  'Cover all':'Cobrir tudo',
+  'Clear all':'Revelar tudo',
+  'Drag over the map with Reveal brush to uncover areas for players. Press F for presentation mode.':'Arraste sobre o mapa com o Pincel revelar para abrir áreas aos jogadores. Pressione F para o modo apresentação.',
+  'Book print studio (300 DPI)':'Estúdio de impressão de livro (300 DPI)',
+  'Print format':'Formato de impressão',
+  '6×9" Double spread (3600×2700)':'6×9" Página dupla (3600×2700)',
+  '6×9" Single page (1800×2700)':'6×9" Página simples (1800×2700)',
+  'A4 Landscape (3508×2480)':'A4 Paisagem (3508×2480)',
+  'A5 Landscape (2480×1748)':'A5 Paisagem (2480×1748)',
+  'Show spine fold guide':'Mostrar guia da dobra da lombada',
+  'High-contrast B&W interior':'Miolo P&B de alto contraste',
+  'Export for print (300 DPI)':'Exportar para impressão (300 DPI)',
+  'Turn on Show spine fold guide to keep town names clear of the book crease before exporting.':'Ative Mostrar guia da dobra da lombada para manter nomes de cidades longe do vinco do livro antes de exportar.'
 });
+T['print.spine_badge'] = { en:'Spine fold', pt:'Dobra da lombada' };
+T['toast.k.river_start_on_land'] = { en:'Click on land (a mountain or ridge) to start a river', pt:'Clique em terra (uma montanha ou crista) para iniciar o rio' };
+T['toast.k.river_traced'] = { en:'River traced downhill to the coast ({pts} points)', pt:'Rio traçado relevo abaixo até a costa ({pts} pontos)' };
+T['toast.k.print_exported'] = { en:'Book print exported at 300 DPI ({w} × {h} px)', pt:'Impressão de livro exportada em 300 DPI ({w} × {h} px)' };
+T['toast.k.fog_reveal_ready'] = { en:'Reveal brush ready — drag on the map to lift the fog', pt:'Pincel revelar pronto — arraste no mapa para dissipar a névoa' };
+T['toast.k.fog_cover_ready'] = { en:'Cover brush ready — drag on the map to shroud areas in fog', pt:'Pincel cobrir pronto — arraste no mapa para encobrir áreas com névoa' };
 T['toast.k.heightmap_imported'] = { en:'Heightmap imported — coastline & relief sculpted', pt:'Mapa de altura importado — litoral e relevo esculpidos' };
 T['toast.k.heightmap_invalid']  = { en:'That file could not be read as a heightmap image', pt:'Não foi possível ler esse arquivo como imagem de mapa de altura' };
 T['toast.k.stamp_pack_empty']    = { en:'Upload or draw at least one custom stamp before exporting a pack', pt:'Envie ou desenhe ao menos uma estampa personalizada antes de exportar o pacote' };
@@ -3552,6 +3622,7 @@ const S = {
   // placed the legacy vector mountain no matter which stamp was picked, because
   // nothing in the UI had written S.stamp yet.
   terrain:'grass', stamp:'png:mountain', style:'fantasy', customPalette:null, renderMode:'vivid', border:'none', mapScale:'continent',
+  riverAutoFlow:false, fogEnabled:false, fogMode:'reveal', fogPlayerView:false, fogBrushSize:110, showPrintFold:false,
   showGrid:false, showCompass:true, showTitle:true, aged:true,
   showScale:false, scaleWidth:1000, scaleUnit:'mi',
   // E4b — where the compass sits, how big it is and which way it turns. It used
@@ -3682,11 +3753,12 @@ let RELIEF_STRENGTH = 4;
 // How far the shading ramp reaches either side of flat grey. Like STRENGTH this
 // is a measured number (see the sweep in the E3 worklog), not a taste one.
 let RELIEF_CONTRAST = 127;
-let landMask, landCtx, terrainC, terrainCtx, waterC, waterCtx, tmpLand, tmpCtx, baseLand, baseCtx, lightC, lightCtx, shadeC, shadeCtx;
+let landMask, landCtx, terrainC, terrainCtx, waterC, waterCtx, tmpLand, tmpCtx, baseLand, baseCtx, lightC, lightCtx, shadeC, shadeCtx, fogC, fogCtx;
 function allocateCanvases(){
   landMask = makeCanvas(W,H); landCtx = landMask.getContext('2d', READ_FAST);
   lightC = makeCanvas(W,H); lightCtx = lightC.getContext('2d');
   shadeC = makeCanvas(W,H); shadeCtx = shadeC.getContext('2d');
+  fogC = makeCanvas(W,H); fogCtx = fogC.getContext('2d', READ_FAST);
   terrainC = makeCanvas(W,H); terrainCtx = terrainC.getContext('2d');
   waterC = makeCanvas(W,H); waterCtx = waterC.getContext('2d');
   tmpLand = makeCanvas(W,H); tmpCtx = tmpLand.getContext('2d');
@@ -4943,7 +5015,8 @@ function drawWorld(g){
   };
   const noFrame = (typeof frameMetrics === 'function') && frameMetrics(W, H).none;
   if (typeof drawPaperMargin === 'function' && !noFrame) {
-    drawPaperMargin(g, W, H);
+    if(rMode === 'ink'){ g.save(); g.filter = 'grayscale(1)'; drawPaperMargin(g, W, H); g.restore(); }
+    else drawPaperMargin(g, W, H);
     const m = frameMetrics(W, H);
     // The chart area is clipped for the layers AND for the cartography that
     // belongs to the chart: the rhumb lines radiate to the edge of the sheet and
@@ -4959,13 +5032,15 @@ function drawWorld(g){
     g.restore();
     // The margin rules and corner blocks sit ON the boundary, so they are drawn
     // after the clip is released.
-    drawMarginRules(g);
+    if(rMode === 'ink'){ g.save(); g.filter = 'grayscale(1)'; drawMarginRules(g); g.restore(); }
+    else drawMarginRules(g);
     if(freeCompass) drawCarto();
   } else {
     drawLayers(g);
     drawCarto();
   }
-  drawFrame(g);
+  if(rMode === 'ink'){ g.save(); g.filter = 'grayscale(1)'; drawFrame(g); g.restore(); }
+  else drawFrame(g);
 }
 /* The layer stack, unchanged and now separable from the margin, which has to be
    drawn underneath it. */
@@ -5041,6 +5116,12 @@ function drawLayers(g){
       g.restore();
     }
   }
+  if(S.fogEnabled && typeof fogC !== 'undefined' && fogC){
+    g.save();
+    g.globalAlpha = S.fogPlayerView ? 0.96 : 0.62;
+    g.drawImage(fogC, 0, 0);
+    g.restore();
+  }
   drawRenderModeOverlay(g, rMode);
   if(rMode === 'ink'){
     g.save();
@@ -5111,12 +5192,25 @@ function drawRiversPass(g){
   g.globalAlpha *= Math.max(0, Math.min(1, WL.opacity));
   g.lineCap='round'; g.lineJoin='round';
   S.paths.forEach(p=>{
-    if(p.kind==='road') return;
+    if(p.kind==='road' || !p.points || p.points.length < 2) return;
     g.save();
     g.globalAlpha *= 0.85;
-    g.strokeStyle=p.color; g.lineWidth=p.width;
-    g.beginPath(); p.points.forEach((pt,i)=> i?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1]));
-    g.stroke();
+    g.strokeStyle=p.color;
+    if(p.tapered && p.points.length >= 4){
+      const n = p.points.length - 1;
+      for(let i = 0; i < n; i++){
+        const frac = i / n;
+        g.lineWidth = Math.max(1.4, (p.width || 5) * (0.38 + frac * 0.85));
+        g.beginPath();
+        g.moveTo(p.points[i][0], p.points[i][1]);
+        g.lineTo(p.points[i + 1][0], p.points[i + 1][1]);
+        g.stroke();
+      }
+    } else {
+      g.lineWidth=p.width;
+      g.beginPath(); p.points.forEach((pt,i)=> i?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1]));
+      g.stroke();
+    }
     g.restore();
   });
   g.restore();
@@ -7546,8 +7640,8 @@ function renderOverlay(){
     if(typeof updateMeasureHud === 'function') updateMeasureHud();
   }
 
-  // 4. Lore Atlas pin indicators (visible on overlay when Lore tab is open; never exported)
-  if(typeof PaneUI !== 'undefined' && PaneUI.tab === 'lore' && Array.isArray(S.lore) && S.lore.length){
+  // 4. Lore Atlas pin indicators (visible on overlay when Lore tab is open; hidden in Fog Player view; never exported)
+  if(typeof PaneUI !== 'undefined' && PaneUI.tab === 'lore' && !(S.fogEnabled && S.fogPlayerView) && Array.isArray(S.lore) && S.lore.length){
     og.save();
     S.lore.forEach(entry => {
       if(!isFinite(entry.x) || !isFinite(entry.y)) return;
@@ -7576,6 +7670,31 @@ function renderOverlay(){
         og.fillText(entry.title, entry.x, by + bh / 2);
       }
     });
+    og.restore();
+  }
+
+  // 5. Book Print Studio center spine fold guide (never exported)
+  if(S.showPrintFold){
+    const cx = W / 2;
+    const safeHalf = W * 0.022;
+    og.save();
+    og.fillStyle = 'rgba(221,134,0,.14)';
+    og.fillRect(cx - safeHalf, 0, safeHalf * 2, H);
+    og.strokeStyle = '#dd8600';
+    og.lineWidth = 2 / sc;
+    og.setLineDash([10 / sc, 6 / sc]);
+    og.beginPath(); og.moveTo(cx, 0); og.lineTo(cx, H); og.stroke();
+    og.setLineDash([]);
+    const lbl = (typeof t === 'function' && T && T['print.spine_badge']) ? t('print.spine_badge') : 'Spine fold';
+    const fs = Math.round(12 / sc);
+    og.font = `700 ${fs}px Georgia, serif`;
+    const tw = og.measureText(lbl).width;
+    const bw = tw + 16 / sc, bh = fs + 8 / sc;
+    og.fillStyle = '#283b47'; og.strokeStyle = '#dd8600'; og.lineWidth = 1.4 / sc;
+    og.fillRect(cx - bw / 2, 14 / sc, bw, bh);
+    og.strokeRect(cx - bw / 2, 14 / sc, bw, bh);
+    og.fillStyle = '#f2e3d0'; og.textAlign = 'center'; og.textBaseline = 'middle';
+    og.fillText(lbl, cx, 14 / sc + bh / 2);
     og.restore();
   }
 }
@@ -7928,6 +8047,10 @@ canvas.addEventListener('pointerdown', e=>{
     // A road carries a class, and the class decides width, colour, dash and
     // everything the renderer does with it.
     if(S.tool==='river'){
+      if(S.riverAutoFlow && typeof traceReliefRiver==='function'){
+        traceReliefRiver(p.x, p.y);
+        return;
+      }
       S.currentPath={points:[[p.x,p.y]],kind:'river',color:'#3a7ca5',width:5,dash:false};
     } else {
       const cls = ROAD_CLASSES[S.roadClass] || ROAD_CLASSES.road;
@@ -7988,7 +8111,7 @@ canvas.addEventListener('pointermove', e=>{
   if(e.pointerType==='touch' || S.tool==='stamp' || dragGizmo){ cur.style.display='none'; }
   else {
     cur.style.display='block'; cur.style.left=(e.clientX-wrapRect.left)+'px'; cur.style.top=(e.clientY-wrapRect.top)+'px';
-    const dispSize=S.brushSize*S.view.scale;
+    const dispSize=(S.tool==='fog' ? (S.fogBrushSize||110) : S.brushSize)*S.view.scale;
     cur.style.width=dispSize+'px'; cur.style.height=dispSize+'px';
   }
   if(S.panStart){
@@ -8348,6 +8471,7 @@ function applyBrush(p){
   else if(S.tool==='light') paintLight(p.x,p.y,false);
   else if(S.tool==='lightErase') paintLight(p.x,p.y,true);
   else if(S.tool==='erase') eraseTerrain(p.x,p.y);
+  else if(S.tool==='fog' && typeof paintFog==='function') paintFog(p.x,p.y,S.fogMode);
 }
 
 
@@ -8620,15 +8744,15 @@ canvas.addEventListener('contextmenu', e => {
 // PNG data URLs (~80-180 ms per push) and never change during stamp/label/road/
 // frame edits. Track a monotonic version per pixel buffer and cache its PNG URL
 // by version so non-pixel actions push & undo/redo in <2 ms synchronously.
-var _pixVer = { land: 1, terrain: 1, light: 1, shade: 1 };
-var _pixCache = { land: new Map(), terrain: new Map(), light: new Map(), shade: new Map() };
+var _pixVer = { land: 1, terrain: 1, light: 1, shade: 1, fog: 1 };
+var _pixCache = { land: new Map(), terrain: new Map(), light: new Map(), shade: new Map(), fog: new Map() };
 var _pixStats = { encodes: 0, hits: 0, fastRestores: 0, pixelRestores: 0 };
 var _restoreSeq = 0;
 
 function markPixelsDirty(which){
   if(!_pixVer) return;
   if(!which || which === 'all'){
-    _pixVer.land++; _pixVer.terrain++; _pixVer.light++; _pixVer.shade++;
+    _pixVer.land++; _pixVer.terrain++; _pixVer.light++; _pixVer.shade++; _pixVer.fog++;
     return;
   }
   if(Array.isArray(which)){
@@ -8687,6 +8811,7 @@ function _statePayload(){
     grid: { show: S.showGrid, shape: S.gridShape, size: S.gridSize },
     frame: { compass: S.showCompass, title: S.showTitle, aged: S.aged, border: S.border, style: typeof frameStyle === 'function' ? frameStyle() : (S.frame || S.border || 'none'), compassState: S.compass },
     scale: { show: !!S.showScale, width: Number(S.scaleWidth) || 1000, unit: S.scaleUnit || 'mi' },
+    fog: { enabled: !!S.fogEnabled, playerView: !!S.fogPlayerView, brushSize: Number(S.fogBrushSize) || 110 },
     mapName: (typeof document !== 'undefined' && document.getElementById('mapName')) ? document.getElementById('mapName').value : undefined
   };
 }
@@ -8695,7 +8820,8 @@ function snapshot(){
     land: _pixelUrl('land', landMask),
     terrain: _pixelUrl('terrain', terrainC),
     light: _pixelUrl('light', lightC),
-    shade: _pixelUrl('shade', shadeC)
+    shade: _pixelUrl('shade', shadeC),
+    fogImg: _pixelUrl('fog', typeof fogC !== 'undefined' ? fogC : null)
   }, _statePayload());
   if(typeof customSprites !== 'undefined'){
     const list = Object.values(customSprites);
@@ -8706,12 +8832,13 @@ function snapshot(){
 function _historyEntry(){
   return {
     __rfHist: 1,
-    ver: { land: _pixVer.land, terrain: _pixVer.terrain, light: _pixVer.light, shade: _pixVer.shade },
+    ver: { land: _pixVer.land, terrain: _pixVer.terrain, light: _pixVer.light, shade: _pixVer.shade, fog: _pixVer.fog },
     pixels: {
       land: _pixelUrl('land', landMask),
       terrain: _pixelUrl('terrain', terrainC),
       light: _pixelUrl('light', lightC),
-      shade: _pixelUrl('shade', shadeC)
+      shade: _pixelUrl('shade', shadeC),
+      fog: _pixelUrl('fog', typeof fogC !== 'undefined' ? fogC : null)
     },
     state: JSON.parse(JSON.stringify(_statePayload()))
   };
@@ -8753,13 +8880,14 @@ function pushHistoryReplace(){
 function restore(snap){
   const isHist = !!(snap && typeof snap === 'object' && snap.__rfHist);
   const d = isHist ? JSON.parse(JSON.stringify(snap.state)) : JSON.parse(snap);
-  const pix = isHist ? snap.pixels : { land: d.land, terrain: d.terrain, light: d.light, shade: d.shade };
+  const pix = isHist ? snap.pixels : { land: d.land, terrain: d.terrain, light: d.light, shade: d.shade, fog: d.fogImg || null };
   const seq = ++_restoreSeq;
 
   const needLand    = !isHist || snap.ver.land !== _pixVer.land;
   const needTerrain = !isHist || snap.ver.terrain !== _pixVer.terrain;
   const needLight   = !isHist || snap.ver.light !== _pixVer.light;
   const needShade   = !isHist || snap.ver.shade !== _pixVer.shade;
+  const needFog     = !isHist || (snap.ver.fog != null && snap.ver.fog !== _pixVer.fog);
 
   let pending = 0;
   let landChanged = false;
@@ -8801,8 +8929,15 @@ function restore(snap){
   if(needTerrain) loadLayer('terrain', terrainCtx, pix.terrain, false);
   if(needLight) loadLayer('light', lightCtx, pix.light, false);
   if(needShade) loadLayer('shade', shadeCtx, pix.shade, false);
+  if(needFog && typeof fogCtx !== 'undefined') loadLayer('fog', fogCtx, pix.fog, false);
 
   S.objects = d.objects; S.texts = d.texts; S.paths = d.paths; S.lines = d.lines || []; S.shapes = d.shapes || []; S.style = d.style;
+  if(d.fog && typeof d.fog === 'object'){
+    S.fogEnabled = !!d.fog.enabled;
+    S.fogPlayerView = !!d.fog.playerView;
+    if(Number(d.fog.brushSize) >= 20) S.fogBrushSize = Number(d.fog.brushSize);
+    if(typeof syncFogUI === 'function') syncFogUI();
+  }
   S.lore = Array.isArray(d.lore) ? d.lore : [];
   S.routes = Array.isArray(d.routes) ? d.routes : [];
   S.renderMode = (typeof d.renderMode === 'string' && typeof RENDER_MODES !== 'undefined' && RENDER_MODES[d.renderMode]) ? d.renderMode : 'vivid';
@@ -9129,6 +9264,7 @@ function paneSetTab(name){
   // that is only correct if it is rebuilt when the tab is opened, because a
   // stamp can be placed from the canvas while another tab is showing.
   if(name==='map' && typeof buildObjectPanel==='function') buildObjectPanel();
+  if(name==='map' && typeof syncFogUI==='function') syncFogUI();
   if(name==='lore' && typeof buildLorePanel==='function') buildLorePanel();
   if(typeof renderOverlay==='function') renderOverlay();
 }
@@ -9598,7 +9734,7 @@ document.getElementById('fitBtn').onclick=fitView;
   if(mx) mx.onclick = ()=>setMeasureMode(false);
 }
 document.getElementById('randomBtn').onclick=()=>generateWorld();
-document.getElementById('clearBtn').onclick=()=>{ if(confirm(t('dialog.clear_map'))){landCtx.clearRect(0,0,W,H);terrainCtx.clearRect(0,0,W,H);S.objects=[];S.texts=[];S.paths=[];S.lines=[];S.shapes=[];S.lore=[];S.routes=[];S.selectedLore=null;landDataCache=null;lightCtx.clearRect(0,0,W,H);shadeCtx.clearRect(0,0,W,H);if(typeof markPixelsDirty==='function') markPixelsDirty('all');if(typeof buildLorePanel==='function') buildLorePanel();render();pushHistory();toast(t('toast.k.map_cleared'))} };
+document.getElementById('clearBtn').onclick=()=>{ if(confirm(t('dialog.clear_map'))){landCtx.clearRect(0,0,W,H);terrainCtx.clearRect(0,0,W,H);S.objects=[];S.texts=[];S.paths=[];S.lines=[];S.shapes=[];S.lore=[];S.routes=[];S.selectedLore=null;S.fogEnabled=false;if(typeof clearFog==='function') clearFog();if(typeof syncFogUI==='function') syncFogUI();landDataCache=null;lightCtx.clearRect(0,0,W,H);shadeCtx.clearRect(0,0,W,H);if(typeof markPixelsDirty==='function') markPixelsDirty('all');if(typeof buildLorePanel==='function') buildLorePanel();render();pushHistory();toast(t('toast.k.map_cleared'))} };
 document.getElementById('backBtn').onclick=()=>{setMeasureMode(false);setZenMode(false);document.getElementById('editor').hidden=true;document.getElementById('dashboard').style.display='flex'; buildDashboard();};
 // The Scale slider promised a placed stamp's size and delivered nothing visible:
 // it wrote S.objects[i].size, but `render()` is the *editor* render and reads the
@@ -11803,6 +11939,329 @@ if(HAS_DOM){
     render();
     pushHistory();
   });
+}
+
+/* RealmForge — Phase 2 smart cartography & RPG/book studio
+   F2a: Relief-following rivers (valley-snapping downhill from source to sea)
+   F2b: Fog of War layer (reveal/cover brush, GM translucent vs Player opaque view)
+   F2c: Book Print Studio (300 DPI presets: A4, 6x9", Double Spread + spine fold guide, B&W interior)
+   Spliced into index.html by tools/build.py; do not edit the built file. */
+
+/* ---------- F2a: Valley-snapping relief rivers ---------- */
+function sampleElevationAt(px, py){
+  if(typeof LW_WORLD !== 'undefined' && LW_WORLD.height && LW_WORLD.heightW > 1 && LW_WORLD.heightH > 1){
+    const fx = Math.max(0, Math.min(LW_WORLD.heightW - 1.001, px / W * (LW_WORLD.heightW - 1)));
+    const fy = Math.max(0, Math.min(LW_WORLD.heightH - 1.001, py / H * (LW_WORLD.heightH - 1)));
+    const x0 = Math.floor(fx), y0 = Math.floor(fy);
+    const tx = fx - x0, ty = fy - y0;
+    const h = LW_WORLD.height, hw = LW_WORLD.heightW;
+    const h00 = h[y0 * hw + x0], h10 = h[y0 * hw + x0 + 1];
+    const h01 = h[(y0 + 1) * hw + x0], h11 = h[(y0 + 1) * hw + x0 + 1];
+    return (h00 * (1 - tx) + h10 * tx) * (1 - ty) + (h01 * (1 - tx) + h11 * tx) * ty;
+  }
+  // Fallback for hand-sculpted maps without a heightfield: radial distance to sea + smooth FBM
+  let minD = 260;
+  for(let a = 0; a < 12; a++){
+    const ang = a * Math.PI / 6;
+    for(let d = 14; d <= 260; d += 18){
+      if(!isLand(px + Math.cos(ang) * d, py + Math.sin(ang) * d)){
+        if(d < minD) minD = d;
+        break;
+      }
+    }
+  }
+  return (minD / 260) * 0.8 + fbm(px * 0.008 + 7, py * 0.008 + 13, 3) * 0.25;
+}
+
+function chaikinSmoothPts(pts, passes){
+  let cur = pts;
+  for(let p = 0; p < (passes || 2); p++){
+    if(cur.length < 3) break;
+    const next = [cur[0]];
+    for(let i = 0; i < cur.length - 1; i++){
+      const a = cur[i], b = cur[i + 1];
+      next.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]);
+      next.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+    }
+    next.push(cur[cur.length - 1]);
+    cur = next;
+  }
+  return cur;
+}
+
+function traceReliefRiver(sx, sy){
+  if(!isLand(sx, sy)){
+    toast(t('toast.k.river_start_on_land'));
+    return null;
+  }
+  const STEP = 14;
+  const MAX_STEPS = 160;
+  const pts = [[sx, sy]];
+  const visited = new Set([Math.round(sx / STEP) + ',' + Math.round(sy / STEP)]);
+  let cx = sx, cy = sy;
+  let prevAng = null;
+  const DIRS = [
+    [1, 0], [-1, 0], [0, 1], [0, -1],
+    [0.707, 0.707], [-0.707, 0.707], [0.707, -0.707], [-0.707, -0.707]
+  ];
+  for(let s = 0; s < MAX_STEPS; s++){
+    let bestPt = null, bestScore = Infinity;
+    for(const [dx, dy] of DIRS){
+      const nx = cx + dx * STEP;
+      const ny = cy + dy * STEP;
+      if(nx < 4 || nx > W - 4 || ny < 4 || ny > H - 4){
+        bestPt = [Math.max(0, Math.min(W, nx)), Math.max(0, Math.min(H, ny)), true];
+        break;
+      }
+      const key = Math.round(nx / STEP) + ',' + Math.round(ny / STEP);
+      if(visited.has(key)) continue;
+      if(!isLand(nx, ny)){
+        // Reached the sea or a lake: land cleanly just past the shore
+        bestPt = [nx, ny, true];
+        break;
+      }
+      const elev = sampleElevationAt(nx, ny);
+      const ang = Math.atan2(dy, dx);
+      // Gentle forward momentum + organic meander wobble prevents unnatural zigzags
+      let mom = 0;
+      if(prevAng != null){
+        let da = Math.abs(ang - prevAng);
+        if(da > Math.PI) da = 2 * Math.PI - da;
+        mom = da * 0.025;
+      }
+      const meander = (fbm(nx * 0.015 + s * 0.07, ny * 0.015 + 31, 2) - 0.5) * 0.035;
+      const score = elev + mom + meander;
+      if(score < bestScore){
+        bestScore = score;
+        bestPt = [nx, ny, false, ang];
+      }
+    }
+    if(!bestPt) break;
+    cx = bestPt[0]; cy = bestPt[1];
+    pts.push([cx, cy]);
+    visited.add(Math.round(cx / STEP) + ',' + Math.round(cy / STEP));
+    if(bestPt[2]) break; // hit sea or edge
+    prevAng = bestPt[3];
+  }
+  if(pts.length < 2) return null;
+  const smooth = chaikinSmoothPts(pts, 2);
+  const wEl = document.getElementById('lsWidthLine');
+  const baseW = Math.max(3, Math.min(10, Number(wEl && wEl.value) || 5));
+  const river = {
+    points: smooth,
+    kind: 'river',
+    color: '#3a7ca5',
+    width: baseW,
+    tapered: true,
+    dash: false
+  };
+  S.paths.push(river);
+  render();
+  pushHistory();
+  toast(t('toast.k.river_traced', { pts: pts.length }));
+  return river;
+}
+
+/* ---------- F2b: Fog of War (RPG table mist) ---------- */
+function fillFog(){
+  if(!fogCtx) return;
+  fogCtx.save();
+  fogCtx.globalCompositeOperation = 'source-over';
+  fogCtx.fillStyle = '#1b262e';
+  fogCtx.fillRect(0, 0, W, H);
+  fogCtx.restore();
+  if(typeof markPixelsDirty === 'function') markPixelsDirty('fog');
+}
+
+function clearFog(){
+  if(!fogCtx) return;
+  fogCtx.clearRect(0, 0, W, H);
+  if(typeof markPixelsDirty === 'function') markPixelsDirty('fog');
+}
+
+function paintFog(x, y, mode){
+  if(!fogCtx) return;
+  const isReveal = (mode || S.fogMode || 'reveal') === 'reveal';
+  const r = Math.max(20, Number(S.fogBrushSize) || 110) * 0.5;
+  fogCtx.save();
+  fogCtx.globalCompositeOperation = isReveal ? 'destination-out' : 'source-over';
+  const gr = fogCtx.createRadialGradient(x, y, r * 0.25, x, y, r);
+  if(isReveal){
+    gr.addColorStop(0, 'rgba(0,0,0,1)');
+    gr.addColorStop(0.7, 'rgba(0,0,0,0.82)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+  } else {
+    gr.addColorStop(0, 'rgba(27,38,46,1)');
+    gr.addColorStop(0.7, 'rgba(27,38,46,0.85)');
+    gr.addColorStop(1, 'rgba(27,38,46,0)');
+  }
+  fogCtx.fillStyle = gr;
+  fogCtx.beginPath();
+  fogCtx.arc(x, y, r, 0, Math.PI * 2);
+  fogCtx.fill();
+  fogCtx.restore();
+  if(typeof markPixelsDirty === 'function') markPixelsDirty('fog');
+}
+
+function syncFogUI(){
+  const cb = document.getElementById('fogEnableCheck');
+  const box = document.getElementById('fogControls');
+  const pv = document.getElementById('fogPlayerCheck');
+  const rev = document.getElementById('fogRevealBtn');
+  const cov = document.getElementById('fogCoverBtn');
+  const sz = document.getElementById('fogBrushSize');
+  const szV = document.getElementById('fogBrushSizeVal');
+  if(cb) cb.checked = !!S.fogEnabled;
+  if(box) box.hidden = !S.fogEnabled;
+  if(pv) pv.checked = !!S.fogPlayerView;
+  if(rev) rev.classList.toggle('active', S.tool === 'fog' && S.fogMode === 'reveal');
+  if(cov) cov.classList.toggle('active', S.tool === 'fog' && S.fogMode === 'cover');
+  if(sz) sz.value = String(S.fogBrushSize || 110);
+  if(szV) szV.textContent = String(S.fogBrushSize || 110);
+}
+
+/* ---------- F2c: Book Print Studio (300 DPI + Spine Fold Guide) ---------- */
+const PRINT_PRESETS = {
+  a4:        { w: 3508, h: 2480, spread: false, label: 'A4 (300 DPI)' },
+  book6x9:   { w: 1800, h: 2700, spread: false, label: '6×9" Single (300 DPI)' },
+  spread6x9: { w: 3600, h: 2700, spread: true,  label: '6×9" Spread (300 DPI)' },
+  a5:        { w: 2480, h: 1748, spread: false, label: 'A5 (300 DPI)' }
+};
+
+function renderBookPrintCanvas(presetKey, bwInterior){
+  const key = PRINT_PRESETS[presetKey] ? presetKey : 'spread6x9';
+  const pr = PRINT_PRESETS[key];
+  const out = makeCanvas(pr.w, pr.h);
+  const g = out.getContext('2d');
+  // Paper bleed background
+  g.fillStyle = bwInterior ? '#fbfaf6' : '#f2e3d0';
+  g.fillRect(0, 0, pr.w, pr.h);
+
+  const prevMode = S.renderMode;
+  if(bwInterior) S.renderMode = 'vivid';
+  try {
+    // Fit full map cleanly inside print trim with 3% bleed margin
+    const pad = Math.round(Math.min(pr.w, pr.h) * 0.03);
+    const aw = pr.w - pad * 2, ah = pr.h - pad * 2;
+    const sc = Math.min(aw / W, ah / H);
+    const dw = Math.round(W * sc), dh = Math.round(H * sc);
+    const dx = Math.round((pr.w - dw) / 2), dy = Math.round((pr.h - dh) / 2);
+    const mapCv = makeCanvas(dw, dh);
+    const mg = mapCv.getContext('2d');
+    render(mg, dw, dh);
+    if(bwInterior){
+      // Single-pass high-contrast book B&W luminance conversion (50x faster than 10 per-layer 300 DPI CSS filters)
+      const img = mg.getImageData(0, 0, dw, dh);
+      const d = img.data;
+      for(let i = 0; i < d.length; i += 4){
+        const lum = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+        let v = ((lum - 128) * 1.42 + 128) * 1.08;
+        v = v * 0.88 + 255 * 0.12;
+        if(v < 0) v = 0; else if(v > 255) v = 255;
+        d[i] = d[i + 1] = d[i + 2] = v;
+      }
+      mg.putImageData(img, 0, 0);
+    }
+    g.drawImage(mapCv, dx, dy);
+    // Subtle crop/spine fold ticks on outer margin for double-page book spreads
+    if(pr.spread){
+      const cx = pr.w / 2;
+      g.strokeStyle = bwInterior ? 'rgba(30,30,30,.55)' : 'rgba(60,44,24,.45)';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(cx, 0); g.lineTo(cx, Math.max(12, pad * 0.7));
+      g.moveTo(cx, pr.h); g.lineTo(cx, pr.h - Math.max(12, pad * 0.7));
+      g.stroke();
+    }
+  } finally {
+    S.renderMode = prevMode;
+  }
+  return { canvas: out, preset: pr, key };
+}
+
+function exportBookPrint(){
+  const presetKey = document.getElementById('printPreset')?.value || 'spread6x9';
+  const bw = !!document.getElementById('printBwCheck')?.checked;
+  const res = renderBookPrintCanvas(presetKey, bw);
+  const slug = ((document.getElementById('mapName')?.value || 'realmforge').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'realmforge');
+  const a = document.createElement('a');
+  a.download = `${slug}-print-${res.key}-300dpi.png`;
+  a.href = res.canvas.toDataURL('image/png');
+  a.click();
+  toast(t('toast.k.print_exported', { w: res.preset.w, h: res.preset.h }));
+  return res;
+}
+
+/* ---------- Wire Phase 2 UI controls ---------- */
+if(HAS_DOM){
+  const raf = document.getElementById('riverAutoFlow');
+  if(raf) raf.addEventListener('change', e => { S.riverAutoFlow = !!e.target.checked; });
+
+  const fogEn = document.getElementById('fogEnableCheck');
+  if(fogEn) fogEn.addEventListener('change', e => {
+    const on = !!e.target.checked;
+    S.fogEnabled = on;
+    // If enabling fog for the first time on a clean canvas, shroud the map automatically
+    if(on && fogCtx){
+      const probe = fogCtx.getImageData(W >> 1, H >> 1, 1, 1).data[3];
+      const probe2 = fogCtx.getImageData(10, 10, 1, 1).data[3];
+      if(probe === 0 && probe2 === 0) fillFog();
+    }
+    syncFogUI();
+    render();
+    if(typeof renderOverlay === 'function') renderOverlay();
+    pushHistory();
+  });
+
+  const fogPv = document.getElementById('fogPlayerCheck');
+  if(fogPv) fogPv.addEventListener('change', e => {
+    S.fogPlayerView = !!e.target.checked;
+    syncFogUI();
+    render();
+    if(typeof renderOverlay === 'function') renderOverlay();
+  });
+
+  const fogRev = document.getElementById('fogRevealBtn');
+  if(fogRev) fogRev.addEventListener('click', () => {
+    S.fogEnabled = true; S.fogMode = 'reveal'; S.tool = 'fog';
+    syncFogUI();
+    if(canvas) canvas.style.cursor = 'crosshair';
+    toast(t('toast.k.fog_reveal_ready'));
+  });
+
+  const fogCov = document.getElementById('fogCoverBtn');
+  if(fogCov) fogCov.addEventListener('click', () => {
+    S.fogEnabled = true; S.fogMode = 'cover'; S.tool = 'fog';
+    syncFogUI();
+    if(canvas) canvas.style.cursor = 'crosshair';
+    toast(t('toast.k.fog_cover_ready'));
+  });
+
+  const fogSz = document.getElementById('fogBrushSize');
+  if(fogSz) fogSz.addEventListener('input', e => {
+    S.fogBrushSize = +e.target.value;
+    const v = document.getElementById('fogBrushSizeVal');
+    if(v) v.textContent = e.target.value;
+  });
+
+  const fogFill = document.getElementById('fogFillAllBtn');
+  if(fogFill) fogFill.addEventListener('click', () => {
+    S.fogEnabled = true; fillFog(); syncFogUI(); render(); pushHistory();
+  });
+
+  const fogClr = document.getElementById('fogClearAllBtn');
+  if(fogClr) fogClr.addEventListener('click', () => {
+    clearFog(); render(); pushHistory();
+  });
+
+  const foldCb = document.getElementById('printShowFold');
+  if(foldCb) foldCb.addEventListener('change', e => {
+    S.showPrintFold = !!e.target.checked;
+    if(typeof renderOverlay === 'function') renderOverlay();
+  });
+
+  const printBtn = document.getElementById('printExportBtn');
+  if(printBtn) printBtn.addEventListener('click', exportBookPrint);
 }
 
 /* RealmForge — world

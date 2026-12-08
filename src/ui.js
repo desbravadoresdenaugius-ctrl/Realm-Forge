@@ -127,6 +127,7 @@ function paneSetTab(name){
   // that is only correct if it is rebuilt when the tab is opened, because a
   // stamp can be placed from the canvas while another tab is showing.
   if(name==='map' && typeof buildObjectPanel==='function') buildObjectPanel();
+  if(name==='map' && typeof syncFogUI==='function') syncFogUI();
   if(name==='lore' && typeof buildLorePanel==='function') buildLorePanel();
   if(typeof renderOverlay==='function') renderOverlay();
 }
@@ -596,7 +597,7 @@ document.getElementById('fitBtn').onclick=fitView;
   if(mx) mx.onclick = ()=>setMeasureMode(false);
 }
 document.getElementById('randomBtn').onclick=()=>generateWorld();
-document.getElementById('clearBtn').onclick=()=>{ if(confirm(t('dialog.clear_map'))){landCtx.clearRect(0,0,W,H);terrainCtx.clearRect(0,0,W,H);S.objects=[];S.texts=[];S.paths=[];S.lines=[];S.shapes=[];S.lore=[];S.routes=[];S.selectedLore=null;landDataCache=null;lightCtx.clearRect(0,0,W,H);shadeCtx.clearRect(0,0,W,H);if(typeof markPixelsDirty==='function') markPixelsDirty('all');if(typeof buildLorePanel==='function') buildLorePanel();render();pushHistory();toast(t('toast.k.map_cleared'))} };
+document.getElementById('clearBtn').onclick=()=>{ if(confirm(t('dialog.clear_map'))){landCtx.clearRect(0,0,W,H);terrainCtx.clearRect(0,0,W,H);S.objects=[];S.texts=[];S.paths=[];S.lines=[];S.shapes=[];S.lore=[];S.routes=[];S.selectedLore=null;S.fogEnabled=false;if(typeof clearFog==='function') clearFog();if(typeof syncFogUI==='function') syncFogUI();landDataCache=null;lightCtx.clearRect(0,0,W,H);shadeCtx.clearRect(0,0,W,H);if(typeof markPixelsDirty==='function') markPixelsDirty('all');if(typeof buildLorePanel==='function') buildLorePanel();render();pushHistory();toast(t('toast.k.map_cleared'))} };
 document.getElementById('backBtn').onclick=()=>{setMeasureMode(false);setZenMode(false);document.getElementById('editor').hidden=true;document.getElementById('dashboard').style.display='flex'; buildDashboard();};
 // The Scale slider promised a placed stamp's size and delivered nothing visible:
 // it wrote S.objects[i].size, but `render()` is the *editor* render and reads the

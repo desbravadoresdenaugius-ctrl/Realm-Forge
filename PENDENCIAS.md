@@ -9,9 +9,6 @@
 
 | ID | Fase | Item | Resumo | Esforço | Dependências / Pendências |
 |---|---|---|---|---|---|
-| **F2a** | Fase 2 | **Rios que seguem o relevo** | Na ferramenta `Rio`, opção *"Seguir relevo"*: clicar em montanha/encosta traça o curso descendo o gradiente de `LW_WORLD.height` até o mar/lago | M | `LW_WORLD.height` (já presente em Randomizer e Living World) |
-| **F2b** | Fase 2 | **Névoa de Guerra (Fog of War)** | Camada de névoa para mesa de RPG (pincel Revelar/Cobrir, Cobrir tudo/Limpar, Visão dos Jogadores no Modo Apresentação `F`) | M | Nova camada `fogC` + persistência em histórico/JSON |
-| **F2c** | Fase 2 | **Estúdio de Impressão (Livro)** | Presets A4, 6×9", página dupla com guia de dobra central (lombada), 300 DPI e miolo P&B de alto contraste | M | Pipeline de exportação em `src/history.js` / `src/ui.js` |
 | **F3a** | Fase 3 | **Explorador 3D do Mapa (WebGL)** | Botão *"Ver em 3D"* erguendo `LW_WORLD.height` + textura do mapa + mar em cena orbitável no navegador | G | WebGL / Three.js leve sem quebrar modo offline |
 | **F3b** | Fase 3 | **Sub-mapa regional (recorte)** | Recortar uma região do mapa-múndi em um mapa detalhado local/regional | G | **Exige novas estampas dedicadas** em escala aproximada (vilas detalhadas, fazendas, entroncamentos, docas ampliadas e marcos locais) |
 
@@ -27,6 +24,10 @@
 
 ## 3. Concluídos recentemente (Dez/2026)
 
+- **Fase 2 — Cartografia Inteligente, Névoa de Guerra & Estúdio de Impressão (`src/phase2.js`, `phase2-studio-test.mjs` 10/10):**
+  - **F2a — Rios que seguem o relevo:** opção *Seguir relevo automaticamente (clique na nascente)* (`#riverAutoFlow`) na ferramenta `Rio`, traçando rios suaves com afinamento nascente→foz relevo abaixo (`LW_WORLD.height` ou fallback em mapas esculpidos) com `Ctrl+Z`.
+  - **F2b — Névoa de Guerra (Fog of War):** nova camada dedicada (`fogC`) na aba `Mapa` com pincéis *Revelar* / *Cobrir*, *Cobrir tudo* / *Revelar tudo*, *Visão dos jogadores (névoa opaca)* que oculta pinos do Mestre (ideal com Modo Apresentação `F`) e persistência completa em `Undo/Redo` e JSON.
+  - **F2c — Estúdio de Impressão de Livro (300 DPI):** na aba `Cena`, presets *6×9" Página dupla (3600×2700)*, *6×9" Página simples*, *A4* e *A5*, guia visual *Dobra da lombada* (não exportado) e modo *Miolo P&B de alto contraste* monocromático puro (`maxChroma = 0`).
 - **Fase 1 — Atlas Vivo (ForgeTales + LegendKeeper) + Limpeza de código morto:**
   - Nova 4ª aba **`Lore`** (`src/lore.js`): Índice do Atlas buscável/filtrável, fichas com **Lore pública**, **Segredos do Mestre (privado)**, ligações **`@Nome`** clicáveis, preenchimento automático pelo Living World e exportação **Gazetteer (`.md`)**.
   - **5 Modos de Renderização Não-Destrutivos** (`#renderModeSelect`): *Colorido*, *Tinta (Livro P&B)*, *Gravura*, *Pergaminho* e *Atlas Político*.

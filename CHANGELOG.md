@@ -6,6 +6,12 @@
 
 ## 2026-12-08
 
+### Fase 2 (Rios que seguem o relevo, Névoa de Guerra & Estúdio de Impressão 300 DPI)
+- **F2a — Rios que seguem o relevo (`src/phase2.js`, `#riverAutoFlow`):** opção na ferramenta `Rio` que amostra `LW_WORLD.height` (com fallback por distância à costa + FBM em mapas esculpidos), traça um curso suave relevo abaixo até o mar com suavização Chaikin e espessura afunilada da nascente à foz, com suporte completo a `Undo/Redo`.
+- **F2b — Névoa de Guerra para mesa de RPG (`fogC` em `src/00-core.js`, `src/phase2.js`, `src/render.js`, `src/history.js`):** controles na aba `Mapa` com pincéis *Revelar* e *Cobrir*, *Cobrir tudo* / *Revelar tudo*, *Visão dos jogadores (névoa opaca)* que oculta pinos de Lore do Mestre (integrada ao Modo Apresentação `F`) e persistência da máscara no histórico e no JSON.
+- **F2c — Estúdio de Impressão de Livro (300 DPI) (`#printStudioBox` na aba `Cena`):** presets *6×9" Página dupla (3600×2700)*, *6×9" Página simples*, *A4* e *A5*, guia visual *Dobra da lombada* no `#overlayCanvas` e exportação *Miolo P&B de alto contraste* puramente monocromática (incluindo moldura e margem em `Ink`).
+- **Testes:** nova suíte `tests/phase2-studio-test.mjs` (**10/10 PASS**) + regressões 100% verdes (`no-english-pt` 5/5, `panel` 35/35, `a11y` 31/31, `voice` 12/12, `lang` 44/44, `atlas-lore` 10/10, `cartography` 13/13, `plates` 12/12, `cartographer-user` 10/10).
+
 ### Fase 1 (Atlas Vivo — estilo ForgeTales + LegendKeeper) & Limpeza de artefatos abandonados
 - **Nova 4ª aba `Lore` (`src/lore.js`, `src/template.html`, `src/style.css`):** Índice do Atlas buscável e filtrável, fichas com **Lore pública**, **Segredos do Mestre (privado)**, detecção de ligações **`@Nome`** clicáveis, pinos visuais no `#overlayCanvas`, preenchimento automático pelo Living World e exportação **Gazetteer (`.md`)**.
 - **5 Modos de Renderização Não-Destrutivos (`RENDER_MODES` em `src/00-core.js`, `src/render.js`, `#renderModeSelect`):** *Colorido*, *Tinta (Livro P&B)*, *Gravura*, *Pergaminho* e *Atlas Político* — aplicados inclusive à bússola/título e exportados fielmente em PNG/JPG sem alterar o mapa.

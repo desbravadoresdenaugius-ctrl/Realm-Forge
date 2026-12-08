@@ -406,6 +406,8 @@
 
         <div class="tsec" data-for="river line">
           <p class="pane-note" style="margin-top:0">Drag on the map to draw. Lines take their colour and dash from below.</p>
+          <label class="row" style="align-items:center;margin:4px 0 6px"><input type="checkbox" id="riverAutoFlow" style="flex:0 0 auto" aria-label="Follow relief automatically (click source)"> Follow relief automatically (click source)</label>
+          <p class="pane-note" style="margin:0 0 8px">Turn this on and click a mountain or ridge to trace a river downhill to the sea.</p>
           <label for="lsStrokeLine">Line style</label>
           <select id="lsStrokeLine" aria-label="Line style">
             <option value="solid">Solid colour</option>
@@ -550,6 +552,23 @@
       <div id="objectList" role="listbox" aria-label="Stamps on this map"
            style="max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:2px;padding-right:2px"></div>
       <p id="objEmpty" hidden style="font-family:Georgia;font-size:var(--t-small);color:var(--muted);margin:4px 0 0"></p>
+
+      <h5 style="margin-top:14px">Fog of war</h5>
+      <label class="row" style="align-items:center;margin:4px 0"><input type="checkbox" id="fogEnableCheck" style="flex:0 0 auto" aria-label="Enable fog of war"> Enable fog of war</label>
+      <div id="fogControls" hidden class="fog-box">
+        <div class="row" style="gap:4px">
+          <button class="btn btn-sm" id="fogRevealBtn" type="button" style="flex:1">Reveal brush</button>
+          <button class="btn btn-sm" id="fogCoverBtn" type="button" style="flex:1">Cover brush</button>
+        </div>
+        <label for="fogBrushSize">Fog brush size: <span id="fogBrushSizeVal">110</span>px</label>
+        <input type="range" id="fogBrushSize" min="24" max="320" value="110" aria-label="Fog brush size">
+        <label class="row" style="align-items:center;margin:4px 0"><input type="checkbox" id="fogPlayerCheck" style="flex:0 0 auto" aria-label="Player view (opaque fog)"> Player view (opaque fog)</label>
+        <div class="row" style="gap:4px;margin-top:4px">
+          <button class="btn btn-sm" id="fogFillAllBtn" type="button" style="flex:1">Cover all</button>
+          <button class="btn btn-sm" id="fogClearAllBtn" type="button" style="flex:1">Clear all</button>
+        </div>
+        <p class="pane-note" style="margin:6px 0 0">Drag over the map with Reveal brush to uncover areas for players. Press F for presentation mode.</p>
+      </div>
 
       </div>
 
@@ -721,6 +740,20 @@
           <label style="display:flex;align-items:center;justify-content:space-between;gap:4px">Border <input type="color" id="palBorder" value="#c9a86a" aria-label="Border color"></label>
         </div>
         <div class="row" style="margin-top:6px"><button class="btn btn-sm" id="resetPaletteBtn" type="button">Reset palette</button></div>
+      </details>
+      <details id="printStudioBox" style="margin-top:6px;padding:6px 8px;border:1px solid var(--rule);border-radius:6px">
+        <summary style="cursor:pointer;font-size:var(--t-small);font-weight:700;color:var(--gold2)">Book print studio (300 DPI)</summary>
+        <label for="printPreset">Print format</label>
+        <select id="printPreset" aria-label="Print format">
+          <option value="spread6x9">6×9&quot; Double spread (3600×2700)</option>
+          <option value="book6x9">6×9&quot; Single page (1800×2700)</option>
+          <option value="a4">A4 Landscape (3508×2480)</option>
+          <option value="a5">A5 Landscape (2480×1748)</option>
+        </select>
+        <label class="row" style="align-items:center;margin:4px 0"><input type="checkbox" id="printShowFold" style="flex:0 0 auto" aria-label="Show spine fold guide"> Show spine fold guide</label>
+        <label class="row" style="align-items:center;margin:4px 0"><input type="checkbox" id="printBwCheck" style="flex:0 0 auto" aria-label="High-contrast B&amp;W interior"> High-contrast B&amp;W interior</label>
+        <button class="btn btn-sm" id="printExportBtn" type="button" style="width:100%;margin-top:6px">Export for print (300 DPI)</button>
+        <p class="pane-note" style="margin:6px 0 0">Turn on Show spine fold guide to keep town names clear of the book crease before exporting.</p>
       </details>
       <div class="row" style="margin-top:6px">
         <button class="btn btn-sm" id="exportPresetBtn" type="button">Export Preset</button>

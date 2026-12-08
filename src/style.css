@@ -992,5 +992,14 @@ body.zen-mode #editor .editor-main{ height:100vh; }
 .route-meta span{ font-size:var(--t-mini); color:var(--muted); }
 .route-acts{ display:flex; gap:4px; flex-shrink:0; }
 
+/* Phase 2: Fog of War & Book Print Studio controls */
+.fog-box{
+  margin-top:6px; padding:8px; border:1px solid var(--line);
+  background:#1d160e; border-radius:2px;
+}
+.fog-box .btn.active{
+  background:#283b47; border-color:var(--gold2); color:#fff;
+}
+
 footer .foot-links a{color:inherit;opacity:.75;text-decoration:underline dotted;text-underline-offset:3px}
 footer .foot-links a:hover{opacity:1}

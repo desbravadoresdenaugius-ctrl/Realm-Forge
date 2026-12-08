@@ -247,8 +247,8 @@ function renderOverlay(){
     if(typeof updateMeasureHud === 'function') updateMeasureHud();
   }
 
-  // 4. Lore Atlas pin indicators (visible on overlay when Lore tab is open; never exported)
-  if(typeof PaneUI !== 'undefined' && PaneUI.tab === 'lore' && Array.isArray(S.lore) && S.lore.length){
+  // 4. Lore Atlas pin indicators (visible on overlay when Lore tab is open; hidden in Fog Player view; never exported)
+  if(typeof PaneUI !== 'undefined' && PaneUI.tab === 'lore' && !(S.fogEnabled && S.fogPlayerView) && Array.isArray(S.lore) && S.lore.length){
     og.save();
     S.lore.forEach(entry => {
       if(!isFinite(entry.x) || !isFinite(entry.y)) return;
@@ -277,6 +277,31 @@ function renderOverlay(){
         og.fillText(entry.title, entry.x, by + bh / 2);
       }
     });
+    og.restore();
+  }
+
+  // 5. Book Print Studio center spine fold guide (never exported)
+  if(S.showPrintFold){
+    const cx = W / 2;
+    const safeHalf = W * 0.022;
+    og.save();
+    og.fillStyle = 'rgba(221,134,0,.14)';
+    og.fillRect(cx - safeHalf, 0, safeHalf * 2, H);
+    og.strokeStyle = '#dd8600';
+    og.lineWidth = 2 / sc;
+    og.setLineDash([10 / sc, 6 / sc]);
+    og.beginPath(); og.moveTo(cx, 0); og.lineTo(cx, H); og.stroke();
+    og.setLineDash([]);
+    const lbl = (typeof t === 'function' && T && T['print.spine_badge']) ? t('print.spine_badge') : 'Spine fold';
+    const fs = Math.round(12 / sc);
+    og.font = `700 ${fs}px Georgia, serif`;
+    const tw = og.measureText(lbl).width;
+    const bw = tw + 16 / sc, bh = fs + 8 / sc;
+    og.fillStyle = '#283b47'; og.strokeStyle = '#dd8600'; og.lineWidth = 1.4 / sc;
+    og.fillRect(cx - bw / 2, 14 / sc, bw, bh);
+    og.strokeRect(cx - bw / 2, 14 / sc, bw, bh);
+    og.fillStyle = '#f2e3d0'; og.textAlign = 'center'; og.textBaseline = 'middle';
+    og.fillText(lbl, cx, 14 / sc + bh / 2);
     og.restore();
   }
 }
@@ -629,6 +654,10 @@ canvas.addEventListener('pointerdown', e=>{
     // A road carries a class, and the class decides width, colour, dash and
     // everything the renderer does with it.
     if(S.tool==='river'){
+      if(S.riverAutoFlow && typeof traceReliefRiver==='function'){
+        traceReliefRiver(p.x, p.y);
+        return;
+      }
       S.currentPath={points:[[p.x,p.y]],kind:'river',color:'#3a7ca5',width:5,dash:false};
     } else {
       const cls = ROAD_CLASSES[S.roadClass] || ROAD_CLASSES.road;
@@ -689,7 +718,7 @@ canvas.addEventListener('pointermove', e=>{
   if(e.pointerType==='touch' || S.tool==='stamp' || dragGizmo){ cur.style.display='none'; }
   else {
     cur.style.display='block'; cur.style.left=(e.clientX-wrapRect.left)+'px'; cur.style.top=(e.clientY-wrapRect.top)+'px';
-    const dispSize=S.brushSize*S.view.scale;
+    const dispSize=(S.tool==='fog' ? (S.fogBrushSize||110) : S.brushSize)*S.view.scale;
     cur.style.width=dispSize+'px'; cur.style.height=dispSize+'px';
   }
   if(S.panStart){
@@ -1049,6 +1078,7 @@ function applyBrush(p){
   else if(S.tool==='light') paintLight(p.x,p.y,false);
   else if(S.tool==='lightErase') paintLight(p.x,p.y,true);
   else if(S.tool==='erase') eraseTerrain(p.x,p.y);
+  else if(S.tool==='fog' && typeof paintFog==='function') paintFog(p.x,p.y,S.fogMode);
 }
 
 

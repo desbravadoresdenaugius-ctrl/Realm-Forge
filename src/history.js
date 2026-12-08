@@ -7,15 +7,15 @@
 // PNG data URLs (~80-180 ms per push) and never change during stamp/label/road/
 // frame edits. Track a monotonic version per pixel buffer and cache its PNG URL
 // by version so non-pixel actions push & undo/redo in <2 ms synchronously.
-var _pixVer = { land: 1, terrain: 1, light: 1, shade: 1 };
-var _pixCache = { land: new Map(), terrain: new Map(), light: new Map(), shade: new Map() };
+var _pixVer = { land: 1, terrain: 1, light: 1, shade: 1, fog: 1 };
+var _pixCache = { land: new Map(), terrain: new Map(), light: new Map(), shade: new Map(), fog: new Map() };
 var _pixStats = { encodes: 0, hits: 0, fastRestores: 0, pixelRestores: 0 };
 var _restoreSeq = 0;
 
 function markPixelsDirty(which){
   if(!_pixVer) return;
   if(!which || which === 'all'){
-    _pixVer.land++; _pixVer.terrain++; _pixVer.light++; _pixVer.shade++;
+    _pixVer.land++; _pixVer.terrain++; _pixVer.light++; _pixVer.shade++; _pixVer.fog++;
     return;
   }
   if(Array.isArray(which)){
@@ -74,6 +74,7 @@ function _statePayload(){
     grid: { show: S.showGrid, shape: S.gridShape, size: S.gridSize },
     frame: { compass: S.showCompass, title: S.showTitle, aged: S.aged, border: S.border, style: typeof frameStyle === 'function' ? frameStyle() : (S.frame || S.border || 'none'), compassState: S.compass },
     scale: { show: !!S.showScale, width: Number(S.scaleWidth) || 1000, unit: S.scaleUnit || 'mi' },
+    fog: { enabled: !!S.fogEnabled, playerView: !!S.fogPlayerView, brushSize: Number(S.fogBrushSize) || 110 },
     mapName: (typeof document !== 'undefined' && document.getElementById('mapName')) ? document.getElementById('mapName').value : undefined
   };
 }
@@ -82,7 +83,8 @@ function snapshot(){
     land: _pixelUrl('land', landMask),
     terrain: _pixelUrl('terrain', terrainC),
     light: _pixelUrl('light', lightC),
-    shade: _pixelUrl('shade', shadeC)
+    shade: _pixelUrl('shade', shadeC),
+    fogImg: _pixelUrl('fog', typeof fogC !== 'undefined' ? fogC : null)
   }, _statePayload());
   if(typeof customSprites !== 'undefined'){
     const list = Object.values(customSprites);
@@ -93,12 +95,13 @@ function snapshot(){
 function _historyEntry(){
   return {
     __rfHist: 1,
-    ver: { land: _pixVer.land, terrain: _pixVer.terrain, light: _pixVer.light, shade: _pixVer.shade },
+    ver: { land: _pixVer.land, terrain: _pixVer.terrain, light: _pixVer.light, shade: _pixVer.shade, fog: _pixVer.fog },
     pixels: {
       land: _pixelUrl('land', landMask),
       terrain: _pixelUrl('terrain', terrainC),
       light: _pixelUrl('light', lightC),
-      shade: _pixelUrl('shade', shadeC)
+      shade: _pixelUrl('shade', shadeC),
+      fog: _pixelUrl('fog', typeof fogC !== 'undefined' ? fogC : null)
     },
     state: JSON.parse(JSON.stringify(_statePayload()))
   };
@@ -140,13 +143,14 @@ function pushHistoryReplace(){
 function restore(snap){
   const isHist = !!(snap && typeof snap === 'object' && snap.__rfHist);
   const d = isHist ? JSON.parse(JSON.stringify(snap.state)) : JSON.parse(snap);
-  const pix = isHist ? snap.pixels : { land: d.land, terrain: d.terrain, light: d.light, shade: d.shade };
+  const pix = isHist ? snap.pixels : { land: d.land, terrain: d.terrain, light: d.light, shade: d.shade, fog: d.fogImg || null };
   const seq = ++_restoreSeq;
 
   const needLand    = !isHist || snap.ver.land !== _pixVer.land;
   const needTerrain = !isHist || snap.ver.terrain !== _pixVer.terrain;
   const needLight   = !isHist || snap.ver.light !== _pixVer.light;
   const needShade   = !isHist || snap.ver.shade !== _pixVer.shade;
+  const needFog     = !isHist || (snap.ver.fog != null && snap.ver.fog !== _pixVer.fog);
 
   let pending = 0;
   let landChanged = false;
@@ -188,8 +192,15 @@ function restore(snap){
   if(needTerrain) loadLayer('terrain', terrainCtx, pix.terrain, false);
   if(needLight) loadLayer('light', lightCtx, pix.light, false);
   if(needShade) loadLayer('shade', shadeCtx, pix.shade, false);
+  if(needFog && typeof fogCtx !== 'undefined') loadLayer('fog', fogCtx, pix.fog, false);
 
   S.objects = d.objects; S.texts = d.texts; S.paths = d.paths; S.lines = d.lines || []; S.shapes = d.shapes || []; S.style = d.style;
+  if(d.fog && typeof d.fog === 'object'){
+    S.fogEnabled = !!d.fog.enabled;
+    S.fogPlayerView = !!d.fog.playerView;
+    if(Number(d.fog.brushSize) >= 20) S.fogBrushSize = Number(d.fog.brushSize);
+    if(typeof syncFogUI === 'function') syncFogUI();
+  }
   S.lore = Array.isArray(d.lore) ? d.lore : [];
   S.routes = Array.isArray(d.routes) ? d.routes : [];
   S.renderMode = (typeof d.renderMode === 'string' && typeof RENDER_MODES !== 'undefined' && RENDER_MODES[d.renderMode]) ? d.renderMode : 'vivid';

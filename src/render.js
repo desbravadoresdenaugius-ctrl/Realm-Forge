@@ -18,7 +18,8 @@ function drawWorld(g){
   };
   const noFrame = (typeof frameMetrics === 'function') && frameMetrics(W, H).none;
   if (typeof drawPaperMargin === 'function' && !noFrame) {
-    drawPaperMargin(g, W, H);
+    if(rMode === 'ink'){ g.save(); g.filter = 'grayscale(1)'; drawPaperMargin(g, W, H); g.restore(); }
+    else drawPaperMargin(g, W, H);
     const m = frameMetrics(W, H);
     // The chart area is clipped for the layers AND for the cartography that
     // belongs to the chart: the rhumb lines radiate to the edge of the sheet and
@@ -34,13 +35,15 @@ function drawWorld(g){
     g.restore();
     // The margin rules and corner blocks sit ON the boundary, so they are drawn
     // after the clip is released.
-    drawMarginRules(g);
+    if(rMode === 'ink'){ g.save(); g.filter = 'grayscale(1)'; drawMarginRules(g); g.restore(); }
+    else drawMarginRules(g);
     if(freeCompass) drawCarto();
   } else {
     drawLayers(g);
     drawCarto();
   }
-  drawFrame(g);
+  if(rMode === 'ink'){ g.save(); g.filter = 'grayscale(1)'; drawFrame(g); g.restore(); }
+  else drawFrame(g);
 }
 /* The layer stack, unchanged and now separable from the margin, which has to be
    drawn underneath it. */
@@ -116,6 +119,12 @@ function drawLayers(g){
       g.restore();
     }
   }
+  if(S.fogEnabled && typeof fogC !== 'undefined' && fogC){
+    g.save();
+    g.globalAlpha = S.fogPlayerView ? 0.96 : 0.62;
+    g.drawImage(fogC, 0, 0);
+    g.restore();
+  }
   drawRenderModeOverlay(g, rMode);
   if(rMode === 'ink'){
     g.save();
@@ -186,12 +195,25 @@ function drawRiversPass(g){
   g.globalAlpha *= Math.max(0, Math.min(1, WL.opacity));
   g.lineCap='round'; g.lineJoin='round';
   S.paths.forEach(p=>{
-    if(p.kind==='road') return;
+    if(p.kind==='road' || !p.points || p.points.length < 2) return;
     g.save();
     g.globalAlpha *= 0.85;
-    g.strokeStyle=p.color; g.lineWidth=p.width;
-    g.beginPath(); p.points.forEach((pt,i)=> i?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1]));
-    g.stroke();
+    g.strokeStyle=p.color;
+    if(p.tapered && p.points.length >= 4){
+      const n = p.points.length - 1;
+      for(let i = 0; i < n; i++){
+        const frac = i / n;
+        g.lineWidth = Math.max(1.4, (p.width || 5) * (0.38 + frac * 0.85));
+        g.beginPath();
+        g.moveTo(p.points[i][0], p.points[i][1]);
+        g.lineTo(p.points[i + 1][0], p.points[i + 1][1]);
+        g.stroke();
+      }
+    } else {
+      g.lineWidth=p.width;
+      g.beginPath(); p.points.forEach((pt,i)=> i?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1]));
+      g.stroke();
+    }
     g.restore();
   });
   g.restore();
