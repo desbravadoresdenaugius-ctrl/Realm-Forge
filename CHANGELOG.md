@@ -3265,3 +3265,19 @@ de idioma não é um gerador.
   - **Bosques e florestas em agrupamentos orgânicos multi-estampa** (núcleo denso de `forest`/`jungle` + bordas suaves de `tree`/`pine`) em vez de árvores isoladas.
   - **Bússola proporcional e discreta** (`seaSpotForCompass(targetR)`): segue `MAP_SCALES[scale].compassR` e prioriza águas abertas nas bordas/cantos para não obstruir a visão geral do mapa.
   - Pranchas fixas (`assets/plates/plate-*.jpg`) e imagem do Hero (`assets/hero-map.jpg`) regeradas com o novo motor.
+
+---
+
+## Fase 1 (Estilo ForgeTales Atlas + LegendKeeper) — Aba Lore, Modos Visuais Não-Destrutivos e Rotas Fixadas — 2026-12-08
+**Suíte nova:** `atlas-lore` **10/10 PASS** + regressão `panel` **35/35**, `a11y` **31/31**, `voice` **12/12**, `lang` **48/48**, `onda3-ruler-heightmap` **15/15**, `scale-json-polish` **17/17**, `cartographer-user` **10/10**.
+
+- **Nova 4ª aba `Lore` (`src/lore.js`, `src/template.html`, `src/style.css`, `src/ui.js`, `src/livingworld.js`):**
+  - **Índice do Atlas** buscável e filtrável por categoria (`Reino`, `Cidade`, `Local`, `Marco`, `Facção`, `Personagem`, `Mistério`), com pinos visuais no `#overlayCanvas` e foco suave na câmera ao clicar.
+  - **Fichas de Lore** com título, tags, **Lore pública**, bloco privado de **Segredos do Mestre** (`GM Secrets`) e detecção automática de ligações **`@Nome`** clicáveis.
+  - **Preenchimento automático pelo Living World** (`seedLoreFromLivingWorld`): ao abrir um mundo gerado no Editor, todos os Reinos e Cidades já chegam com fichas criadas, coordenadas vinculadas e ligações `@Reino`.
+  - **Exportar Gazetteer (`.md`)**: gera arquivo Markdown estruturado (pronto para Obsidian, Notion ou ForgeTales) com opção de incluir ou omitir Segredos do Mestre, rotas fixadas e topônimos.
+- **5 Modos de Renderização Não-Destrutivos (`RENDER_MODES` em `src/00-core.js`, `src/render.js`, `#renderModeSelect`):**
+  - `Colorido`, `Tinta (Livro P&B)`, `Gravura`, `Pergaminho` e `Atlas Político`, alternáveis sem perder nenhuma pincelada, estampa ou rótulo, e refletidos fielmente na exportação PNG/JPG.
+- **Rotas de Viagem Fixadas pela Régua `M` (`S.routes`, `#measureMode`, `#measurePinBtn`):**
+  - Permite escolher o meio (`Cavalo`, `A pé`, `Navio`) e clicar em **Fixar rota** para desenhar uma jornada tracejada exportável com cartucho de tempo de viagem diretamente no mapa, gerenciável pela aba **Lore** e preservada no Undo/Redo e JSON.
+- **Nota registrada em `PENDENCIAS.md`:** futura ferramenta de **Sub-mapa regional** documentada com dependência de novas estampas dedicadas em escala local/regional.

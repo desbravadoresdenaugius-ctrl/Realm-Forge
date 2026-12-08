@@ -5,7 +5,7 @@
   This file is generated. Edit src/*.js and src/style.css, then run
   `python3 tools/build.py`. Changes made here are overwritten.
 
-  Built from 22 modules, 649 KB of source.
+  Built from 21 modules, 650 KB of source.
 -->
 
 <html lang="en">
@@ -956,6 +956,60 @@ body.zen-mode #editor .editor-main{ height:100vh; }
 .measure-hud .measure-readout{ white-space:nowrap; font-variant-numeric:tabular-nums; }
 .measure-hud .btn{ background:#1a140d; color:var(--parch); border-color:var(--line); padding:4px 8px; }
 .measure-hud .btn:hover{ background:#34281a; border-color:var(--gold2); color:#fff; }
+.measure-hud .measure-mode-sel{
+  background:#1a140d; color:var(--parch); border:1px solid var(--line);
+  padding:4px 6px; font-family:Georgia,serif; font-size:var(--t-small); border-radius:2px;
+}
+
+/* Phase 1: Lore Atlas tab, GM Secrets, @mentions & Pinned Routes */
+.lore-sec-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; }
+.lore-sec-head h5{ margin:0; }
+.lore-list{
+  max-height:24vh; overflow:auto; display:flex; flex-direction:column; gap:3px;
+  padding-right:2px; margin-bottom:8px;
+}
+.lore-row{
+  display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%;
+  background:#1a140d; border:1px solid var(--line); border-radius:2px;
+  padding:6px 8px; color:var(--parch); text-align:left; cursor:pointer;
+  font-family:Georgia,serif; font-size:var(--t-body);
+}
+.lore-row:hover{ border-color:var(--gold); }
+.lore-row.active{ background:#2a2013; border-color:var(--gold2); }
+.lore-row-main{ display:flex; flex-direction:column; min-width:0; }
+.lore-row-main strong{ font-size:var(--t-body); font-weight:700; color:var(--parch); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lore-row-sub{ font-size:var(--t-mini); color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lore-row-badge{ font-size:var(--t-small); color:var(--gold2); flex-shrink:0; }
+.lore-editor{
+  border:1px solid var(--line); background:#1d160e; padding:8px; border-radius:2px; margin-top:4px;
+}
+.lore-editor textarea{
+  width:100%; background:#140f0a; border:1px solid var(--line); color:var(--parch);
+  padding:6px 8px; border-radius:2px; font-family:Georgia,serif; font-size:var(--t-body);
+  resize:vertical; line-height:1.4;
+}
+.lore-secret-wrap{
+  margin-top:8px; padding:6px 8px; border:1px dashed var(--gold); background:#1a130b; border-radius:2px;
+}
+.lore-secret-wrap label{ color:var(--gold2); margin-top:0; }
+.lore-mentions{
+  display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-top:8px;
+}
+.lore-mentions-lbl{ font-size:var(--t-mini); color:var(--muted); }
+.lore-mention-chip{
+  background:#283b47; color:#f2e3d0; border:1px solid #a5bdb9; border-radius:2px;
+  padding:2px 6px; font-family:Georgia,serif; font-size:var(--t-mini); cursor:pointer;
+}
+.lore-mention-chip:hover{ border-color:var(--gold2); color:#fff; }
+.lore-routes{ display:flex; flex-direction:column; gap:4px; margin-top:4px; }
+.route-row{
+  display:flex; align-items:center; justify-content:space-between; gap:6px;
+  background:#1a140d; border:1px solid var(--line); border-radius:2px; padding:5px 7px;
+}
+.route-meta{ display:flex; flex-direction:column; min-width:0; }
+.route-meta strong{ font-size:var(--t-small); color:var(--parch); }
+.route-meta span{ font-size:var(--t-mini); color:var(--muted); }
+.route-acts{ display:flex; gap:4px; flex-shrink:0; }
 </style>
 </head>
 <body>
@@ -1111,6 +1165,12 @@ body.zen-mode #editor .editor-main{ height:100vh; }
       <canvas id="overlayCanvas" width="1600" height="1000" aria-hidden="true"></canvas>
       <div class="measure-hud" id="measureHud" hidden role="status" aria-live="polite">
         <span class="measure-readout" id="measureReadout">Click points on the map to measure distance</span>
+        <select id="measureMode" aria-label="Route travel mode" class="measure-mode-sel">
+          <option value="horse">Horse</option>
+          <option value="foot">Foot</option>
+          <option value="ship">Ship</option>
+        </select>
+        <button class="btn btn-sm" id="measurePinBtn" type="button" title="Save this journey on the map">Pin route</button>
         <button class="btn btn-sm" id="measureClearBtn" type="button">Clear</button>
         <button class="btn btn-sm" id="measureCloseBtn" type="button" title="Exit ruler (Esc / M)">Done</button>
       </div>
@@ -1126,6 +1186,7 @@ body.zen-mode #editor .editor-main{ height:100vh; }
       <div class="pane-tabs" role="tablist">
         <button class="pane-tab active" data-pane="tool">Tool</button>
         <button class="pane-tab" data-pane="map">Map</button>
+        <button class="pane-tab" data-pane="lore">Lore</button>
         <button class="pane-tab" data-pane="scene">Scene</button>
       </div>
 
@@ -1509,7 +1570,77 @@ body.zen-mode #editor .editor-main{ height:100vh; }
 
       </div>
 
+      <div id="pane-lore" hidden>
+        <div class="lore-sec-head">
+          <h5>Atlas index <span id="loreCount" style="color:var(--muted);font-weight:normal"></span></h5>
+          <button class="btn btn-sm" id="loreAddBtn" type="button">+ New entry</button>
+        </div>
+        <div class="row" style="margin-bottom:6px;gap:4px">
+          <input type="text" id="loreSearch" placeholder="Search places, tags…" aria-label="Search lore entries" style="flex:1;font-size:var(--t-body)">
+          <select id="loreCatFilter" aria-label="Filter lore by category" style="flex:0 0 96px;font-size:var(--t-small)">
+            <option value="all">All types</option>
+            <option value="realm">Realm</option>
+            <option value="city">City</option>
+            <option value="location">Location</option>
+            <option value="landmark">Landmark</option>
+            <option value="faction">Faction</option>
+            <option value="character">Character</option>
+            <option value="mystery">Mystery</option>
+          </select>
+        </div>
+        <div id="loreList" class="lore-list" role="listbox" aria-label="Atlas lore entries"></div>
+        <p id="loreListEmpty" class="pane-note" style="margin:4px 0 8px">No lore entries yet. Select a place or click New entry to attach notes to this map.</p>
+
+        <div id="loreEditor" class="lore-editor" hidden>
+          <label for="loreTitle">Title</label>
+          <input type="text" id="loreTitle" aria-label="Lore entry title" placeholder="Place or character name">
+          <div class="row" style="gap:6px;margin-top:4px">
+            <div style="flex:1">
+              <label for="loreCat">Category</label>
+              <select id="loreCat" aria-label="Lore category">
+                <option value="location">Location</option>
+                <option value="realm">Realm</option>
+                <option value="city">City</option>
+                <option value="landmark">Landmark</option>
+                <option value="faction">Faction</option>
+                <option value="character">Character</option>
+                <option value="mystery">Mystery</option>
+              </select>
+            </div>
+            <div style="flex:1">
+              <label for="loreTags">Tags</label>
+              <input type="text" id="loreTags" aria-label="Lore tags" placeholder="port, trade">
+            </div>
+          </div>
+          <label for="lorePublic">Public lore (use @Name to link)</label>
+          <textarea id="lorePublic" rows="3" aria-label="Public lore description" placeholder="History, landmarks, rumours…"></textarea>
+          <div class="lore-secret-wrap">
+            <label for="loreSecret">GM Secrets (private)</label>
+            <textarea id="loreSecret" rows="2" aria-label="GM secret notes" placeholder="Hidden plots, traps, true motives…"></textarea>
+          </div>
+          <div id="loreMentions" class="lore-mentions" hidden></div>
+          <p id="loreLinkNote" class="pane-note" style="margin:6px 0 4px">Select a stamp or label and click Link selection to pin this card on the map.</p>
+          <div class="row" style="gap:4px">
+            <button class="btn btn-sm ghost" id="loreCenterBtn" type="button" style="flex:1">Focus on map</button>
+            <button class="btn btn-sm ghost" id="lorePinSelBtn" type="button" style="flex:1">Link selection</button>
+            <button class="btn btn-sm ghost" id="loreDelBtn" type="button">Delete</button>
+          </div>
+        </div>
+        <p id="loreEditorEmpty" class="pane-note" style="margin:4px 0">Pick an entry above to read or edit its card.</p>
+
+        <h5 style="margin-top:14px">Pinned routes</h5>
+        <div id="loreRoutesList" class="lore-routes"></div>
+        <p id="loreRoutesEmpty" class="pane-note" style="margin:4px 0">Use the ruler (M) and click Pin route to draw a journey with travel days on the map.</p>
+
+        <h5 style="margin-top:14px">Gazetteer</h5>
+        <label class="row" style="align-items:center;margin:4px 0 6px">
+          <input type="checkbox" id="gazIncludeSecrets" style="flex:0 0 auto" aria-label="Include GM secrets in Gazetteer"> Include GM secrets
+        </label>
+        <button class="btn btn-sm" id="exportGazetteerBtn" type="button" style="width:100%">Export Gazetteer (.md)</button>
+      </div>
+
       <div id="pane-scene" hidden>
+      <label for="styleSelect">Map style</label>
       <select id="styleSelect" aria-label="Map style">
         <option value="fantasy">Fantasy World, teal seas, parchment land</option>
         <option value="dark">Dark Fantasy, midnight seas</option>
@@ -1518,6 +1649,15 @@ body.zen-mode #editor .editor-main{ height:100vh; }
         <option value="desert">Desert World, warm seas</option>
         <option value="forest">Elven Forest, deep green seas</option>
       </select>
+      <label for="renderModeSelect">Map look</label>
+      <select id="renderModeSelect" aria-label="Map visual render mode">
+        <option value="vivid">Vivid — full colour watercolour</option>
+        <option value="ink">Ink — black &amp; white book map</option>
+        <option value="engraved">Engraved — old copper etching</option>
+        <option value="parchment">Parchment — warm hand-tinted sepia</option>
+        <option value="atlas">Political Atlas — vivid borders &amp; tones</option>
+      </select>
+      <p class="pane-note" style="margin-top:2px">Switch the look at any time without losing your coastline, stamps or labels.</p>
       <label for="frameSelect">Frame</label>
       <select id="frameSelect" aria-label="Frame style">
         <option value="gold">Gold — warm paper, scroll corners</option>
@@ -2698,7 +2838,51 @@ Object.assign(UI_TEXT, {
   'Click points on the map to measure distance':'Clique em pontos no mapa para medir a distância',
   'Exit ruler (Esc / M)':'Sair da régua (Esc / M)',
   'Done':'Concluir',
-  'Import Heightmap':'Importar mapa de altura'
+  'Import Heightmap':'Importar mapa de altura',
+  'Lore':'Lore',
+  'Atlas index':'Índice do Atlas',
+  '+ New entry':'+ Nova ficha',
+  'Search places, tags…':'Buscar locais, tags…',
+  'All types':'Todos os tipos',
+  'Realm':'Reino',
+  'City':'Cidade',
+  'Location':'Local',
+  'Landmark':'Marco',
+  'Faction':'Facção',
+  'Character':'Personagem',
+  'Mystery':'Mistério',
+  'No lore entries yet. Select a place or click New entry to attach notes to this map.':'Nenhuma ficha ainda. Selecione um local ou clique em + Nova ficha para anexar notas ao mapa.',
+  'Title':'Título',
+  'Place or character name':'Nome do local ou personagem',
+  'Category':'Categoria',
+  'Tags':'Tags',
+  'port, trade':'porto, comércio',
+  'Public lore (use @Name to link)':'Lore pública (use @Nome para ligar)',
+  'History, landmarks, rumours…':'História, marcos, rumores…',
+  'GM Secrets (private)':'Segredos do Mestre (privado)',
+  'Hidden plots, traps, true motives…':'Tramas ocultas, armadilhas, segredos…',
+  'Select a stamp or label and click Link selection to pin this card on the map.':'Selecione uma estampa ou rótulo e clique em Vincular seleção para fixar esta ficha no mapa.',
+  'Focus on map':'Focar no mapa',
+  'Link selection':'Vincular seleção',
+  'Pick an entry above to read or edit its card.':'Escolha uma ficha acima para ler ou editar.',
+  'Pinned routes':'Rotas fixadas',
+  'Use the ruler (M) and click Pin route to draw a journey with travel days on the map.':'Use a régua (M) e clique em Fixar rota para desenhar uma jornada com dias de viagem no mapa.',
+  'Gazetteer':'Gazetteer',
+  'Include GM secrets':'Incluir segredos do Mestre',
+  'Export Gazetteer (.md)':'Exportar Gazetteer (.md)',
+  'Map style':'Estilo do mapa',
+  'Map look':'Estilo visual',
+  'Vivid — full colour watercolour':'Colorido — aquarela completa',
+  'Ink — black & white book map':'Tinta — mapa de livro em P&B',
+  'Engraved — old copper etching':'Gravura — água-forte antiga',
+  'Parchment — warm hand-tinted sepia':'Pergaminho — sépia suave',
+  'Political Atlas — vivid borders & tones':'Atlas político — fronteiras vivas',
+  'Switch the look at any time without losing your coastline, stamps or labels.':'Troque o estilo visual a qualquer hora sem perder litoral, estampas ou rótulos.',
+  'Pin route':'Fixar rota',
+  'Save this journey on the map':'Salvar esta jornada no mapa',
+  'Horse':'Cavalo',
+  'Foot':'A pé',
+  'Ship':'Navio'
 });
 T['toast.k.heightmap_imported'] = { en:'Heightmap imported — coastline & relief sculpted', pt:'Mapa de altura importado — litoral e relevo esculpidos' };
 T['toast.k.heightmap_invalid']  = { en:'That file could not be read as a heightmap image', pt:'Não foi possível ler esse arquivo como imagem de mapa de altura' };
@@ -2709,6 +2893,37 @@ T['measure.hours'] = { en:'{n} h', pt:'{n} h' };
 T['measure.unit.mi'] = { en:'mi', pt:'mi' };
 T['measure.unit.km'] = { en:'km', pt:'km' };
 T['measure.unit.leagues'] = { en:'leagues', pt:'léguas' };
+T['route.mode.horse'] = { en:'Horse', pt:'Cavalo' };
+T['route.mode.foot']  = { en:'Foot',  pt:'A pé' };
+T['route.mode.ship']  = { en:'Ship',  pt:'Navio' };
+T['lore.cat.location']  = { en:'Location',  pt:'Local' };
+T['lore.cat.realm']     = { en:'Realm',     pt:'Reino' };
+T['lore.cat.city']      = { en:'City',      pt:'Cidade' };
+T['lore.cat.landmark']  = { en:'Landmark',  pt:'Marco' };
+T['lore.cat.faction']   = { en:'Faction',   pt:'Facção' };
+T['lore.cat.character'] = { en:'Character', pt:'Personagem' };
+T['lore.cat.mystery']   = { en:'Mystery',   pt:'Mistério' };
+T['lore.empty'] = { en:'No lore entries yet. Select a place or click New entry to attach notes to this map.', pt:'Nenhuma ficha ainda. Selecione um local ou clique em + Nova ficha para anexar notas ao mapa.' };
+T['lore.no_matches'] = { en:'No lore entries match that filter.', pt:'Nenhuma ficha corresponde a esse filtro.' };
+T['lore.untitled'] = { en:'Untitled entry', pt:'Ficha sem título' };
+T['lore.new_default_title'] = { en:'New place', pt:'Novo local' };
+T['lore.linked_at'] = { en:'Pinned at ({x}, {y}) on the map.', pt:'Fixado em ({x}, {y}) no mapa.' };
+T['lore.unlinked'] = { en:'Not pinned on map yet. Select a stamp or label and click Link selection.', pt:'Ainda não vinculado ao mapa. Selecione uma estampa ou rótulo e clique em Vincular seleção.' };
+T['lore.mentions'] = { en:'Links', pt:'Ligações' };
+T['lore.route_default'] = { en:'Journey', pt:'Jornada' };
+T['lore.show'] = { en:'Show', pt:'Mostrar' };
+T['lore.hide'] = { en:'Hide', pt:'Ocultar' };
+T['lore.delete_route'] = { en:'Delete route', pt:'Excluir rota' };
+T['lore.secret_label'] = { en:'GM Secret', pt:'Segredo do Mestre' };
+T['lore.routes_heading'] = { en:'Travel Routes', pt:'Rotas de Viagem' };
+T['lore.toponyms_heading'] = { en:'Map Toponyms', pt:'Topônimos do Mapa' };
+T['lore.lw_realm_desc'] = { en:'Capital: {cap}. Culture trait: {trait}. Holds {count} settlements across the realm.', pt:'Capital: {cap}. Traço cultural: {trait}. Reúne {count} assentamentos pelo reino.' };
+T['lore.lw_city_desc'] = { en:'Settlement ({type}) belonging to {realm}.', pt:'Assentamento ({type}) pertencente a {realm}.' };
+T['toast.k.route_need_two_points'] = { en:'Click at least two points with the ruler before pinning a route', pt:'Marque pelo menos dois pontos com a régua antes de fixar uma rota' };
+T['toast.k.route_pinned'] = { en:'Route pinned on the map ({dist} · {days})', pt:'Rota fixada no mapa ({dist} · {days})' };
+T['toast.k.gazetteer_exported'] = { en:'Gazetteer Markdown (.md) exported', pt:'Gazetteer em Markdown (.md) exportado' };
+T['toast.k.lore_select_element'] = { en:'Select a stamp or label on the map first', pt:'Selecione primeiro uma estampa ou rótulo no mapa' };
+T['toast.k.lore_linked'] = { en:'Lore card linked to the selected map element', pt:'Ficha de Lore vinculada ao elemento selecionado no mapa' };
 T['toast.k.locked_until_unlocked'] = { en:'{name} stays put until you unlock it', pt:'{name} fica no lugar até você destravá-lo' };
 T['toast.k.bad_share_code'] = { en:'That code could not be read — check it was copied whole', pt:'Não foi possível ler o código — confira se ele foi copiado por inteiro' };
 T['toast.k.select_shape_first'] = { en:'Select a shape first, then open its options', pt:'Selecione uma forma antes de abrir as opções' };
@@ -3133,6 +3348,20 @@ const MAP_SCALES = {
   world:       { scaleWidth: 6000, unit: 'km', stampMult: 0.78, compassR: 0.056, lwPlates: 20, lwLand: 30 }
 };
 
+// Non-destructive cartographic render modes ("draw once, choose the look later")
+const RENDER_MODES = {
+  vivid:     { label:'Vivid (Full color)',          filter:'none',                                               wash:null },
+  ink:       { label:'Ink (Book B&W)',              filter:'grayscale(1) contrast(1.42) brightness(1.08)',       wash:'rgba(255,255,255,.14)' },
+  engraved:  { label:'Engraved (Old etching)',      filter:'sepia(0.45) grayscale(0.55) contrast(1.25) brightness(0.98)', wash:'rgba(36,30,22,.08)', hatch:true },
+  parchment: { label:'Parchment (Hand-tinted)',     filter:'sepia(0.62) saturate(0.78) contrast(0.96) brightness(1.02)', wash:'rgba(218,184,126,.16)' },
+  atlas:     { label:'Political Atlas',             filter:'saturate(1.22) contrast(1.08) brightness(1.03)',     wash:null }
+};
+const ROUTE_MODES = {
+  horse: { label:'Horse', miPerDay:45, color:'#9c3d12', dash:[10,6] },
+  foot:  { label:'Foot',  miPerDay:24, color:'#3a5e32', dash:[4,6] },
+  ship:  { label:'Ship',  miPerDay:90, color:'#1c5d82', dash:[14,6,3,6] }
+};
+
 const S = {
   tool:'select', brushSize:80, stampSize:52, roadClass:'road', opacity:.85, hardness:.7, landMode:'edge', landRough:.55,
   // Stamp ids come from two catalogues: the old procedural kit ('mountain') and
@@ -3140,7 +3369,7 @@ const S = {
   // default has to be one too — with the bare id the very first click on the map
   // placed the legacy vector mountain no matter which stamp was picked, because
   // nothing in the UI had written S.stamp yet.
-  terrain:'grass', stamp:'png:mountain', style:'fantasy', border:'none', mapScale:'continent',
+  terrain:'grass', stamp:'png:mountain', style:'fantasy', renderMode:'vivid', border:'none', mapScale:'continent',
   showGrid:false, showCompass:true, showTitle:true, aged:true,
   showScale:false, scaleWidth:1000, scaleUnit:'mi',
   // E4b — where the compass sits, how big it is and which way it turns. It used
@@ -3152,8 +3381,8 @@ const S = {
   compass:{ x:0.72, y:0.66, r:0.088, rot:0, rhumb:true },
   gridShape:'square', gridSize:100, lightMode:'warm', lightStrength:.6,
   view:{scale:1, panX:0, panY:0},
-  objects:[], texts:[], paths:[], lines:[], shapes:[], selected:null, selectedText:null,
-  selectedShape:null, selectedPath:-1, selectedLine:-1,
+  objects:[], texts:[], paths:[], lines:[], shapes:[], lore:[], routes:[], selected:null, selectedText:null,
+  selectedShape:null, selectedPath:-1, selectedLine:-1, selectedLore:null,
   // Multi-selection. `selected` stays the one object the property panel edits;
   // `selectedMulti` holds two or more indices when a marquee or shift-click has
   // gathered more than one stamp. Every operation that acts on "the selection"
@@ -3736,33 +3965,6 @@ function buildFontSelect(){
   if(!sel.value) sel.value='Cinzel';
 }
 loadFonts();
-
-/* RealmForge — stamps
-   The procedural stamp kit (fallback when a watercolour file is missing).
-   Spliced into index.html by tools/build.py; do not edit the built file. */
-
-/* ---------- vector stamps (original) ---------- */
-const STAMPS = [
-  {id:'mountain', name:'Mountain', draw(g,s){const o=()=>{g.strokeStyle=INK;g.lineWidth=s*.035;g.stroke()};g.fillStyle='#6a5a4a';g.beginPath();g.moveTo(-s*.5,s*.45);g.lineTo(-s*.12,-s*.42);g.lineTo(s*.08,-s*.1);g.lineTo(s*.22,-s*.42);g.lineTo(s*.5,s*.45);g.closePath();g.fill();o();g.fillStyle='rgba(0,0,0,.18)';g.beginPath();g.moveTo(s*.08,-s*.1);g.lineTo(s*.22,-s*.42);g.lineTo(s*.5,s*.45);g.lineTo(s*.08,s*.45);g.closePath();g.fill();g.fillStyle='#f2f5f7';g.beginPath();g.moveTo(-s*.16,-s*.26);g.lineTo(-s*.12,-s*.42);g.lineTo(-s*.02,-s*.30);g.lineTo(s*.08,-s*.42);g.lineTo(s*.22,-s*.28);g.lineTo(s*.14,-s*.14);g.lineTo(s*.02,-s*.20);g.lineTo(-s*.06,-s*.12);g.closePath();g.fill();o()}},
-  {id:'snowpeak', name:'Snow Peak', draw(g,s){const o=()=>{g.strokeStyle=INK;g.lineWidth=s*.03;g.stroke()};g.fillStyle='#eef2f5';g.beginPath();g.moveTo(-s*.5,s*.45);g.lineTo(0,-s*.48);g.lineTo(s*.5,s*.45);g.closePath();g.fill();o();g.fillStyle='#b8ccd8';g.beginPath();g.moveTo(0,-s*.48);g.lineTo(s*.5,s*.45);g.lineTo(0,s*.45);g.closePath();g.fill();g.strokeStyle='#8aa0b0';g.lineWidth=s*.02;g.beginPath();g.moveTo(0,-s*.48);g.lineTo(0,s*.45);g.stroke()}},
-  {id:'volcano', name:'Volcano', draw(g,s){const o=()=>{g.strokeStyle=INK;g.lineWidth=s*.03;g.stroke()};g.fillStyle='#6a5a4a';g.beginPath();g.moveTo(-s*.5,s*.45);g.lineTo(-s*.18,-s*.15);g.lineTo(s*.18,-s*.15);g.lineTo(s*.5,s*.45);g.closePath();g.fill();o();g.fillStyle='#ff5a1a';g.beginPath();g.moveTo(-s*.18,-s*.15);g.lineTo(s*.18,-s*.15);g.lineTo(s*.1,-s*.02);g.lineTo(-s*.1,-s*.02);g.closePath();g.fill();g.fillStyle='#ff8a2a';g.beginPath();g.moveTo(-s*.05,-s*.02);g.lineTo(s*.05,-s*.02);g.lineTo(s*.02,s*.18);g.lineTo(-s*.02,s*.18);g.closePath();g.fill();g.fillStyle='rgba(120,110,100,.5)';g.beginPath();g.arc(-s*.05,-s*.3,s*.12,0,7);g.fill();g.beginPath();g.arc(s*.08,-s*.38,s*.09,0,7);g.fill()}},
-  {id:'pine', name:'Pine Tree', draw(g,s){const o=()=>{g.strokeStyle=INK;g.lineWidth=s*.025;g.stroke()};for(let i=0;i<3;i++){const w=s*(.42-i*.1),y=-s*.4+i*s*.28;g.fillStyle=i%2?'#2e4a22':'#3a5a2e';g.beginPath();g.moveTo(0,y-s*.28);g.lineTo(-w/2,y+s*.12);g.lineTo(w/2,y+s*.12);g.closePath();g.fill();o();g.fillStyle='rgba(255,255,255,.18)';g.beginPath();g.moveTo(0,y-s*.28);g.lineTo(0,y+s*.12);g.lineTo(-w/4,y+s*.12);g.closePath();g.fill()}g.fillStyle='#5a3a22';g.fillRect(-s*.04,s*.28,s*.08,s*.18);g.strokeStyle=INK;g.lineWidth=s*.02;g.strokeRect(-s*.04,s*.28,s*.08,s*.18)}},
-  {id:'tree', name:'Tree', draw(g,s){const o=()=>{g.strokeStyle=INK;g.lineWidth=s*.03;g.stroke()};g.fillStyle='#5a3a22';g.fillRect(-s*.04,s*.05,s*.08,s*.4);g.strokeRect(-s*.04,s*.05,s*.08,s*.4);g.fillStyle='#4a7a3a';g.beginPath();g.arc(0,-s*.12,s*.36,0,7);g.fill();o();g.fillStyle='#5a8a4a';g.beginPath();g.arc(-s*.14,-s*.22,s*.2,0,7);g.fill();g.beginPath();g.arc(s*.14,-s*.2,s*.18,0,7);g.fill();g.fillStyle='rgba(0,0,0,.16)';g.beginPath();g.arc(s*.08,-s*.02,s*.22,0,7);g.fill()}},
-  {id:'forest', name:'Forest', draw(g,s){const o=()=>{g.strokeStyle=INK;g.lineWidth=s*.02;g.stroke()};[[-.28,.12,'#2e4a22'],[0,-.05,'#3a5a2e'],[.28,.12,'#2e4a22'],[-.14,.28,'#3a5a2e'],[.14,.28,'#3a5a2e']].forEach(p=>{g.fillStyle=p[2];g.beginPath();g.moveTo(p[0]*s,p[1]*s-s*.3);g.lineTo(p[0]*s-s*.16,p[1]*s+s*.1);g.lineTo(p[0]*s+s*.16,p[1]*s+s*.1);g.closePath();g.fill();o()})}},
-  {id:'castle', name:'Castle', draw(g,s){const o=()=>{g.strokeStyle=INK;g.lineWidth=s*.03;g.stroke()};g.fillStyle='#8a8378';g.fillRect(-s*.34,-s*.05,s*.68,s*.5);g.fillRect(-s*.38,-s*.3,s*.16,s*.75);g.fillRect(s*.22,-s*.3,s*.16,s*.75);g.fillRect(-s*.08,-s*.42,s*.16,s*.87);o();g.fillStyle='#6e685e';g.beginPath();g.moveTo(-s*.4,-s*.3);g.lineTo(-s*.3,-s*.48);g.lineTo(-s*.2,-s*.3);g.closePath();g.fill();o();g.beginPath();g.moveTo(s*.2,-s*.3);g.lineTo(s*.3,-s*.48);g.lineTo(s*.4,-s*.3);g.closePath();g.fill();o();g.beginPath();g.moveTo(-s*.1,-s*.42);g.lineTo(0,-s*.6);g.lineTo(s*.1,-s*.42);g.closePath();g.fill();o();g.fillStyle=INK;g.fillRect(-s*.06,s*.18,s*.12,s*.27);g.fillRect(-s*.2,-s*.18,s*.05,s*.08);g.fillRect(s*.15,-s*.18,s*.05,s*.08);g.fillStyle='#b23426';g.beginPath();g.moveTo(0,-s*.6);g.lineTo(s*.18,-s*.54);g.lineTo(0,-s*.48);g.closePath();g.fill();o();g.strokeStyle=INK;g.lineWidth=s*.02;g.beginPath();g.moveTo(0,-s*.6);g.lineTo(0,-s*.72);g.stroke()}},
-  {id:'city', name:'City', draw(g,s){const o=()=>{g.strokeStyle=INK;g.lineWidth=s*.03;g.stroke()};g.fillStyle='#9a8a72';g.fillRect(-s*.4,s*.05,s*.24,s*.4);g.fillRect(-s*.12,-s*.08,s*.26,s*.53);g.fillRect(s*.18,s*.12,s*.22,s*.33);o();g.fillStyle='#7a6a52';g.beginPath();g.moveTo(-s*.42,s*.05);g.lineTo(-s*.28,-s*.12);g.lineTo(-s*.14,s*.05);g.closePath();g.fill();o();g.beginPath();g.moveTo(-s*.14,-s*.08);g.lineTo(0,-s*.26);g.lineTo(s*.16,-s*.08);g.closePath();g.fill();o();g.fillStyle=INK;for(let i=0;i<6;i++)g.fillRect(-s*.34+(i%3)*s*.1,s*.14+Math.floor(i/3)*s*.14,s*.05,s*.07);g.fillStyle='rgba(160,150,140,.6)';g.beginPath();g.arc(s*.05,-s*.32,s*.06,0,7);g.fill()}},
-  {id:'tower', name:'Tower', draw(g,s){const o=()=>{g.strokeStyle=INK;g.lineWidth=s*.03;g.stroke()};g.fillStyle='#8a8378';g.fillRect(-s*.14,-s*.2,s*.28,s*.65);o();g.strokeStyle='#6e685e';g.lineWidth=s*.015;for(let i=0;i<3;i++){g.beginPath();g.moveTo(-s*.14,-s*.05+i*s*.14);g.lineTo(s*.14,-s*.05+i*s*.14);g.stroke()}g.fillStyle='#5a4a3a';g.beginPath();g.moveTo(-s*.2,-s*.2);g.lineTo(0,-s*.5);g.lineTo(s*.2,-s*.2);g.closePath();g.fill();o();g.fillStyle=INK;g.fillRect(-s*.04,s*.18,s*.08,s*.27);g.fillRect(-s*.03,-s*.08,s*.06,s*.08);g.fillStyle='#b23426';g.beginPath();g.moveTo(0,-s*.5);g.lineTo(s*.16,-s*.44);g.lineTo(0,-s*.38);g.closePath();g.fill();o()}},
-  {id:'bridge', name:'Bridge', draw(g,s){g.strokeStyle='#5a3a22';g.lineWidth=s*.07;g.beginPath();g.moveTo(-s*.5,s*.1);g.quadraticCurveTo(0,-s*.35,s*.5,s*.1);g.stroke();g.strokeStyle=INK;g.lineWidth=s*.015;g.beginPath();g.moveTo(-s*.5,s*.1);g.quadraticCurveTo(0,-s*.35,s*.5,s*.1);g.stroke();g.strokeStyle='#5a3a22';g.lineWidth=s*.04;g.beginPath();g.moveTo(-s*.5,s*.1);g.lineTo(-s*.5,s*.42);g.moveTo(s*.5,s*.1);g.lineTo(s*.5,s*.42);g.moveTo(0,-s*.08);g.lineTo(0,s*.42);g.stroke();g.lineWidth=s*.02;for(let i=-2;i<=2;i++){g.beginPath();g.moveTo(i*s*.18,s*.1-Math.cos(i*.4)*s*.18);g.lineTo(i*s*.18,s*.1-Math.cos(i*.4)*s*.18+s*.08);g.stroke()}}},
-  {id:'ship', name:'Ship', draw(g,s){const o=()=>{g.strokeStyle=INK;g.lineWidth=s*.03;g.stroke()};g.fillStyle='#5a3a22';g.beginPath();g.moveTo(-s*.45,s*.18);g.quadraticCurveTo(0,s*.42,s*.45,s*.18);g.lineTo(s*.35,s*.05);g.lineTo(-s*.35,s*.05);g.closePath();g.fill();o();g.strokeStyle=INK;g.lineWidth=s*.015;g.beginPath();g.moveTo(-s*.38,s*.12);g.lineTo(s*.38,s*.12);g.stroke();g.fillStyle='#efe3c2';g.beginPath();g.moveTo(0,-s*.42);g.lineTo(s*.22,s*.02);g.lineTo(-s*.22,s*.02);g.closePath();g.fill();o();g.fillStyle='#d8c8a8';g.beginPath();g.moveTo(0,-s*.42);g.lineTo(0,s*.02);g.lineTo(-s*.22,s*.02);g.closePath();g.fill();g.strokeStyle=INK;g.lineWidth=s*.025;g.beginPath();g.moveTo(0,-s*.42);g.lineTo(0,s*.05);g.stroke();g.fillStyle='#b23426';g.beginPath();g.moveTo(0,-s*.42);g.lineTo(s*.16,-s*.36);g.lineTo(0,-s*.3);g.closePath();g.fill();o();g.strokeStyle='#3a7ca5';g.lineWidth=s*.03;for(let i=-1;i<=1;i++){g.beginPath();g.arc(i*s*.25,s*.32,s*.1,Math.PI,0);g.stroke()}}},
-  {id:'dragon', name:'Dragon', draw(g,s){const o=()=>{g.strokeStyle=INK;g.lineWidth=s*.03;g.stroke()};g.fillStyle='#3a2a4a';g.beginPath();g.moveTo(-s*.4,s*.25);g.quadraticCurveTo(-s*.2,-s*.3,0,-s*.05);g.quadraticCurveTo(s*.15,-s*.35,s*.4,-s*.15);g.quadraticCurveTo(s*.25,0,s*.35,s*.2);g.quadraticCurveTo(s*.15,s*.05,s*.05,s*.15);g.quadraticCurveTo(-s*.1,s*.35,-s*.4,s*.25);g.fill();o();g.fillStyle='#5a4470';g.beginPath();g.moveTo(-s*.2,-s*.3);g.quadraticCurveTo(-s*.05,-s*.18,0,-s*.05);g.quadraticCurveTo(-s*.15,s*.05,-s*.25,s*.1);g.closePath();g.fill();g.fillStyle='#ff5a1a';g.beginPath();g.arc(s*.28,-s*.12,s*.05,0,7);g.fill();o();g.fillStyle=INK;g.beginPath();g.arc(s*.28,-s*.12,s*.02,0,7);g.fill();g.strokeStyle='#3a2a4a';g.lineWidth=s*.05;g.beginPath();g.moveTo(-s*.35,s*.2);g.quadraticCurveTo(-s*.5,s*.35,-s*.42,s*.42);g.stroke()}},
-  {id:'ruins', name:'Ruins', draw(g,s){const o=()=>{g.strokeStyle=INK;g.lineWidth=s*.03;g.stroke()};g.fillStyle='#d8d0c0';g.beginPath();g.arc(0,-s*.08,s*.3,0,7);g.fill();o();g.fillRect(-s*.14,s*.12,s*.28,s*.22);o();g.fillStyle=INK;g.beginPath();g.arc(-s*.12,-s*.08,s*.09,0,7);g.fill();g.beginPath();g.arc(s*.12,-s*.08,s*.09,0,7);g.fill();g.strokeStyle='#a89c86';g.lineWidth=s*.02;g.beginPath();g.moveTo(0,-s*.3);g.lineTo(-s*.04,-s*.16);g.stroke();g.beginPath();g.moveTo(-s*.08,s*.16);g.lineTo(-s*.08,s*.28);g.moveTo(0,s*.16);g.lineTo(0,s*.28);g.moveTo(s*.08,s*.16);g.lineTo(s*.08,s*.28);g.stroke()}},
-  {id:'tent', name:'Tent', draw(g,s){const o=()=>{g.strokeStyle=INK;g.lineWidth=s*.03;g.stroke()};g.fillStyle='#b8934f';g.beginPath();g.moveTo(-s*.42,s*.4);g.lineTo(0,-s*.38);g.lineTo(s*.42,s*.4);g.closePath();g.fill();o();g.fillStyle='#8a6f35';g.beginPath();g.moveTo(0,-s*.38);g.lineTo(s*.42,s*.4);g.lineTo(0,s*.4);g.closePath();g.fill();g.fillStyle=INK;g.beginPath();g.moveTo(-s*.12,s*.4);g.lineTo(0,-s*.05);g.lineTo(s*.12,s*.4);g.closePath();g.fill();g.strokeStyle=INK;g.lineWidth=s*.02;g.beginPath();g.moveTo(0,-s*.38);g.lineTo(0,-s*.5);g.stroke();g.fillStyle='#b23426';g.beginPath();g.moveTo(0,-s*.5);g.lineTo(s*.14,-s*.46);g.lineTo(0,-s*.42);g.closePath();g.fill();o()}},
-  {id:'lighthouse', name:'Lighthouse', draw(g,s){const o=()=>{g.strokeStyle=INK;g.lineWidth=s*.03;g.stroke()};g.fillStyle='#e8e0d0';g.fillRect(-s*.14,-s*.1,s*.28,s*.55);o();g.fillStyle='#b23426';g.fillRect(-s*.14,s*.02,s*.28,s*.12);g.fillRect(-s*.14,s*.26,s*.28,s*.12);g.fillStyle=INK;g.fillRect(-s*.18,-s*.3,s*.36,s*.2);g.fillStyle='#ffd75a';g.beginPath();g.arc(0,-s*.2,s*.08,0,7);g.fill();o();g.fillStyle='#5a4a3a';g.beginPath();g.moveTo(-s*.2,-s*.3);g.lineTo(0,-s*.48);g.lineTo(s*.2,-s*.3);g.closePath();g.fill();o();g.fillStyle='#8a8378';g.beginPath();g.ellipse(-s*.3,s*.42,s*.14,s*.06,0,0,7);g.fill();o();g.beginPath();g.ellipse(s*.3,s*.42,s*.14,s*.06,0,0,7);g.fill();o()}},
-  {id:'windmill', name:'Windmill', draw(g,s){const o=()=>{g.strokeStyle=INK;g.lineWidth=s*.03;g.stroke()};g.fillStyle='#9a8a72';g.beginPath();g.moveTo(-s*.2,s*.45);g.lineTo(-s*.1,-s*.05);g.lineTo(s*.1,-s*.05);g.lineTo(s*.2,s*.45);g.closePath();g.fill();o();g.fillStyle='rgba(0,0,0,.15)';g.beginPath();g.moveTo(0,-s*.05);g.lineTo(s*.1,-s*.05);g.lineTo(s*.2,s*.45);g.lineTo(0,s*.45);g.closePath();g.fill();g.strokeStyle='#efe3c2';g.lineWidth=s*.06;for(let i=0;i<4;i++){const a=i*Math.PI/2+.4;g.beginPath();g.moveTo(0,-s*.08);g.lineTo(Math.cos(a)*s*.38,-s*.08+Math.sin(a)*s*.38);g.stroke()}g.strokeStyle=INK;g.lineWidth=s*.015;for(let i=0;i<4;i++){const a=i*Math.PI/2+.4;g.beginPath();g.moveTo(0,-s*.08);g.lineTo(Math.cos(a)*s*.38,-s*.08+Math.sin(a)*s*.38);g.stroke()}g.fillStyle='#5a3a22';g.beginPath();g.arc(0,-s*.08,s*.07,0,7);g.fill();o()}},
-  {id:'anchor', name:'Anchor', draw(g,s){g.strokeStyle='#3a4a5a';g.lineWidth=s*.07;g.beginPath();g.moveTo(0,-s*.4);g.lineTo(0,s*.3);g.moveTo(-s*.25,-s*.15);g.lineTo(s*.25,-s*.15);g.moveTo(-s*.35,s*.05);g.quadraticCurveTo(-s*.35,s*.4,0,s*.4);g.quadraticCurveTo(s*.35,s*.4,s*.35,s*.05);g.stroke();g.strokeStyle=INK;g.lineWidth=s*.02;g.beginPath();g.moveTo(0,-s*.4);g.lineTo(0,s*.3);g.stroke();g.beginPath();g.arc(0,-s*.42,s*.08,0,7);g.stroke();g.fillStyle='#3a4a5a';g.beginPath();g.moveTo(-s*.35,s*.05);g.lineTo(-s*.22,s*.02);g.lineTo(-s*.22,s*.16);g.closePath();g.fill();g.beginPath();g.moveTo(s*.35,s*.05);g.lineTo(s*.22,s*.02);g.lineTo(s*.22,s*.16);g.closePath();g.fill()}},
-  {id:'compassIcon', name:'Compass', draw(g,s){const o=()=>{g.strokeStyle=INK;g.lineWidth=s*.03;g.stroke()};g.fillStyle='#c9a86a';g.beginPath();g.moveTo(0,-s*.45);g.lineTo(s*.12,0);g.lineTo(0,s*.45);g.lineTo(-s*.12,0);g.closePath();g.fill();o();g.fillStyle='#8a6f35';g.beginPath();g.moveTo(0,-s*.45);g.lineTo(s*.12,0);g.lineTo(-s*.12,0);g.closePath();g.fill();g.strokeStyle=INK;g.lineWidth=s*.02;for(let i=0;i<4;i++){const a=i*Math.PI/2;g.beginPath();g.moveTo(Math.cos(a)*s*.2,Math.sin(a)*s*.2);g.lineTo(Math.cos(a)*s*.32,Math.sin(a)*s*.32);g.stroke()}}}
-];
-function stampDef(id){return STAMPS.find(s=>s.id===id)||STAMPS[0]}
 
 /* RealmForge — sprites
    Sprite catalogue, loading, art-pack switching.
@@ -4514,6 +4716,13 @@ function drawWorld(g){
   // are drawn on top of the clip edge. Without the clip the sea runs over the
   // margin and the frame reads as a picture pasted onto a background instead of
   // a chart printed on paper.
+  const rMode = (typeof RENDER_MODES !== 'undefined' && RENDER_MODES[S.renderMode]) ? S.renderMode : 'vivid';
+  const rCfg = (typeof RENDER_MODES !== 'undefined' && RENDER_MODES[rMode]) ? RENDER_MODES[rMode] : null;
+  const rFilter = (rCfg && rCfg.filter && rCfg.filter !== 'none') ? rCfg.filter : '';
+  const drawCarto = () => {
+    if(rFilter){ g.save(); g.filter = rFilter; drawChartCartography(g); g.restore(); }
+    else drawChartCartography(g);
+  };
   const noFrame = (typeof frameMetrics === 'function') && frameMetrics(W, H).none;
   if (typeof drawPaperMargin === 'function' && !noFrame) {
     drawPaperMargin(g, W, H);
@@ -4527,20 +4736,43 @@ function drawWorld(g){
     g.rect(m.x0, m.y0, m.x1 - m.x0, m.y1 - m.y0);
     g.clip();
     drawLayers(g);
-    drawChartCartography(g);
+    drawCarto();
     g.restore();
     // The margin rules and corner blocks sit ON the boundary, so they are drawn
     // after the clip is released.
     drawMarginRules(g);
   } else {
     drawLayers(g);
-    drawChartCartography(g);
+    drawCarto();
   }
   drawFrame(g);
 }
 /* The layer stack, unchanged and now separable from the margin, which has to be
    drawn underneath it. */
+function drawRenderModeOverlay(g, mode){
+  const cfg = (typeof RENDER_MODES !== 'undefined' && RENDER_MODES[mode]) ? RENDER_MODES[mode] : null;
+  if(!cfg || mode === 'vivid') return;
+  g.save();
+  if(cfg.wash){
+    g.fillStyle = cfg.wash;
+    g.fillRect(0, 0, W, H);
+  }
+  if(cfg.hatch){
+    g.strokeStyle = 'rgba(28,22,16,.075)';
+    g.lineWidth = 1;
+    g.beginPath();
+    for(let y = 0; y < H; y += 7){
+      g.moveTo(0, y); g.lineTo(W, y);
+    }
+    g.stroke();
+  }
+  g.restore();
+}
+
 function drawLayers(g){
+  const rMode = (typeof RENDER_MODES !== 'undefined' && RENDER_MODES[S.renderMode]) ? S.renderMode : 'vivid';
+  const rCfg = (typeof RENDER_MODES !== 'undefined' && RENDER_MODES[rMode]) ? RENDER_MODES[rMode] : null;
+  const rFilter = (rCfg && rCfg.filter && rCfg.filter !== 'none') ? rCfg.filter : '';
   // Layers render child->parent through the stack (top of list = front).
   for(let li=S.layers.length-1; li>=0; li--){
     if(S.layers[li].kind==='light') continue;      // composited after the stack
@@ -4552,7 +4784,9 @@ function drawLayers(g){
     else if(L.blend==='screen') g.globalCompositeOperation='screen';
     else if(L.blend==='overlay') g.globalCompositeOperation='overlay';
     else if(L.blend==='darken') g.globalCompositeOperation='darken';
-    if(L.filter && L.filter!=='none') g.filter=LAYER_FILTERS[L.filter]||'none';
+    const layerFilter = (L.filter && L.filter!=='none') ? (LAYER_FILTERS[L.filter]||'') : '';
+    const comboFilter = [layerFilter, rFilter].filter(Boolean).join(' ');
+    if(comboFilter) g.filter = comboFilter;
     drawLayerKind(g,L.kind,L.id);
     // Rivers are water, not routes. They belong to the Water layer — the same
     // place as the Land− that carves them — but they have to sit on top of the
@@ -4574,7 +4808,15 @@ function drawLayers(g){
     if(shadeC){ g.globalCompositeOperation='multiply'; g.drawImage(shadeC,0,0); }
     g.restore();
   }
-  drawAgedOverlay(g);
+  drawRenderModeOverlay(g, rMode);
+  if(rMode === 'ink'){
+    g.save();
+    g.filter = 'grayscale(1)';
+    drawAgedOverlay(g);
+    g.restore();
+  } else {
+    drawAgedOverlay(g);
+  }
 }
 /* Rivers ride on the Water layer but are drawn above the land it sits under,
    so they get their own pass instead of a slot in the layer loop. */
@@ -4776,6 +5018,25 @@ function drawLayerKind(g, kind, layerId){
       }
       g.restore();
     });
+    // Pinned travel routes (from Ruler M -> Pin route): dashed journey line + waypoints
+    (S.routes || []).forEach(rt => {
+      if(rt.visible === false || !rt.points || rt.points.length < 2) return;
+      g.save();
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      g.beginPath();
+      rt.points.forEach((pt, idx) => idx ? g.lineTo(pt[0], pt[1]) : g.moveTo(pt[0], pt[1]));
+      g.strokeStyle = 'rgba(242,227,208,.78)'; g.lineWidth = 6; g.setLineDash([]); g.stroke();
+      g.strokeStyle = rt.color || '#9c3d12'; g.lineWidth = 3;
+      g.setLineDash(Array.isArray(rt.dash) ? rt.dash : [10, 6]); g.stroke();
+      g.setLineDash([]);
+      rt.points.forEach((pt, idx) => {
+        const end = (idx === 0 || idx === rt.points.length - 1);
+        g.beginPath(); g.arc(pt[0], pt[1], end ? 5.5 : 3.5, 0, Math.PI * 2);
+        g.fillStyle = end ? (rt.color || '#9c3d12') : '#f2e3d0'; g.fill();
+        g.lineWidth = 1.6; g.strokeStyle = end ? '#f2e3d0' : (rt.color || '#9c3d12'); g.stroke();
+      });
+      g.restore();
+    });
     return;
   }
   if(kind==='objects'){
@@ -4808,6 +5069,29 @@ function drawLayerKind(g, kind, layerId){
     return;
   }
   if(kind==='labels'){
+    // Pinned route travel-time cartouches sit above stamps so mountains never hide them
+    (S.routes || []).forEach(rt => {
+      if(rt.visible === false || !rt.points || rt.points.length < 2) return;
+      g.save();
+      const midIdx = Math.floor((rt.points.length - 1) / 2);
+      const a = rt.points[midIdx], b = rt.points[Math.min(midIdx + 1, rt.points.length - 1)];
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 - 14;
+      const modeLbl = (typeof t === 'function' && T && T['route.mode.' + (rt.mode || 'horse')])
+        ? t('route.mode.' + (rt.mode || 'horse')) : (rt.mode || 'Horse');
+      const badgeTxt = `${modeLbl} · ${rt.daysLabel || rt.distLabel || ''}`.trim();
+      g.font = '700 13px Georgia, serif';
+      const tw = g.measureText(badgeTxt).width;
+      const bw = tw + 16, bh = 22;
+      g.fillStyle = 'rgba(242,227,208,.94)';
+      g.strokeStyle = rt.color || '#7c3908';
+      g.lineWidth = 1.4;
+      g.fillRect(mx - bw / 2, my - bh / 2, bw, bh);
+      g.strokeRect(mx - bw / 2, my - bh / 2, bw, bh);
+      g.fillStyle = '#241a10';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(badgeTxt, mx, my + 0.5);
+      g.restore();
+    });
     S.texts.forEach((t,i)=>{
       g.save();
       g.font = `700 ${t.size}px ${t.font}`;
@@ -5982,7 +6266,7 @@ function generateWorld(seed, opts){
   }
   rng = mulberry32(seed||Math.floor(Math.random()*1e9));
   landCtx.clearRect(0,0,W,H); terrainCtx.clearRect(0,0,W,H);
-  S.objects=[]; S.texts=[]; S.paths=[]; S.lines=[]; S.shapes=[];
+  S.objects=[]; S.texts=[]; S.paths=[]; S.lines=[]; S.shapes=[]; S.routes=[];
   // Land comes from a height field, the same way the Living World builds it.
   //
   // Drawing a shape and calling that the coast is what made earlier maps look
@@ -7036,6 +7320,39 @@ function renderOverlay(){
       og.restore();
     }
     if(typeof updateMeasureHud === 'function') updateMeasureHud();
+  }
+
+  // 4. Lore Atlas pin indicators (visible on overlay when Lore tab is open; never exported)
+  if(typeof PaneUI !== 'undefined' && PaneUI.tab === 'lore' && Array.isArray(S.lore) && S.lore.length){
+    og.save();
+    S.lore.forEach(entry => {
+      if(!isFinite(entry.x) || !isFinite(entry.y)) return;
+      const active = entry.id === S.selectedLore;
+      const r = (active ? 10 : 6.5) / sc;
+      og.beginPath();
+      og.arc(entry.x, entry.y, r, 0, Math.PI * 2);
+      og.fillStyle = active ? '#dd8600' : 'rgba(40,59,71,.88)';
+      og.fill();
+      og.lineWidth = (active ? 2.5 : 1.6) / sc;
+      og.strokeStyle = active ? '#fff8e6' : '#dd8600';
+      og.stroke();
+      if(active && entry.title){
+        const fs = Math.round(12 / sc);
+        og.font = `700 ${fs}px Georgia, serif`;
+        const tw = og.measureText(entry.title).width;
+        const bw = tw + 14 / sc, bh = fs + 8 / sc;
+        const by = entry.y - r - bh - 4 / sc;
+        og.fillStyle = '#283b47';
+        og.strokeStyle = '#dd8600';
+        og.lineWidth = 1.4 / sc;
+        og.fillRect(entry.x - bw / 2, by, bw, bh);
+        og.strokeRect(entry.x - bw / 2, by, bw, bh);
+        og.fillStyle = '#f2e3d0';
+        og.textAlign = 'center'; og.textBaseline = 'middle';
+        og.fillText(entry.title, entry.x, by + bh / 2);
+      }
+    });
+    og.restore();
   }
 }
 
@@ -8106,7 +8423,9 @@ function historyStats(){
 }
 function _statePayload(){
   return {
-    objects: S.objects, texts: S.texts, paths: S.paths, lines: S.lines, shapes: S.shapes, style: S.style,
+    objects: S.objects, texts: S.texts, paths: S.paths, lines: S.lines, shapes: S.shapes,
+    lore: S.lore || [], routes: S.routes || [],
+    style: S.style, renderMode: S.renderMode || 'vivid',
     // The colour in the hand. It was never saved: reopening a map put the brush
     // back on grass even if you had been painting lava. With a custom colour it
     // would be worse — the colour would be gone and nothing would say so.
@@ -8233,6 +8552,13 @@ function restore(snap){
   if(needShade) loadLayer('shade', shadeCtx, pix.shade, false);
 
   S.objects = d.objects; S.texts = d.texts; S.paths = d.paths; S.lines = d.lines || []; S.shapes = d.shapes || []; S.style = d.style;
+  S.lore = Array.isArray(d.lore) ? d.lore : [];
+  S.routes = Array.isArray(d.routes) ? d.routes : [];
+  S.renderMode = (typeof d.renderMode === 'string' && typeof RENDER_MODES !== 'undefined' && RENDER_MODES[d.renderMode]) ? d.renderMode : 'vivid';
+  const rmEl = document.getElementById('renderModeSelect');
+  if(rmEl) rmEl.value = S.renderMode;
+  if(S.selectedLore && !S.lore.some(e => e.id === S.selectedLore)) S.selectedLore = S.lore[0] ? S.lore[0].id : null;
+  if(typeof buildLorePanel === 'function') buildLorePanel();
   // Maps saved before objects had ids carry none, and two objects sharing an id
   // is worse than none: `objById` would return the wrong stamp and the panel
   // would edit it. Fill what is missing, and push `nextObjId` past the highest
@@ -8537,11 +8863,15 @@ function paneSetTab(name){
   document.querySelectorAll('.pane-tab').forEach(b=>b.classList.toggle('active', b.dataset.pane===name));
   document.getElementById('pane-tool').hidden = name!=='tool';
   document.getElementById('pane-map').hidden  = name!=='map';
+  const lp = document.getElementById('pane-lore');
+  if(lp) lp.hidden = name!=='lore';
   document.getElementById('pane-scene').hidden= name!=='scene';
   // The Map tab holds the object list, and it is built from S.objects — a list
   // that is only correct if it is rebuilt when the tab is opened, because a
   // stamp can be placed from the canvas while another tab is showing.
   if(name==='map' && typeof buildObjectPanel==='function') buildObjectPanel();
+  if(name==='lore' && typeof buildLorePanel==='function') buildLorePanel();
+  if(typeof renderOverlay==='function') renderOverlay();
 }
 
 function paneFollowTool(tool){
@@ -8976,7 +9306,7 @@ document.getElementById('fitBtn').onclick=fitView;
   if(mx) mx.onclick = ()=>setMeasureMode(false);
 }
 document.getElementById('randomBtn').onclick=()=>generateWorld();
-document.getElementById('clearBtn').onclick=()=>{ if(confirm(t('dialog.clear_map'))){landCtx.clearRect(0,0,W,H);terrainCtx.clearRect(0,0,W,H);S.objects=[];S.texts=[];S.paths=[];S.lines=[];S.shapes=[];landDataCache=null;lightCtx.clearRect(0,0,W,H);shadeCtx.clearRect(0,0,W,H);if(typeof markPixelsDirty==='function') markPixelsDirty('all');render();pushHistory();toast(t('toast.k.map_cleared'))} };
+document.getElementById('clearBtn').onclick=()=>{ if(confirm(t('dialog.clear_map'))){landCtx.clearRect(0,0,W,H);terrainCtx.clearRect(0,0,W,H);S.objects=[];S.texts=[];S.paths=[];S.lines=[];S.shapes=[];S.lore=[];S.routes=[];S.selectedLore=null;landDataCache=null;lightCtx.clearRect(0,0,W,H);shadeCtx.clearRect(0,0,W,H);if(typeof markPixelsDirty==='function') markPixelsDirty('all');if(typeof buildLorePanel==='function') buildLorePanel();render();pushHistory();toast(t('toast.k.map_cleared'))} };
 document.getElementById('backBtn').onclick=()=>{setMeasureMode(false);setZenMode(false);document.getElementById('editor').hidden=true;document.getElementById('dashboard').style.display='flex'; buildDashboard();};
 // The Scale slider promised a placed stamp's size and delivered nothing visible:
 // it wrote S.objects[i].size, but `render()` is the *editor* render and reads the
@@ -9605,18 +9935,6 @@ document.addEventListener('DOMContentLoaded', () => {
     pickTerrain(CUSTOM_PREFIX + e.target.value);
   });
 });
-function buildStampGrid(){
-  const el=document.getElementById('stampGrid'); if(!el) return; el.innerHTML='';
-  STAMPS.forEach(st=>{
-    const d=document.createElement('div'); d.className='stamp-item'+(st.id===S.stamp?' active':'');
-    const c=makeCanvas(88,88), g=c.getContext('2d');
-    g.translate(44,44); st.draw(g,52);
-    d.appendChild(c);
-    const lab=document.createElement('div'); lab.textContent=st.name; d.appendChild(lab);
-    d.onclick=()=>{S.stamp=st.id;buildStampGrid();buildSpriteGrid();setTool('stamp')};
-    el.appendChild(d);
-  });
-}
 function spriteCategories(){
   const cats=[...new Set(Object.values(SPRITE_META).map(m=>m.cat))].sort();
   return ['All', ...cats];
@@ -9760,7 +10078,7 @@ function gridKey(e, el){
 }
 function pickStamp(fullId){
   S.stamp=fullId;
-  buildStampGrid(); buildSpriteGrid(); setTool('stamp');
+  buildSpriteGrid(); setTool('stamp');
   // a fresh pick is not yet "used": it enters recents when it lands on the map
 }
 function rememberStamp(fullId, size, band, at){
@@ -10288,6 +10606,536 @@ document.getElementById('autosaveDiscardBtn').onclick = () => {
 // Ctrl/Cmd+S keeps working as the explicit save, and also clears the doubt
 // about whether the draft is current.
 
+/* RealmForge — lore, pinned routes & Gazetteer export
+   Interconnected Atlas Wiki cards (public lore + GM secrets + @mentions),
+   persistent travel routes pinned from the Ruler (M), and Markdown Gazetteer export.
+   Spliced into index.html by tools/build.py; do not edit the built file. */
+
+let nextLoreId = 1;
+let nextRouteId = 1;
+
+const LORE_CATS = ['location', 'realm', 'city', 'landmark', 'faction', 'character', 'mystery'];
+
+function loreNewId(){
+  let max = nextLoreId - 1;
+  (S.lore || []).forEach(e => {
+    const n = Number(String(e.id || '').replace(/\D+/g, ''));
+    if(isFinite(n) && n > max) max = n;
+  });
+  nextLoreId = max + 2;
+  return 'lore-' + (max + 1);
+}
+
+function routeNewId(){
+  let max = nextRouteId - 1;
+  (S.routes || []).forEach(r => {
+    const n = Number(String(r.id || '').replace(/\D+/g, ''));
+    if(isFinite(n) && n > max) max = n;
+  });
+  nextRouteId = max + 2;
+  return 'route-' + (max + 1);
+}
+
+function loreCatLabel(cat){
+  const key = 'lore.cat.' + (cat || 'location');
+  return (typeof t === 'function' && T && T[key]) ? t(key) : (cat || 'location');
+}
+
+function loreById(id){
+  return (S.lore || []).find(e => e.id === id) || null;
+}
+
+function loreSelectedMapTarget(){
+  if(S.selected != null && S.objects[S.selected]){
+    const o = S.objects[S.selected];
+    return {
+      kind: 'stamp',
+      objId: o.id,
+      title: objName(o),
+      x: Math.round(o.x),
+      y: Math.round(o.y)
+    };
+  }
+  if(S.selectedText != null && S.texts[S.selectedText]){
+    const tx = S.texts[S.selectedText];
+    return {
+      kind: 'text',
+      title: tx.text || 'Place',
+      x: Math.round(tx.x),
+      y: Math.round(tx.y)
+    };
+  }
+  return null;
+}
+
+function focusMapPoint(x, y){
+  if(!isFinite(x) || !isFinite(y) || !wrap) return;
+  const sc = Math.max(1.0, S.view.scale || 1);
+  S.view.scale = sc;
+  S.view.panX = wrap.clientWidth / 2 - x * sc;
+  S.view.panY = wrap.clientHeight / 2 - y * sc;
+  if(typeof applyView === 'function') applyView();
+  if(typeof render === 'function') render();
+}
+
+function extractLoreMentions(entry){
+  if(!entry) return [];
+  const text = (entry.publicText || '') + '\n' + (entry.secretText || '');
+  const found = [];
+  const seen = new Set();
+  const list = S.lore || [];
+  for(const other of list){
+    if(!other || other.id === entry.id || !other.title) continue;
+    const needle = '@' + other.title.toLowerCase();
+    if(text.toLowerCase().includes(needle) && !seen.has(other.id)){
+      seen.add(other.id);
+      found.push(other);
+    }
+  }
+  return found;
+}
+
+function syncLoreEditor(){
+  const box = document.getElementById('loreEditor');
+  const emptyNote = document.getElementById('loreEditorEmpty');
+  if(!box) return;
+  const entry = loreById(S.selectedLore);
+  if(!entry){
+    box.hidden = true;
+    if(emptyNote) emptyNote.hidden = false;
+    return;
+  }
+  box.hidden = false;
+  if(emptyNote) emptyNote.hidden = true;
+  const ti = document.getElementById('loreTitle');
+  const ca = document.getElementById('loreCat');
+  const tg = document.getElementById('loreTags');
+  const pu = document.getElementById('lorePublic');
+  const se = document.getElementById('loreSecret');
+  const ln = document.getElementById('loreLinkNote');
+  const fc = document.getElementById('loreCenterBtn');
+  if(ti && ti !== document.activeElement) ti.value = entry.title || '';
+  if(ca) ca.value = LORE_CATS.includes(entry.cat) ? entry.cat : 'location';
+  if(tg && tg !== document.activeElement) tg.value = (entry.tags || []).join(', ');
+  if(pu && pu !== document.activeElement) pu.value = entry.publicText || '';
+  if(se && se !== document.activeElement) se.value = entry.secretText || '';
+  const hasPos = isFinite(entry.x) && isFinite(entry.y);
+  if(ln){
+    ln.textContent = hasPos
+      ? t('lore.linked_at', { x: Math.round(entry.x), y: Math.round(entry.y) })
+      : t('lore.unlinked');
+  }
+  if(fc) fc.disabled = !hasPos;
+
+  // Render @mention chips
+  const mWrap = document.getElementById('loreMentions');
+  if(mWrap){
+    const mentions = extractLoreMentions(entry);
+    mWrap.innerHTML = '';
+    if(mentions.length){
+      const lbl = document.createElement('span');
+      lbl.className = 'lore-mentions-lbl';
+      lbl.textContent = t('lore.mentions') + ':';
+      mWrap.appendChild(lbl);
+      mentions.forEach(m => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'lore-mention-chip';
+        b.textContent = '@' + m.title;
+        b.onclick = () => {
+          S.selectedLore = m.id;
+          buildLorePanel();
+          if(isFinite(m.x) && isFinite(m.y)) focusMapPoint(m.x, m.y);
+        };
+        mWrap.appendChild(b);
+      });
+      mWrap.hidden = false;
+    } else {
+      mWrap.hidden = true;
+    }
+  }
+}
+
+function buildLoreRoutesList(){
+  const el = document.getElementById('loreRoutesList');
+  const empty = document.getElementById('loreRoutesEmpty');
+  if(!el) return;
+  const routes = S.routes || [];
+  el.innerHTML = '';
+  if(empty) empty.hidden = routes.length > 0;
+  routes.forEach((rt, idx) => {
+    const row = document.createElement('div');
+    row.className = 'route-row';
+    const meta = document.createElement('div');
+    meta.className = 'route-meta';
+    const title = document.createElement('strong');
+    title.textContent = rt.name || (t('lore.route_default') + ' #' + (idx + 1));
+    const sub = document.createElement('span');
+    const modeLbl = t('route.mode.' + (rt.mode || 'horse'));
+    sub.textContent = `${modeLbl} · ${rt.distLabel || ''} (${rt.daysLabel || ''})`;
+    meta.appendChild(title);
+    meta.appendChild(sub);
+
+    const acts = document.createElement('div');
+    acts.className = 'route-acts';
+    const visBtn = document.createElement('button');
+    visBtn.type = 'button';
+    visBtn.className = 'btn btn-sm ghost';
+    visBtn.textContent = rt.visible === false ? t('lore.show') : t('lore.hide');
+    visBtn.onclick = () => {
+      rt.visible = rt.visible === false ? true : false;
+      buildLoreRoutesList();
+      render();
+      pushHistory();
+    };
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn btn-sm ghost';
+    delBtn.textContent = '×';
+    delBtn.setAttribute('aria-label', t('lore.delete_route'));
+    delBtn.onclick = () => {
+      S.routes.splice(idx, 1);
+      buildLoreRoutesList();
+      render();
+      pushHistory();
+    };
+    acts.appendChild(visBtn);
+    acts.appendChild(delBtn);
+    row.appendChild(meta);
+    row.appendChild(acts);
+    el.appendChild(row);
+  });
+}
+
+function buildLorePanel(){
+  const listEl = document.getElementById('loreList');
+  const emptyEl = document.getElementById('loreListEmpty');
+  const countEl = document.getElementById('loreCount');
+  if(!listEl) return;
+  const q = (document.getElementById('loreSearch')?.value || '').trim().toLowerCase();
+  const cat = document.getElementById('loreCatFilter')?.value || 'all';
+  const all = S.lore || [];
+  if(countEl) countEl.textContent = all.length ? `(${all.length})` : '';
+
+  const filtered = all.filter(e => {
+    if(cat !== 'all' && e.cat !== cat) return false;
+    if(q){
+      const hay = ((e.title || '') + ' ' + (e.tags || []).join(' ') + ' ' + (e.publicText || '')).toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  listEl.innerHTML = '';
+  if(emptyEl){
+    emptyEl.hidden = filtered.length > 0;
+    emptyEl.textContent = all.length ? t('lore.no_matches') : t('lore.empty');
+  }
+  filtered.forEach(entry => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'lore-row' + (S.selectedLore === entry.id ? ' active' : '');
+    const left = document.createElement('span');
+    left.className = 'lore-row-main';
+    const ttl = document.createElement('strong');
+    ttl.textContent = entry.title || t('lore.untitled');
+    const sub = document.createElement('span');
+    sub.className = 'lore-row-sub';
+    const tagsTxt = (entry.tags && entry.tags.length) ? (' · ' + entry.tags.slice(0, 2).join(', ')) : '';
+    sub.textContent = loreCatLabel(entry.cat) + tagsTxt;
+    left.appendChild(ttl);
+    left.appendChild(sub);
+
+    const badge = document.createElement('span');
+    badge.className = 'lore-row-badge';
+    badge.textContent = entry.secretText ? '🔒' : (isFinite(entry.x) ? '◎' : '');
+    btn.appendChild(left);
+    btn.appendChild(badge);
+    btn.onclick = () => {
+      S.selectedLore = entry.id;
+      buildLorePanel();
+      if(isFinite(entry.x) && isFinite(entry.y)) focusMapPoint(entry.x, entry.y);
+    };
+    listEl.appendChild(btn);
+  });
+
+  syncLoreEditor();
+  buildLoreRoutesList();
+}
+
+function createLoreEntry(opts){
+  const o = opts || {};
+  const target = !o.skipSelection ? loreSelectedMapTarget() : null;
+  const entry = {
+    id: loreNewId(),
+    title: o.title || (target ? target.title : t('lore.new_default_title')),
+    cat: o.cat || (target && target.kind === 'text' ? 'realm' : 'location'),
+    tags: Array.isArray(o.tags) ? o.tags.slice() : [],
+    publicText: o.publicText || '',
+    secretText: o.secretText || '',
+    x: isFinite(o.x) ? o.x : (target ? target.x : null),
+    y: isFinite(o.y) ? o.y : (target ? target.y : null),
+    objId: o.objId != null ? o.objId : (target && target.objId != null ? target.objId : null)
+  };
+  S.lore = S.lore || [];
+  S.lore.unshift(entry);
+  S.selectedLore = entry.id;
+  buildLorePanel();
+  if(!o.silent){
+    pushHistory();
+    renderOverlay();
+  }
+  return entry;
+}
+
+function pinCurrentMeasureRoute(){
+  const pts = (S.measurePts || []).slice();
+  if(pts.length < 2){
+    toast(t('toast.k.route_need_two_points'));
+    return null;
+  }
+  const modeSel = document.getElementById('measureMode');
+  const mode = (modeSel && ROUTE_MODES[modeSel.value]) ? modeSel.value : 'horse';
+  const cfg = ROUTE_MODES[mode];
+  const info = typeof measureDistanceInfo === 'function' ? measureDistanceInfo() : null;
+  const span = Math.max(10, Number(S.scaleWidth) || 1000);
+  const unitKey = S.scaleUnit || 'mi';
+  const unitLbl = t('measure.unit.' + unitKey);
+  let totalPx = 0;
+  for(let i = 1; i < pts.length; i++) totalPx += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  const dist = totalPx / W * span;
+  const distMi = unitKey === 'km' ? dist * 0.621371 : (unitKey === 'leagues' ? dist * 3 : dist);
+  const days = distMi / cfg.miPerDay;
+  const fmt = d => d < 1
+    ? t('measure.hours', { n: Math.max(1, Math.round(d * 24)) })
+    : t('measure.days', { n: d >= 10 ? Math.round(d) : d.toFixed(1) });
+  const distTxt = (dist >= 100 ? Math.round(dist) : dist.toFixed(1)) + ' ' + unitLbl;
+
+  S.routes = S.routes || [];
+  const rt = {
+    id: routeNewId(),
+    name: t('lore.route_default') + ' #' + (S.routes.length + 1),
+    mode,
+    color: cfg.color,
+    dash: cfg.dash.slice(),
+    points: pts.map(p => [Math.round(p.x), Math.round(p.y)]),
+    distLabel: distTxt,
+    daysLabel: fmt(days),
+    visible: true
+  };
+  S.routes.push(rt);
+  S.measurePts = [];
+  S.measureLocked = false;
+  if(typeof updateMeasureHud === 'function') updateMeasureHud();
+  render();
+  if(typeof renderOverlay === 'function') renderOverlay();
+  buildLoreRoutesList();
+  pushHistory();
+  toast(t('toast.k.route_pinned', { dist: distTxt, days: rt.daysLabel }));
+  return rt;
+}
+
+function buildGazetteerMarkdown(includeSecrets){
+  const mapName = (document.getElementById('mapName')?.value || t('editor.untilerealm')).trim();
+  const unitLbl = t('measure.unit.' + (S.scaleUnit || 'mi'));
+  const lines = [];
+  lines.push(`# ${mapName} — Gazetteer`);
+  lines.push('');
+  lines.push(`- **Scale:** ${S.scaleWidth || 1000} ${unitLbl}`);
+  lines.push(`- **Style:** ${S.style || 'fantasy'} · **Look:** ${S.renderMode || 'vivid'}`);
+  lines.push(`- **Lore entries:** ${(S.lore || []).length} · **Routes:** ${(S.routes || []).length} · **Labels:** ${(S.texts || []).length}`);
+  lines.push('');
+
+  const byCat = {};
+  (S.lore || []).forEach(e => {
+    const c = e.cat || 'location';
+    if(!byCat[c]) byCat[c] = [];
+    byCat[c].push(e);
+  });
+  Object.keys(byCat).forEach(cat => {
+    lines.push(`## ${loreCatLabel(cat)}`);
+    lines.push('');
+    byCat[cat].forEach(e => {
+      lines.push(`### ${e.title || t('lore.untitled')}`);
+      const meta = [];
+      if(e.tags && e.tags.length) meta.push(`Tags: ${e.tags.join(', ')}`);
+      if(isFinite(e.x) && isFinite(e.y)) meta.push(`Coords: (${Math.round(e.x)}, ${Math.round(e.y)})`);
+      if(meta.length) lines.push(`*${meta.join(' · ')}*`);
+      lines.push('');
+      if(e.publicText) { lines.push(e.publicText.trim()); lines.push(''); }
+      if(includeSecrets && e.secretText){
+        lines.push(`> **${t('lore.secret_label')}:** ${e.secretText.trim()}`);
+        lines.push('');
+      }
+    });
+  });
+
+  if((S.routes || []).length){
+    lines.push(`## ${t('lore.routes_heading')}`);
+    lines.push('');
+    S.routes.forEach(rt => {
+      lines.push(`- **${rt.name}** (${t('route.mode.' + (rt.mode || 'horse'))}) — ${rt.distLabel} · ${rt.daysLabel}`);
+    });
+    lines.push('');
+  }
+
+  if((S.texts || []).length){
+    lines.push(`## ${t('lore.toponyms_heading')}`);
+    lines.push('');
+    S.texts.forEach(tx => {
+      lines.push(`- ${tx.text} *(${Math.round(tx.x)}, ${Math.round(tx.y)})*`);
+    });
+    lines.push('');
+  }
+  return lines.join('\n');
+}
+
+function exportGazetteerMarkdown(){
+  const incSec = !!document.getElementById('gazIncludeSecrets')?.checked;
+  const md = buildGazetteerMarkdown(incSec);
+  const slug = ((document.getElementById('mapName')?.value || 'realmforge').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'realmforge');
+  const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${slug}-gazetteer.md`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  toast(t('toast.k.gazetteer_exported'));
+  return md;
+}
+
+function seedLoreFromLivingWorld(lw, gw, gh){
+  if(!lw) return;
+  S.lore = [];
+  S.selectedLore = null;
+  (lw.realms || []).forEach(rm => {
+    const cul = lw.cultures && lw.cultures[rm.id];
+    const cap = cul && cul.capital;
+    const capName = cap ? cap.name : '';
+    const trait = cul && cul.trait ? cul.trait : '';
+    const towns = (lw.settlements || []).filter(s => s.realm === rm.id).length;
+    const pub = capName
+      ? t('lore.lw_realm_desc', { cap: capName, trait: trait || '—', count: towns })
+      : '';
+    S.lore.push({
+      id: loreNewId(),
+      title: rm.name,
+      cat: 'realm',
+      tags: trait ? [trait] : [],
+      publicText: pub,
+      secretText: '',
+      x: cap ? Math.round(cap.x / gw * W) : null,
+      y: cap ? Math.round(cap.y / gh * H) : null,
+      objId: null
+    });
+  });
+  (lw.settlements || []).filter(s => s.type === 'capital' || s.type === 'city').forEach(st => {
+    const rm = (lw.realms || [])[st.realm];
+    const pub = rm ? t('lore.lw_city_desc', { realm: '@' + rm.name, type: st.type }) : '';
+    S.lore.push({
+      id: loreNewId(),
+      title: st.name,
+      cat: 'city',
+      tags: [st.type],
+      publicText: pub,
+      secretText: '',
+      x: Math.round(st.x / gw * W),
+      y: Math.round(st.y / gh * H),
+      objId: null
+    });
+  });
+  if(S.lore.length) S.selectedLore = S.lore[0].id;
+  buildLorePanel();
+}
+
+// Wire Lore panel & renderMode UI controls once DOM is available
+if(HAS_DOM){
+  const commitLoreField = (fn) => {
+    const entry = loreById(S.selectedLore);
+    if(!entry) return;
+    fn(entry);
+    buildLorePanel();
+    renderOverlay();
+  };
+  const loreAdd = document.getElementById('loreAddBtn');
+  if(loreAdd) loreAdd.addEventListener('click', () => createLoreEntry());
+
+  const loreSearch = document.getElementById('loreSearch');
+  if(loreSearch) loreSearch.addEventListener('input', buildLorePanel);
+
+  const loreCatFilter = document.getElementById('loreCatFilter');
+  if(loreCatFilter) loreCatFilter.addEventListener('change', buildLorePanel);
+
+  const loreTitle = document.getElementById('loreTitle');
+  if(loreTitle){
+    loreTitle.addEventListener('input', e => commitLoreField(en => { en.title = e.target.value; }));
+    loreTitle.addEventListener('change', () => pushHistory());
+    loreTitle.addEventListener('keydown', e => e.stopPropagation());
+  }
+  const loreCat = document.getElementById('loreCat');
+  if(loreCat) loreCat.addEventListener('change', e => { commitLoreField(en => { en.cat = e.target.value; }); pushHistory(); });
+
+  const loreTags = document.getElementById('loreTags');
+  if(loreTags){
+    loreTags.addEventListener('input', e => commitLoreField(en => {
+      en.tags = e.target.value.split(',').map(x => x.trim()).filter(Boolean);
+    }));
+    loreTags.addEventListener('change', () => pushHistory());
+    loreTags.addEventListener('keydown', e => e.stopPropagation());
+  }
+  const lorePublic = document.getElementById('lorePublic');
+  if(lorePublic){
+    lorePublic.addEventListener('input', e => commitLoreField(en => { en.publicText = e.target.value; }));
+    lorePublic.addEventListener('change', () => pushHistory());
+    lorePublic.addEventListener('keydown', e => e.stopPropagation());
+  }
+  const loreSecret = document.getElementById('loreSecret');
+  if(loreSecret){
+    loreSecret.addEventListener('input', e => commitLoreField(en => { en.secretText = e.target.value; }));
+    loreSecret.addEventListener('change', () => pushHistory());
+    loreSecret.addEventListener('keydown', e => e.stopPropagation());
+  }
+  const loreCenter = document.getElementById('loreCenterBtn');
+  if(loreCenter) loreCenter.addEventListener('click', () => {
+    const en = loreById(S.selectedLore);
+    if(en && isFinite(en.x) && isFinite(en.y)) focusMapPoint(en.x, en.y);
+  });
+  const lorePinSel = document.getElementById('lorePinSelBtn');
+  if(lorePinSel) lorePinSel.addEventListener('click', () => {
+    const en = loreById(S.selectedLore);
+    const target = loreSelectedMapTarget();
+    if(!en) return;
+    if(!target){ toast(t('toast.k.lore_select_element')); return; }
+    en.x = target.x; en.y = target.y; en.objId = target.objId || null;
+    buildLorePanel();
+    renderOverlay();
+    pushHistory();
+    toast(t('toast.k.lore_linked'));
+  });
+  const loreDel = document.getElementById('loreDelBtn');
+  if(loreDel) loreDel.addEventListener('click', () => {
+    if(!S.selectedLore) return;
+    S.lore = (S.lore || []).filter(e => e.id !== S.selectedLore);
+    S.selectedLore = S.lore[0] ? S.lore[0].id : null;
+    buildLorePanel();
+    renderOverlay();
+    pushHistory();
+  });
+  const gazBtn = document.getElementById('exportGazetteerBtn');
+  if(gazBtn) gazBtn.addEventListener('click', exportGazetteerMarkdown);
+
+  const pinBtn = document.getElementById('measurePinBtn');
+  if(pinBtn) pinBtn.addEventListener('click', pinCurrentMeasureRoute);
+
+  const rmSel = document.getElementById('renderModeSelect');
+  if(rmSel) rmSel.addEventListener('change', e => {
+    const m = RENDER_MODES[e.target.value] ? e.target.value : 'vivid';
+    S.renderMode = m;
+    render();
+    pushHistory();
+  });
+}
+
 /* RealmForge — world
    Dashboard thumbnails and the in-app self-test.
    Spliced into index.html by tools/build.py; do not edit the built file. */
@@ -10315,52 +11163,12 @@ const STYLE_CARDS=[
    on both returns. Measured: one plate costs ~860 ms, so the cache alone turned
    a 5 s return into 157 ms. */
 const plateCache = new Map();       // style:seed -> canvas ready to draw
-const plateJobs = new Map();        // style:seed -> promise of a canvas
+let plateImgPending = 0;
 function thumbFor(style, seed){
-  const key = style + ':' + seed;
-  return plateCache.get(key) || null;
+  return plateCache.get(style + ':' + seed) || null;
 }
-function bakeThumb(style, seed){
-  const prevStyle=S.style;
-  S.style=style; S.silent=true;
-  generateWorld(seed,{silent:true,_plate:true});
-  const cv=makeCanvas(420,260), g=cv.getContext('2d');
-  render(g,420,260);
-  S.style=prevStyle; S.silent=false;
-  ageThumb(cv, seed);
-  return cv;
-}
-/* The main-thread half of the plate worker (see src/plates.js). It receives raw
-   pixels instead of canvases because a worker cannot transfer a canvas, rebuilds
-   the two masks the renderer reads, draws, ages, and caches. */
-function thumbFromPayload(p){
-  const prevW=W, prevH=H, prevRatio=MAP_RATIO, prevStyle=S.style, prevSilent=S.silent;
-  const live = { objects:S.objects, texts:S.texts, paths:S.paths, lines:S.lines, shapes:S.shapes };
-  W=p.w; H=p.h; MAP_RATIO=p.ratio; S.style=p.style; S.silent=true;
-  S.objects = p.objects || []; S.texts = p.texts || []; S.paths = p.paths || [];
-  S.lines = []; S.shapes = [];
-  const pw = p.objW || 420, ph = p.objH || 260;
-  const cv = makeCanvas(pw, ph), g = cv.getContext('2d');
-  const img = g.createImageData(pw, ph);
-  img.data.set(new Uint8ClampedArray(p.base));
-  g.putImageData(img, 0, 0);
-  g.save();
-  g.setTransform(pw / W, 0, 0, ph / H, 0, 0);
-  drawLayerKind(g, 'paths');
-  ['stampGround','stampHeraldry','stampProps','stampDetail','stampOverlay'].forEach(id => drawLayerKind(g, 'objects', id));
-  drawLayerKind(g, 'labels');
-  if (typeof drawChartCartography === 'function') drawChartCartography(g);
-  if (typeof drawFrame === 'function') drawFrame(g);
-  g.restore();
-  ageThumb(cv, p.seed);
-  S.objects=live.objects; S.texts=live.texts; S.paths=live.paths;
-  S.lines=live.lines; S.shapes=live.shapes;
-  W=prevW; H=prevH; MAP_RATIO=prevRatio; S.style=prevStyle; S.silent=prevSilent;
-  return cv;
-}
-/* Ageing the print is presentation, not geography: it stains the sheet, darkens
-   the corners and takes the edges off so the plate reads as a chart that has
-   been on a table, not a flat rectangle. */
+/* Ageing the print is presentation, not geography: used by tools/make_plates.py
+   when baking the six static showcase plates. */
 function ageThumb(cv, seed){
   const w=cv.width, h=cv.height, g=cv.getContext('2d');
   g.save();
@@ -10381,8 +11189,6 @@ function ageThumb(cv, seed){
   g.restore();
   g.save();
   g.globalCompositeOperation='destination-out';
-  // half a pixel over each edge: a fractional height leaves the last row of the
-  // canvas untouched and the plate keeps a hard 1px frame on top and bottom
   for(let x=0;x<w;x++){
     const t=1.5+seedR()*2.5;
     g.fillRect(x,0,1,t); g.fillRect(x,Math.floor(h-t),1,Math.ceil(t)+1);
@@ -10393,194 +11199,39 @@ function ageThumb(cv, seed){
   }
   g.restore();
 }
-/* The home used to generate nine worlds before it could let you scroll: six
-   style plates and three "example worlds". Measured, a world costs about 885 ms
-   of main-thread work, so first paint arrived 7.6 s after the response — the
-   page was never slow to download, it was slow to stop computing. The gallery is
-   gone (the six styles already are the gallery), and the six remaining plates
-   are drawn lazily, one at a time, only when their row comes near the viewport.
-   A card that has not been drawn yet shows its number on bare water, so the
-   layout never jumps. */
-const plateQueue = [];
-// Set once, when the worker turns out to be unavailable (no http server, or a
-// worker that threw). Every plate then bakes on the main thread, as it used to.
-let plateWorkerBroken = false;
-/* Baking a plate means generating a world with the editor's own mutable state.
-   The plates run after buildDashboard(), so the blank reset has to run when the
-   plate queue empties — that is the only place that knows when the last world has
-   been drawn. Without it the editor opened on whatever the last thumbnail
-   happened to be; the six-plate home leaked its worlds into the editor once. */
 function resetToBlankMap(){
   if (typeof landCtx === 'undefined' || !landCtx) return;
-  // The plates finish in the background. If a door is already open, this reset
-  // would wipe the map being drawn, so the *door* is responsible for cancelling
-  // the plates and resetting before it opens (see abandonPlates). This check is
-  // the belt to that braces.
   if (typeof document !== 'undefined' && document.getElementById('editor')
       && !document.getElementById('editor').hidden) return;
   landCtx.clearRect(0,0,W,H); terrainCtx.clearRect(0,0,W,H);
   if(typeof markPixelsDirty==='function') markPixelsDirty('all');
-  S.objects=[]; S.texts=[]; S.paths=[]; S.lines=[]; S.shapes=[];
+  S.objects=[]; S.texts=[]; S.paths=[]; S.lines=[]; S.shapes=[]; S.routes=[];
   S.selected=null; S.selectedText=null; S.selectedShape=null;
   landDataCache=null; S.history=[]; S.hIndex=-1;
   paintWater();
 }
-
-/* One worker bakes plates one at a time, ~1.4 s each, so the six cards filled in
-   over nine seconds. A second worker halves that without taking the main thread
-   back: the two run in parallel on other cores. Two is the cap on purpose — past
-   that the handover of three full-size buffers per plate costs more than the
-   extra worker buys on a laptop. */
-const platePool = [];          // [{ worker, busy }]
-let texturesRequested = false;
-let plateImgPending = 0;
-// Which plate each worker is currently baking, keyed by style:seed, so the reply
-// can be handed to the card that asked for it.
-const plateWaiters = new Map();   // style:seed -> [callback, ...]
-/* How much plate work is outstanding, for anything that has to wait for the
-   home INSTEAD OF GUESSING A TIMEOUT. Six plates cost ~1.5 s of generation each
-   on a 2-core box, so "wait 30 s" is a margin that shrinks to nothing the moment
-   anything else runs; a test that waits for `platesState().outstanding === 0`
-   waits for the condition itself. It is also what a progress indicator would
-   read. */
 function platesState(){
   const painted = [...document.querySelectorAll('#styleCards .card canvas')].length;
-  const busy = platePool.reduce((n, s) => n + (s.busy || 0), 0);
   return {
-    queued: plateQueue.length, busy, waiting: plateWaiters.size, imgPending: plateImgPending, painted,
+    queued: 0, busy: 0, waiting: 0, imgPending: plateImgPending, painted,
     total: STYLE_CARDS.length,
-    outstanding: plateQueue.length + plateWaiters.size + busy + plateImgPending,
-    /* 0..1, for a progress bar: the honest fraction is what has landed. */
+    outstanding: plateImgPending,
     progress: Math.min(1, painted / Math.max(1, STYLE_CARDS.length)),
   };
 }
 window.platesState = platesState;
-function platePoolStart(n){
-  while (platePool.length < n && !plateWorkerBroken){
-    let w = null;
-    try { w = new Worker('realmforge-plates.js', { type: 'module' }); }
-    catch (e){ plateWorkerBroken = true; break; }
-    const slot = { worker: w, busy: 0 };
-    w.onmessage = (ev) => {
-      const msg = ev.data || {};
-      if (msg.type === 'textures'){
-        // The worker's own terrain tiles, adopted as this page's. They are
-        // byte-identical to what getTexCanvas() would build here (same recipe,
-        // same seeds), and adopting them is what keeps the first plate from
-        // spending 2.5 s of main-thread time rebuilding eleven 1024 px tiles.
-        if (msg.tiles){
-          const entries = Object.entries(msg.tiles);
-          const step = () => {
-            const pair = entries.shift();
-            if (!pair) return;
-            const [k, t] = pair;
-            const cv = makeCanvas(t.w, t.w), g = cv.getContext('2d', READ_FAST);
-            const img = g.createImageData(t.w, t.w);
-            img.data.set(new Uint8ClampedArray(t.pixels));
-            g.putImageData(img, 0, 0);
-            texCanvasCache[k] = cv;
-            if (entries.length) setTimeout(step, 0);
-          };
-          step();
-        }
-        return;
-      }
-      slot.busy = Math.max(0, slot.busy - 1);
-      if (msg.type === 'plate'){
-        const key = msg.payload.style + ':' + msg.payload.seed;
-        // drawing happens here, where the sprite art lives; the worker only
-        // supplied the geography
-        const cv = thumbFromPayload(msg.payload);
-        plateCache.set(key, cv);
-        const waiting = plateWaiters.get(key) || [];
-        plateWaiters.delete(key);
-        waiting.forEach(fn => fn(cv));
-      } else if (msg.type === 'plate-failed'){
-        // a worker that cannot bake is a worker that should stop being asked; the
-        // remaining plates are generated on the main thread, as before
-        plateWorkerBroken = true;
-        plateWaiters.forEach(list => list.forEach(fn => fn(null)));
-        plateWaiters.clear();
-      }
-      if (plateQueue.length === 0 && plateWaiters.size === 0 && !texturesRequested && platePool.length) {
-        texturesRequested = true;
-        try { platePool[0].worker.postMessage({ type: 'textures' }); } catch (e) {}
-      }
-      drainPlates();
-    };
-    w.onerror = () => {
-      plateWorkerBroken = true;
-      plateWaiters.forEach(list => list.forEach(fn => fn(null)));
-      plateWaiters.clear();
-      drainPlates();
-    };
-    platePool.push(slot);
-  }
-  return platePool.length ? platePool : null;
-}
-/* Hand a plate to the least busy worker. Returns null when there is no worker at
-   all, which the caller treats as "bake it here". */
-function askWorker(style, seed, onDone){
-  if (plateWorkerBroken) return false;
-  if (location.protocol === 'file:'){ plateWorkerBroken = true; return false; }
-  // Start 1 worker for the first plate so it does not split CPU with a second
-  // worker building the same terrain tiles; expand to 2 workers once Plate 1 lands.
-  const pool = platePoolStart(plateCache.size > 0 ? 2 : 1);
-  if (!pool) return false;
-  const slot = pool.slice().sort((a,b) => a.busy - b.busy)[0];
-  const key = style + ':' + seed;
-  slot.busy++;
-  if (!plateWaiters.has(key)) plateWaiters.set(key, []);
-  plateWaiters.get(key).push((cv) => { onDone(cv); });
-  slot.worker.postMessage({ type: 'bake', style, seed, lang: typeof getLang === 'function' ? getLang() : 'en' });
-  return true;
-}
 function paintPlate(job, cv){
   job.art.innerHTML = `<span class="plate-no">${t('style.plate')} ${String(job.no).padStart(2,'0')}</span>`;
   job.art.prepend(cv);
 }
-function bakePlate(job){
-  /* A plate is a MAP drawn with stamps, and it is painted here on the main
-     thread — so this is the point where the deferred stamp art is needed. It is
-     asked for BEFORE bakeThumb, not after: the thumbnails across the home are
-     queued as the page drains, so by the time one reaches bakeThumb the sprites
-     (which load in parallel) are usually already decoded. Doing this inside
-     generateWorld() instead was wrong: the plate WORKER runs generateWorld in a
-     thread with no Image(), never draws a stamp, and must not ask the page for
-     art — that version made the home fetch all 52 images and put a 7 s task on
-     the main thread (plates suite: 10/12, first plate at 7499 ms). */
-  if(typeof ensureSpritesScheduled === 'function') ensureSpritesScheduled('bakePlate');
-  const key = job.style + ':' + job.seed;
-  const cached = plateCache.get(key);
-  if (cached){ paintPlate(job, cached); return; }
-  const run = () => {
-    if (typeof homeOnScreen === 'function' && !homeOnScreen()) return;
-    const cv = bakeThumb(job.style, job.seed);
-    plateCache.set(key, cv);
-    paintPlate(job, cv);
-  };
-  if (typeof ensureGeneratorStamps === 'function' && typeof GENERATOR_STAMPS !== 'undefined'
-      && GENERATOR_STAMPS.some(id => !(id in spriteImages))){
-    ensureGeneratorStamps().then(run);
-    return;
-  }
-  run();
-}
-/* Called by anything that opens the editor or the Living World. Any plate still
-   queued or in flight is dropped — its world would otherwise finish generating
-   after the door opened and reset the canvas underneath the person drawing. The
-   plates are cached, so a later visit reuses whatever was already baked. */
 function abandonPlates(){
-  plateQueue.length = 0;
-  plateWaiters.clear();          // no callback: a straggler paints nothing
-  platePool.forEach(slot => { slot.busy = 0; });
   resetToBlankMap();
 }
 function platePending(card, style, seed, no){
   /* Plates on the Home page are fixed, pre-baked showcase images generated by
      RealmForge (`tools/make_plates.py` -> `assets/plates/plate-<style>.jpg`).
-     No procedural generation, no Web Worker, and no legacy vector placers ever
-     run on the Home screen. Clicking any plate opens that exact seed in the editor. */
+     No procedural generation or Web Worker runs on Home. Clicking any plate
+     opens that exact seed in the editor. */
   if(!homeOnScreen()) return;
   const art = card.querySelector('.art');
   art.innerHTML = `<span class="plate-no">${t('style.plate')} ${String(no).padStart(2,'0')}</span>`;
@@ -10603,31 +11254,6 @@ function platePending(card, style, seed, no){
     plateImgPending = Math.max(0, plateImgPending - 1);
   };
   img.src = `assets/plates/plate-${style}.jpg`;
-}
-/* The queue is driven by messages now, not by a loop that waits: each free worker
-   takes the next plate, and its reply calls back into here for the one after.
-   When the queue empties and no worker is busy, the map is reset once. */
-function drainPlates(){
-  const limit = plateCache.size > 0 ? 2 : 1;
-  while (plateQueue.length){
-    if (!plateWorkerBroken && location.protocol !== 'file:'){
-      const busy = platePool.reduce((n, s) => n + (s.busy || 0), 0);
-      if (busy >= limit) break;
-    }
-    const job = plateQueue.shift();
-    // Without a worker (opened from disk) the plate is generated here, one at a
-    // time, exactly as the home always did — it is slower, but it works.
-    const sent = askWorker(job.style, job.seed, (cv) => {
-      if (cv) paintPlate(job, cv); else bakePlate(job);
-    });
-    if (!sent) bakePlate(job);
-  }
-  // Reset only while the home is still on screen: a worker reply that arrives
-  // after a door opened must not clear the map. abandonPlates() already reset it
-  // on the way through the door, so there is nothing to clean up here.
-  if (!plateQueue.length && !platePool.some(s => s.busy > 0) && homeOnScreen()){
-    resetToBlankMap();
-  }
 }
 function homeOnScreen(){
   const dash = document.getElementById('dashboard');
@@ -11011,7 +11637,7 @@ function openEditor(style, seed){
      generateWorld below, which paints stamps. */
   if(typeof ensureSpritesScheduled === 'function') ensureSpritesScheduled('openEditor');
   paintWater();
-  buildTerrainSwatches(); buildStampGrid(); buildLayers();
+  buildTerrainSwatches(); buildLayers();
   setTool('select');
   if(typeof seed === 'number' && isFinite(seed)){
     /* A card's own world, not a random one: the plate on the home page was baked
@@ -11063,7 +11689,7 @@ function runSelfTest(){
   });
   t('Water painted', ()=>waterCtx.getImageData(10,10,1,1).data[3]>0);
   t('Terrain textures generate', ()=>Object.keys(TERRAINS).every(k=>getTexCanvas(k).width===160));
-  t('Vector stamps defined (18)', ()=>STAMPS.length===18);
+  t('Render modes defined (5)', ()=>Object.keys(RENDER_MODES).length===5);
   t(`Sprite pack files referenced (${SPRITE_IDS.length})`, ()=>SPRITE_IDS.length===52);
   t('Sprites loaded', ()=>Object.keys(spriteImages).length>0);
   t('Random world generates objects', ()=>{ generateWorld(999,{silent:true}); return S.objects.length>10; });
@@ -11111,7 +11737,7 @@ function setArtPack(P){
    callers ask "are the buttons in sync" and must get an answer, not a throw. */
 function syncPackButtons(){ /* no buttons to sync */ }
 
-window.__rf = { S, spriteImages, spriteSource, spriteHiRes, stampDef, STAMPS,
+window.__rf = { S, spriteImages, spriteSource, spriteHiRes,
   get LW(){ return LW; }, get lwTheme(){ return lwTheme; }, get lwTemper(){ return lwTemper; },
   generateWorld, render, fitView, runSelfTest, objCount:()=>S.objects.length,
   get artPack(){ return ART_PACK; }, setArtPack,
@@ -13278,6 +13904,8 @@ function lwToEditor(){
   LW.settlements.filter(s=>s.type==='city'||s.type==='capital').forEach(s=>{
     S.texts.push({text:s.name,x:s.x/GW*W,y:s.y/GH*H+34,size:20,font:'Georgia',color:INK});
   });
+  S.routes=[];
+  if(typeof seedLoreFromLivingWorld==='function') seedLoreFromLivingWorld(LW, GW, GH);
   paintWater(); paintShelf(); render(); pushHistory();
   toast(t('toast.k.living_world_opened_in_editor_scul'));
 }
@@ -13379,7 +14007,7 @@ paintWater();
 if(typeof syncLandOpts==='function') syncLandOpts();
 buildDashboard();
 if(typeof Roller !== 'undefined') Roller.init();
-buildTerrainSwatches(); buildStampGrid(); buildLayers();
+buildTerrainSwatches(); buildLayers();
 /* not loadSprites() here any more: on the dashboard the 52 stamp images are
    fetched and never drawn. They are requested by the first thing that needs
    them — opening or generating a world — which keeps the home's `load` event
@@ -13771,126 +14399,6 @@ document.addEventListener('DOMContentLoaded', () => { wireDock(); applySmallUI()
 wireDock();
 applySmallUI();
 setInterval(syncDock, 400);          // cheap, and it cannot miss a tool change
-
-/* RealmForge — plates
-   Generates the home's style plates off the main thread.
-
-   Why this file exists: generating one world costs about 860 ms, and 536 ms of
-   that is the height field — 15 octaves of fbm over 256,000 cells — before a
-   single pixel is drawn. Four of the six plates sit in the first fold at
-   1440x900, so the home froze for over three seconds on every load, and the same
-   work was paid again on every return from the editor until the plate cache
-   landed. Shrinking the canvas does not help (measured: 881 ms at 1600x1000,
-   715 ms at 640x400); the field is the cost, so the field moves to a worker.
-
-   Division of labour, and it is deliberately lopsided:
-     worker          generates the world and hands back its data — the land and
-                     terrain pixels, the water, and the list of stamps
-     main thread     draws the 420x260 plate from that data, because that is
-                     where the sprite art already lives
-   So the worker never needs an image, never fetches anything, and the handover
-   is three transferred buffers (zero-copy) plus a few hundred small objects.
-
-   Fallback: if the worker cannot start — which is the case when index.html is
-   opened from disk, where a module worker is refused — the main thread bakes the
-   plate exactly as it did before. The worker is an optimisation, never a
-   requirement.
-*/
-const PLATE_W = 420, PLATE_H = 260;
-
-// What the plates need from a generated world. S.objects and S.texts are plain
-// data; the land and terrain masks are canvases and cannot cross to a worker, so
-// they travel as raw pixels and the main thread rebuilds the canvases.
-function plateFromCurrentWorld(style, seed){
-  const objects = S.objects.map(o => ({
-    type: o.type, x: o.x, y: o.y, size: o.size, rot: o.rot,
-    flip: o.flip, band: o.band, heraldry: o.heraldry || null,
-  }));
-  const texts = S.texts.map(t => ({
-    text: t.text, x: t.x, y: t.y, size: t.size, font: t.font, color: t.color,
-  }));
-  const paths = S.paths.map(p => ({
-    kind: p.kind, color: p.color, width: p.width, roadClass: p.roadClass,
-    points: p.points.map(pt => [pt[0], pt[1]]),
-  }));
-  // Pre-composite the heavy pixel layers (water, land shadow, terrain, relief,
-  // rivers) at plate size (420x260) right here in the worker. That shrinks the
-  // handover from ~20 MB of full-size masks to a single 436 KB buffer and keeps
-  // the main thread's painting pass under ~40 ms per plate.
-  const baseCv = makeCanvas(PLATE_W, PLATE_H), bg = baseCv.getContext('2d', READ_FAST);
-  bg.setTransform(PLATE_W / W, 0, 0, PLATE_H / H, 0, 0);
-  drawLayerKind(bg, 'water');
-  drawLayerKind(bg, 'land');
-  drawRiversPass(bg);
-  bg.setTransform(1, 0, 0, 1, 0, 0);
-  const base = bg.getImageData(0, 0, PLATE_W, PLATE_H).data.buffer;
-  return {
-    style, seed, w: W, h: H, ratio: MAP_RATIO, objW: PLATE_W, objH: PLATE_H,
-    base, objects, texts, paths,
-  };
-}
-
-/* The bundle in the worker is not the whole app: the UI modules stay behind, so
-   helpers the generator calls defensively are simply absent. It asks for them by
-   name with `typeof x === 'function'` guards, and a bare `typeof` check on a name
-   that was never declared is safe; calling it would not be. These stubs answer
-   the two the generator asks for, so a plate never dies on a missing function
-   that only exists to update a panel the worker does not have. */
-if (typeof rememberStampCatalogue !== 'function') {
-  globalThis.rememberStampCatalogue = function(){};
-}
-if (typeof pushHistory !== 'function') {
-  globalThis.pushHistory = function(){};
-}
-if (typeof toast !== 'function') {
-  globalThis.toast = function(){};
-}
-
-function thumbPixels(style, seed){
-  // Reuse the worker's scratch canvases across plates instead of reallocating
-  // seven 1600x1000 buffers (45 MB) per plate.
-  if (!landMask) allocateCanvases();
-  S.style = style; S.silent = true;
-  generateWorld(seed, { silent: true });
-  return plateFromCurrentWorld(style, seed);
-}
-
-if (typeof importScripts === 'function' && typeof document === 'undefined'){
-  // ---------------- inside a Worker ----------------
-  self.onmessage = (ev) => {
-    const msg = ev.data || {};
-    if (msg.type === 'textures'){
-      // The eleven terrain tiles, sent once. They are identical for every plate
-      // and for every seed, so making the page build its own copy was pure
-      // duplication — 2.5 s of main-thread work the first time a plate landed,
-      // measured as the 370-580 ms long tasks the plate suite catches. The tile
-      // is 1024x1024 RGBA, so all eleven are 46 MB; they are transferred, not
-      // copied, and the worker rebuilds its own on the next bake.
-      try {
-        const out = {};
-        for (const k of Object.keys(TERRAINS)) {
-          const cv = getTexCanvas(k);
-          out[k] = { w: cv.width, pixels: cv.getContext('2d')
-            .getImageData(0, 0, cv.width, cv.height).data.buffer };
-        }
-        self.postMessage({ type: 'textures', tiles: out },
-          Object.values(out).map(t => t.pixels));
-      } catch (err) {
-        self.postMessage({ type: 'textures', tiles: null, reason: String(err) });
-      }
-      return;
-    }
-    if (msg.type !== 'bake') return;
-    try {
-      if (msg.lang && typeof _lang !== 'undefined') _lang = msg.lang;
-      const payload = thumbPixels(msg.style, msg.seed);
-      self.postMessage({ type: 'plate', payload }, [payload.base]);
-    } catch (err) {
-      self.postMessage({ type: 'plate-failed', reason: String(err && err.message || err),
-        stack: String(err && err.stack || '').split('\n').slice(0, 6).join(' | ') });
-    }
-  };
-}
 </script>
 </body>
 </html>

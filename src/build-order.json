@@ -2,7 +2,6 @@
   "lang",
   "00-core",
   "fonts",
-  "stamps",
   "sprites",
   "terrain",
   "land",
@@ -17,8 +16,8 @@
   "interaction",
   "history",
   "ui",
+  "lore",
   "world",
   "livingworld",
-  "responsive",
-  "plates"
+  "responsive"
 ]

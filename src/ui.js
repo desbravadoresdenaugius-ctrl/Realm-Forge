@@ -120,11 +120,15 @@ function paneSetTab(name){
   document.querySelectorAll('.pane-tab').forEach(b=>b.classList.toggle('active', b.dataset.pane===name));
   document.getElementById('pane-tool').hidden = name!=='tool';
   document.getElementById('pane-map').hidden  = name!=='map';
+  const lp = document.getElementById('pane-lore');
+  if(lp) lp.hidden = name!=='lore';
   document.getElementById('pane-scene').hidden= name!=='scene';
   // The Map tab holds the object list, and it is built from S.objects — a list
   // that is only correct if it is rebuilt when the tab is opened, because a
   // stamp can be placed from the canvas while another tab is showing.
   if(name==='map' && typeof buildObjectPanel==='function') buildObjectPanel();
+  if(name==='lore' && typeof buildLorePanel==='function') buildLorePanel();
+  if(typeof renderOverlay==='function') renderOverlay();
 }
 
 function paneFollowTool(tool){
@@ -559,7 +563,7 @@ document.getElementById('fitBtn').onclick=fitView;
   if(mx) mx.onclick = ()=>setMeasureMode(false);
 }
 document.getElementById('randomBtn').onclick=()=>generateWorld();
-document.getElementById('clearBtn').onclick=()=>{ if(confirm(t('dialog.clear_map'))){landCtx.clearRect(0,0,W,H);terrainCtx.clearRect(0,0,W,H);S.objects=[];S.texts=[];S.paths=[];S.lines=[];S.shapes=[];landDataCache=null;lightCtx.clearRect(0,0,W,H);shadeCtx.clearRect(0,0,W,H);if(typeof markPixelsDirty==='function') markPixelsDirty('all');render();pushHistory();toast(t('toast.k.map_cleared'))} };
+document.getElementById('clearBtn').onclick=()=>{ if(confirm(t('dialog.clear_map'))){landCtx.clearRect(0,0,W,H);terrainCtx.clearRect(0,0,W,H);S.objects=[];S.texts=[];S.paths=[];S.lines=[];S.shapes=[];S.lore=[];S.routes=[];S.selectedLore=null;landDataCache=null;lightCtx.clearRect(0,0,W,H);shadeCtx.clearRect(0,0,W,H);if(typeof markPixelsDirty==='function') markPixelsDirty('all');if(typeof buildLorePanel==='function') buildLorePanel();render();pushHistory();toast(t('toast.k.map_cleared'))} };
 document.getElementById('backBtn').onclick=()=>{setMeasureMode(false);setZenMode(false);document.getElementById('editor').hidden=true;document.getElementById('dashboard').style.display='flex'; buildDashboard();};
 // The Scale slider promised a placed stamp's size and delivered nothing visible:
 // it wrote S.objects[i].size, but `render()` is the *editor* render and reads the
@@ -1188,18 +1192,6 @@ document.addEventListener('DOMContentLoaded', () => {
     pickTerrain(CUSTOM_PREFIX + e.target.value);
   });
 });
-function buildStampGrid(){
-  const el=document.getElementById('stampGrid'); if(!el) return; el.innerHTML='';
-  STAMPS.forEach(st=>{
-    const d=document.createElement('div'); d.className='stamp-item'+(st.id===S.stamp?' active':'');
-    const c=makeCanvas(88,88), g=c.getContext('2d');
-    g.translate(44,44); st.draw(g,52);
-    d.appendChild(c);
-    const lab=document.createElement('div'); lab.textContent=st.name; d.appendChild(lab);
-    d.onclick=()=>{S.stamp=st.id;buildStampGrid();buildSpriteGrid();setTool('stamp')};
-    el.appendChild(d);
-  });
-}
 function spriteCategories(){
   const cats=[...new Set(Object.values(SPRITE_META).map(m=>m.cat))].sort();
   return ['All', ...cats];
@@ -1343,7 +1335,7 @@ function gridKey(e, el){
 }
 function pickStamp(fullId){
   S.stamp=fullId;
-  buildStampGrid(); buildSpriteGrid(); setTool('stamp');
+  buildSpriteGrid(); setTool('stamp');
   // a fresh pick is not yet "used": it enters recents when it lands on the map
 }
 function rememberStamp(fullId, size, band, at){

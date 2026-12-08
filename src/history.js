@@ -55,7 +55,9 @@ function historyStats(){
 }
 function _statePayload(){
   return {
-    objects: S.objects, texts: S.texts, paths: S.paths, lines: S.lines, shapes: S.shapes, style: S.style,
+    objects: S.objects, texts: S.texts, paths: S.paths, lines: S.lines, shapes: S.shapes,
+    lore: S.lore || [], routes: S.routes || [],
+    style: S.style, renderMode: S.renderMode || 'vivid',
     // The colour in the hand. It was never saved: reopening a map put the brush
     // back on grass even if you had been painting lava. With a custom colour it
     // would be worse — the colour would be gone and nothing would say so.
@@ -182,6 +184,13 @@ function restore(snap){
   if(needShade) loadLayer('shade', shadeCtx, pix.shade, false);
 
   S.objects = d.objects; S.texts = d.texts; S.paths = d.paths; S.lines = d.lines || []; S.shapes = d.shapes || []; S.style = d.style;
+  S.lore = Array.isArray(d.lore) ? d.lore : [];
+  S.routes = Array.isArray(d.routes) ? d.routes : [];
+  S.renderMode = (typeof d.renderMode === 'string' && typeof RENDER_MODES !== 'undefined' && RENDER_MODES[d.renderMode]) ? d.renderMode : 'vivid';
+  const rmEl = document.getElementById('renderModeSelect');
+  if(rmEl) rmEl.value = S.renderMode;
+  if(S.selectedLore && !S.lore.some(e => e.id === S.selectedLore)) S.selectedLore = S.lore[0] ? S.lore[0].id : null;
+  if(typeof buildLorePanel === 'function') buildLorePanel();
   // Maps saved before objects had ids carry none, and two objects sharing an id
   // is worse than none: `objById` would return the wrong stamp and the panel
   // would edit it. Fill what is missing, and push `nextObjId` past the highest

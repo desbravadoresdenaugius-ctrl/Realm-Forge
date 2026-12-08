@@ -246,6 +246,39 @@ function renderOverlay(){
     }
     if(typeof updateMeasureHud === 'function') updateMeasureHud();
   }
+
+  // 4. Lore Atlas pin indicators (visible on overlay when Lore tab is open; never exported)
+  if(typeof PaneUI !== 'undefined' && PaneUI.tab === 'lore' && Array.isArray(S.lore) && S.lore.length){
+    og.save();
+    S.lore.forEach(entry => {
+      if(!isFinite(entry.x) || !isFinite(entry.y)) return;
+      const active = entry.id === S.selectedLore;
+      const r = (active ? 10 : 6.5) / sc;
+      og.beginPath();
+      og.arc(entry.x, entry.y, r, 0, Math.PI * 2);
+      og.fillStyle = active ? '#dd8600' : 'rgba(40,59,71,.88)';
+      og.fill();
+      og.lineWidth = (active ? 2.5 : 1.6) / sc;
+      og.strokeStyle = active ? '#fff8e6' : '#dd8600';
+      og.stroke();
+      if(active && entry.title){
+        const fs = Math.round(12 / sc);
+        og.font = `700 ${fs}px Georgia, serif`;
+        const tw = og.measureText(entry.title).width;
+        const bw = tw + 14 / sc, bh = fs + 8 / sc;
+        const by = entry.y - r - bh - 4 / sc;
+        og.fillStyle = '#283b47';
+        og.strokeStyle = '#dd8600';
+        og.lineWidth = 1.4 / sc;
+        og.fillRect(entry.x - bw / 2, by, bw, bh);
+        og.strokeRect(entry.x - bw / 2, by, bw, bh);
+        og.fillStyle = '#f2e3d0';
+        og.textAlign = 'center'; og.textBaseline = 'middle';
+        og.fillText(entry.title, entry.x, by + bh / 2);
+      }
+    });
+    og.restore();
+  }
 }
 
 function measureDistanceInfo(){

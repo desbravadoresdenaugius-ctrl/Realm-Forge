@@ -2021,6 +2021,8 @@ function lwToEditor(){
   LW.settlements.filter(s=>s.type==='city'||s.type==='capital').forEach(s=>{
     S.texts.push({text:s.name,x:s.x/GW*W,y:s.y/GH*H+34,size:20,font:'Georgia',color:INK});
   });
+  S.routes=[];
+  if(typeof seedLoreFromLivingWorld==='function') seedLoreFromLivingWorld(LW, GW, GH);
   paintWater(); paintShelf(); render(); pushHistory();
   toast(t('toast.k.living_world_opened_in_editor_scul'));
 }
@@ -2122,7 +2124,7 @@ paintWater();
 if(typeof syncLandOpts==='function') syncLandOpts();
 buildDashboard();
 if(typeof Roller !== 'undefined') Roller.init();
-buildTerrainSwatches(); buildStampGrid(); buildLayers();
+buildTerrainSwatches(); buildLayers();
 /* not loadSprites() here any more: on the dashboard the 52 stamp images are
    fetched and never drawn. They are requested by the first thing that needs
    them — opening or generating a world — which keeps the home's `load` event

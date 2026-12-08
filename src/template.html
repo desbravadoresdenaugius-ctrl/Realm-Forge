@@ -161,6 +161,12 @@
       <canvas id="overlayCanvas" width="1600" height="1000" aria-hidden="true"></canvas>
       <div class="measure-hud" id="measureHud" hidden role="status" aria-live="polite">
         <span class="measure-readout" id="measureReadout">Click points on the map to measure distance</span>
+        <select id="measureMode" aria-label="Route travel mode" class="measure-mode-sel">
+          <option value="horse">Horse</option>
+          <option value="foot">Foot</option>
+          <option value="ship">Ship</option>
+        </select>
+        <button class="btn btn-sm" id="measurePinBtn" type="button" title="Save this journey on the map">Pin route</button>
         <button class="btn btn-sm" id="measureClearBtn" type="button">Clear</button>
         <button class="btn btn-sm" id="measureCloseBtn" type="button" title="Exit ruler (Esc / M)">Done</button>
       </div>
@@ -176,6 +182,7 @@
       <div class="pane-tabs" role="tablist">
         <button class="pane-tab active" data-pane="tool">Tool</button>
         <button class="pane-tab" data-pane="map">Map</button>
+        <button class="pane-tab" data-pane="lore">Lore</button>
         <button class="pane-tab" data-pane="scene">Scene</button>
       </div>
 
@@ -559,7 +566,77 @@
 
       </div>
 
+      <div id="pane-lore" hidden>
+        <div class="lore-sec-head">
+          <h5>Atlas index <span id="loreCount" style="color:var(--muted);font-weight:normal"></span></h5>
+          <button class="btn btn-sm" id="loreAddBtn" type="button">+ New entry</button>
+        </div>
+        <div class="row" style="margin-bottom:6px;gap:4px">
+          <input type="text" id="loreSearch" placeholder="Search places, tags…" aria-label="Search lore entries" style="flex:1;font-size:var(--t-body)">
+          <select id="loreCatFilter" aria-label="Filter lore by category" style="flex:0 0 96px;font-size:var(--t-small)">
+            <option value="all">All types</option>
+            <option value="realm">Realm</option>
+            <option value="city">City</option>
+            <option value="location">Location</option>
+            <option value="landmark">Landmark</option>
+            <option value="faction">Faction</option>
+            <option value="character">Character</option>
+            <option value="mystery">Mystery</option>
+          </select>
+        </div>
+        <div id="loreList" class="lore-list" role="listbox" aria-label="Atlas lore entries"></div>
+        <p id="loreListEmpty" class="pane-note" style="margin:4px 0 8px">No lore entries yet. Select a place or click New entry to attach notes to this map.</p>
+
+        <div id="loreEditor" class="lore-editor" hidden>
+          <label for="loreTitle">Title</label>
+          <input type="text" id="loreTitle" aria-label="Lore entry title" placeholder="Place or character name">
+          <div class="row" style="gap:6px;margin-top:4px">
+            <div style="flex:1">
+              <label for="loreCat">Category</label>
+              <select id="loreCat" aria-label="Lore category">
+                <option value="location">Location</option>
+                <option value="realm">Realm</option>
+                <option value="city">City</option>
+                <option value="landmark">Landmark</option>
+                <option value="faction">Faction</option>
+                <option value="character">Character</option>
+                <option value="mystery">Mystery</option>
+              </select>
+            </div>
+            <div style="flex:1">
+              <label for="loreTags">Tags</label>
+              <input type="text" id="loreTags" aria-label="Lore tags" placeholder="port, trade">
+            </div>
+          </div>
+          <label for="lorePublic">Public lore (use @Name to link)</label>
+          <textarea id="lorePublic" rows="3" aria-label="Public lore description" placeholder="History, landmarks, rumours…"></textarea>
+          <div class="lore-secret-wrap">
+            <label for="loreSecret">GM Secrets (private)</label>
+            <textarea id="loreSecret" rows="2" aria-label="GM secret notes" placeholder="Hidden plots, traps, true motives…"></textarea>
+          </div>
+          <div id="loreMentions" class="lore-mentions" hidden></div>
+          <p id="loreLinkNote" class="pane-note" style="margin:6px 0 4px">Select a stamp or label and click Link selection to pin this card on the map.</p>
+          <div class="row" style="gap:4px">
+            <button class="btn btn-sm ghost" id="loreCenterBtn" type="button" style="flex:1">Focus on map</button>
+            <button class="btn btn-sm ghost" id="lorePinSelBtn" type="button" style="flex:1">Link selection</button>
+            <button class="btn btn-sm ghost" id="loreDelBtn" type="button">Delete</button>
+          </div>
+        </div>
+        <p id="loreEditorEmpty" class="pane-note" style="margin:4px 0">Pick an entry above to read or edit its card.</p>
+
+        <h5 style="margin-top:14px">Pinned routes</h5>
+        <div id="loreRoutesList" class="lore-routes"></div>
+        <p id="loreRoutesEmpty" class="pane-note" style="margin:4px 0">Use the ruler (M) and click Pin route to draw a journey with travel days on the map.</p>
+
+        <h5 style="margin-top:14px">Gazetteer</h5>
+        <label class="row" style="align-items:center;margin:4px 0 6px">
+          <input type="checkbox" id="gazIncludeSecrets" style="flex:0 0 auto" aria-label="Include GM secrets in Gazetteer"> Include GM secrets
+        </label>
+        <button class="btn btn-sm" id="exportGazetteerBtn" type="button" style="width:100%">Export Gazetteer (.md)</button>
+      </div>
+
       <div id="pane-scene" hidden>
+      <label for="styleSelect">Map style</label>
       <select id="styleSelect" aria-label="Map style">
         <option value="fantasy">Fantasy World, teal seas, parchment land</option>
         <option value="dark">Dark Fantasy, midnight seas</option>
@@ -568,6 +645,15 @@
         <option value="desert">Desert World, warm seas</option>
         <option value="forest">Elven Forest, deep green seas</option>
       </select>
+      <label for="renderModeSelect">Map look</label>
+      <select id="renderModeSelect" aria-label="Map visual render mode">
+        <option value="vivid">Vivid — full colour watercolour</option>
+        <option value="ink">Ink — black &amp; white book map</option>
+        <option value="engraved">Engraved — old copper etching</option>
+        <option value="parchment">Parchment — warm hand-tinted sepia</option>
+        <option value="atlas">Political Atlas — vivid borders &amp; tones</option>
+      </select>
+      <p class="pane-note" style="margin-top:2px">Switch the look at any time without losing your coastline, stamps or labels.</p>
       <label for="frameSelect">Frame</label>
       <select id="frameSelect" aria-label="Frame style">
         <option value="gold">Gold — warm paper, scroll corners</option>

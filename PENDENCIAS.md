@@ -281,3 +281,9 @@ Registrado para não ser rediscutido:
   - Histórico incremental com cache de camadas de pixel, `#overlayCanvas` com prévia fantasma de estampa, gizmo direto de escala/rotação no canvas e Modo Apresentação (`F`/`Esc`) (`onda2-canvas-ux` 19/19).
   - 6 estilos realmente distintos no gerador + 6 pranchas fixas pré-renderizadas (`tools/make_plates.py` → `assets/plates/`) mantendo edição completa ao clicar.
   - Exportação estilizada em PNG (`1600×1000`) de **Povos**, **Reinos**, **História** e **Mapa Final** no Living World (`lwExportStyledMap`).
+
+---
+
+## Nota registrada — Sub-mapa regional (futura etapa)
+- **Sub-mapa desta região (estilo Azgaar/LegendKeeper):** recorte de uma área do mapa-múndi em um novo mapa detalhado de escala local/regional.
+- **Dependência importante de arte:** para que o sub-mapa regional faça sentido visualmente, **precisaremos produzir novas estampas dedicadas** em escala aproximada (ex.: vilas/quarteirões detalhados, fazendas, entroncamentos de estradas, pontes grandes, ruínas detalhadas, docas portuárias ampliadas e marcos locais). Mantido registrado aqui como requisito prévio antes da implementação.

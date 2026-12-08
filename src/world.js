@@ -25,52 +25,12 @@ const STYLE_CARDS=[
    on both returns. Measured: one plate costs ~860 ms, so the cache alone turned
    a 5 s return into 157 ms. */
 const plateCache = new Map();       // style:seed -> canvas ready to draw
-const plateJobs = new Map();        // style:seed -> promise of a canvas
+let plateImgPending = 0;
 function thumbFor(style, seed){
-  const key = style + ':' + seed;
-  return plateCache.get(key) || null;
+  return plateCache.get(style + ':' + seed) || null;
 }
-function bakeThumb(style, seed){
-  const prevStyle=S.style;
-  S.style=style; S.silent=true;
-  generateWorld(seed,{silent:true,_plate:true});
-  const cv=makeCanvas(420,260), g=cv.getContext('2d');
-  render(g,420,260);
-  S.style=prevStyle; S.silent=false;
-  ageThumb(cv, seed);
-  return cv;
-}
-/* The main-thread half of the plate worker (see src/plates.js). It receives raw
-   pixels instead of canvases because a worker cannot transfer a canvas, rebuilds
-   the two masks the renderer reads, draws, ages, and caches. */
-function thumbFromPayload(p){
-  const prevW=W, prevH=H, prevRatio=MAP_RATIO, prevStyle=S.style, prevSilent=S.silent;
-  const live = { objects:S.objects, texts:S.texts, paths:S.paths, lines:S.lines, shapes:S.shapes };
-  W=p.w; H=p.h; MAP_RATIO=p.ratio; S.style=p.style; S.silent=true;
-  S.objects = p.objects || []; S.texts = p.texts || []; S.paths = p.paths || [];
-  S.lines = []; S.shapes = [];
-  const pw = p.objW || 420, ph = p.objH || 260;
-  const cv = makeCanvas(pw, ph), g = cv.getContext('2d');
-  const img = g.createImageData(pw, ph);
-  img.data.set(new Uint8ClampedArray(p.base));
-  g.putImageData(img, 0, 0);
-  g.save();
-  g.setTransform(pw / W, 0, 0, ph / H, 0, 0);
-  drawLayerKind(g, 'paths');
-  ['stampGround','stampHeraldry','stampProps','stampDetail','stampOverlay'].forEach(id => drawLayerKind(g, 'objects', id));
-  drawLayerKind(g, 'labels');
-  if (typeof drawChartCartography === 'function') drawChartCartography(g);
-  if (typeof drawFrame === 'function') drawFrame(g);
-  g.restore();
-  ageThumb(cv, p.seed);
-  S.objects=live.objects; S.texts=live.texts; S.paths=live.paths;
-  S.lines=live.lines; S.shapes=live.shapes;
-  W=prevW; H=prevH; MAP_RATIO=prevRatio; S.style=prevStyle; S.silent=prevSilent;
-  return cv;
-}
-/* Ageing the print is presentation, not geography: it stains the sheet, darkens
-   the corners and takes the edges off so the plate reads as a chart that has
-   been on a table, not a flat rectangle. */
+/* Ageing the print is presentation, not geography: used by tools/make_plates.py
+   when baking the six static showcase plates. */
 function ageThumb(cv, seed){
   const w=cv.width, h=cv.height, g=cv.getContext('2d');
   g.save();
@@ -91,8 +51,6 @@ function ageThumb(cv, seed){
   g.restore();
   g.save();
   g.globalCompositeOperation='destination-out';
-  // half a pixel over each edge: a fractional height leaves the last row of the
-  // canvas untouched and the plate keeps a hard 1px frame on top and bottom
   for(let x=0;x<w;x++){
     const t=1.5+seedR()*2.5;
     g.fillRect(x,0,1,t); g.fillRect(x,Math.floor(h-t),1,Math.ceil(t)+1);
@@ -103,194 +61,39 @@ function ageThumb(cv, seed){
   }
   g.restore();
 }
-/* The home used to generate nine worlds before it could let you scroll: six
-   style plates and three "example worlds". Measured, a world costs about 885 ms
-   of main-thread work, so first paint arrived 7.6 s after the response — the
-   page was never slow to download, it was slow to stop computing. The gallery is
-   gone (the six styles already are the gallery), and the six remaining plates
-   are drawn lazily, one at a time, only when their row comes near the viewport.
-   A card that has not been drawn yet shows its number on bare water, so the
-   layout never jumps. */
-const plateQueue = [];
-// Set once, when the worker turns out to be unavailable (no http server, or a
-// worker that threw). Every plate then bakes on the main thread, as it used to.
-let plateWorkerBroken = false;
-/* Baking a plate means generating a world with the editor's own mutable state.
-   The plates run after buildDashboard(), so the blank reset has to run when the
-   plate queue empties — that is the only place that knows when the last world has
-   been drawn. Without it the editor opened on whatever the last thumbnail
-   happened to be; the six-plate home leaked its worlds into the editor once. */
 function resetToBlankMap(){
   if (typeof landCtx === 'undefined' || !landCtx) return;
-  // The plates finish in the background. If a door is already open, this reset
-  // would wipe the map being drawn, so the *door* is responsible for cancelling
-  // the plates and resetting before it opens (see abandonPlates). This check is
-  // the belt to that braces.
   if (typeof document !== 'undefined' && document.getElementById('editor')
       && !document.getElementById('editor').hidden) return;
   landCtx.clearRect(0,0,W,H); terrainCtx.clearRect(0,0,W,H);
   if(typeof markPixelsDirty==='function') markPixelsDirty('all');
-  S.objects=[]; S.texts=[]; S.paths=[]; S.lines=[]; S.shapes=[];
+  S.objects=[]; S.texts=[]; S.paths=[]; S.lines=[]; S.shapes=[]; S.routes=[];
   S.selected=null; S.selectedText=null; S.selectedShape=null;
   landDataCache=null; S.history=[]; S.hIndex=-1;
   paintWater();
 }
-
-/* One worker bakes plates one at a time, ~1.4 s each, so the six cards filled in
-   over nine seconds. A second worker halves that without taking the main thread
-   back: the two run in parallel on other cores. Two is the cap on purpose — past
-   that the handover of three full-size buffers per plate costs more than the
-   extra worker buys on a laptop. */
-const platePool = [];          // [{ worker, busy }]
-let texturesRequested = false;
-let plateImgPending = 0;
-// Which plate each worker is currently baking, keyed by style:seed, so the reply
-// can be handed to the card that asked for it.
-const plateWaiters = new Map();   // style:seed -> [callback, ...]
-/* How much plate work is outstanding, for anything that has to wait for the
-   home INSTEAD OF GUESSING A TIMEOUT. Six plates cost ~1.5 s of generation each
-   on a 2-core box, so "wait 30 s" is a margin that shrinks to nothing the moment
-   anything else runs; a test that waits for `platesState().outstanding === 0`
-   waits for the condition itself. It is also what a progress indicator would
-   read. */
 function platesState(){
   const painted = [...document.querySelectorAll('#styleCards .card canvas')].length;
-  const busy = platePool.reduce((n, s) => n + (s.busy || 0), 0);
   return {
-    queued: plateQueue.length, busy, waiting: plateWaiters.size, imgPending: plateImgPending, painted,
+    queued: 0, busy: 0, waiting: 0, imgPending: plateImgPending, painted,
     total: STYLE_CARDS.length,
-    outstanding: plateQueue.length + plateWaiters.size + busy + plateImgPending,
-    /* 0..1, for a progress bar: the honest fraction is what has landed. */
+    outstanding: plateImgPending,
     progress: Math.min(1, painted / Math.max(1, STYLE_CARDS.length)),
   };
 }
 window.platesState = platesState;
-function platePoolStart(n){
-  while (platePool.length < n && !plateWorkerBroken){
-    let w = null;
-    try { w = new Worker('realmforge-plates.js', { type: 'module' }); }
-    catch (e){ plateWorkerBroken = true; break; }
-    const slot = { worker: w, busy: 0 };
-    w.onmessage = (ev) => {
-      const msg = ev.data || {};
-      if (msg.type === 'textures'){
-        // The worker's own terrain tiles, adopted as this page's. They are
-        // byte-identical to what getTexCanvas() would build here (same recipe,
-        // same seeds), and adopting them is what keeps the first plate from
-        // spending 2.5 s of main-thread time rebuilding eleven 1024 px tiles.
-        if (msg.tiles){
-          const entries = Object.entries(msg.tiles);
-          const step = () => {
-            const pair = entries.shift();
-            if (!pair) return;
-            const [k, t] = pair;
-            const cv = makeCanvas(t.w, t.w), g = cv.getContext('2d', READ_FAST);
-            const img = g.createImageData(t.w, t.w);
-            img.data.set(new Uint8ClampedArray(t.pixels));
-            g.putImageData(img, 0, 0);
-            texCanvasCache[k] = cv;
-            if (entries.length) setTimeout(step, 0);
-          };
-          step();
-        }
-        return;
-      }
-      slot.busy = Math.max(0, slot.busy - 1);
-      if (msg.type === 'plate'){
-        const key = msg.payload.style + ':' + msg.payload.seed;
-        // drawing happens here, where the sprite art lives; the worker only
-        // supplied the geography
-        const cv = thumbFromPayload(msg.payload);
-        plateCache.set(key, cv);
-        const waiting = plateWaiters.get(key) || [];
-        plateWaiters.delete(key);
-        waiting.forEach(fn => fn(cv));
-      } else if (msg.type === 'plate-failed'){
-        // a worker that cannot bake is a worker that should stop being asked; the
-        // remaining plates are generated on the main thread, as before
-        plateWorkerBroken = true;
-        plateWaiters.forEach(list => list.forEach(fn => fn(null)));
-        plateWaiters.clear();
-      }
-      if (plateQueue.length === 0 && plateWaiters.size === 0 && !texturesRequested && platePool.length) {
-        texturesRequested = true;
-        try { platePool[0].worker.postMessage({ type: 'textures' }); } catch (e) {}
-      }
-      drainPlates();
-    };
-    w.onerror = () => {
-      plateWorkerBroken = true;
-      plateWaiters.forEach(list => list.forEach(fn => fn(null)));
-      plateWaiters.clear();
-      drainPlates();
-    };
-    platePool.push(slot);
-  }
-  return platePool.length ? platePool : null;
-}
-/* Hand a plate to the least busy worker. Returns null when there is no worker at
-   all, which the caller treats as "bake it here". */
-function askWorker(style, seed, onDone){
-  if (plateWorkerBroken) return false;
-  if (location.protocol === 'file:'){ plateWorkerBroken = true; return false; }
-  // Start 1 worker for the first plate so it does not split CPU with a second
-  // worker building the same terrain tiles; expand to 2 workers once Plate 1 lands.
-  const pool = platePoolStart(plateCache.size > 0 ? 2 : 1);
-  if (!pool) return false;
-  const slot = pool.slice().sort((a,b) => a.busy - b.busy)[0];
-  const key = style + ':' + seed;
-  slot.busy++;
-  if (!plateWaiters.has(key)) plateWaiters.set(key, []);
-  plateWaiters.get(key).push((cv) => { onDone(cv); });
-  slot.worker.postMessage({ type: 'bake', style, seed, lang: typeof getLang === 'function' ? getLang() : 'en' });
-  return true;
-}
 function paintPlate(job, cv){
   job.art.innerHTML = `<span class="plate-no">${t('style.plate')} ${String(job.no).padStart(2,'0')}</span>`;
   job.art.prepend(cv);
 }
-function bakePlate(job){
-  /* A plate is a MAP drawn with stamps, and it is painted here on the main
-     thread — so this is the point where the deferred stamp art is needed. It is
-     asked for BEFORE bakeThumb, not after: the thumbnails across the home are
-     queued as the page drains, so by the time one reaches bakeThumb the sprites
-     (which load in parallel) are usually already decoded. Doing this inside
-     generateWorld() instead was wrong: the plate WORKER runs generateWorld in a
-     thread with no Image(), never draws a stamp, and must not ask the page for
-     art — that version made the home fetch all 52 images and put a 7 s task on
-     the main thread (plates suite: 10/12, first plate at 7499 ms). */
-  if(typeof ensureSpritesScheduled === 'function') ensureSpritesScheduled('bakePlate');
-  const key = job.style + ':' + job.seed;
-  const cached = plateCache.get(key);
-  if (cached){ paintPlate(job, cached); return; }
-  const run = () => {
-    if (typeof homeOnScreen === 'function' && !homeOnScreen()) return;
-    const cv = bakeThumb(job.style, job.seed);
-    plateCache.set(key, cv);
-    paintPlate(job, cv);
-  };
-  if (typeof ensureGeneratorStamps === 'function' && typeof GENERATOR_STAMPS !== 'undefined'
-      && GENERATOR_STAMPS.some(id => !(id in spriteImages))){
-    ensureGeneratorStamps().then(run);
-    return;
-  }
-  run();
-}
-/* Called by anything that opens the editor or the Living World. Any plate still
-   queued or in flight is dropped — its world would otherwise finish generating
-   after the door opened and reset the canvas underneath the person drawing. The
-   plates are cached, so a later visit reuses whatever was already baked. */
 function abandonPlates(){
-  plateQueue.length = 0;
-  plateWaiters.clear();          // no callback: a straggler paints nothing
-  platePool.forEach(slot => { slot.busy = 0; });
   resetToBlankMap();
 }
 function platePending(card, style, seed, no){
   /* Plates on the Home page are fixed, pre-baked showcase images generated by
      RealmForge (`tools/make_plates.py` -> `assets/plates/plate-<style>.jpg`).
-     No procedural generation, no Web Worker, and no legacy vector placers ever
-     run on the Home screen. Clicking any plate opens that exact seed in the editor. */
+     No procedural generation or Web Worker runs on Home. Clicking any plate
+     opens that exact seed in the editor. */
   if(!homeOnScreen()) return;
   const art = card.querySelector('.art');
   art.innerHTML = `<span class="plate-no">${t('style.plate')} ${String(no).padStart(2,'0')}</span>`;
@@ -313,31 +116,6 @@ function platePending(card, style, seed, no){
     plateImgPending = Math.max(0, plateImgPending - 1);
   };
   img.src = `assets/plates/plate-${style}.jpg`;
-}
-/* The queue is driven by messages now, not by a loop that waits: each free worker
-   takes the next plate, and its reply calls back into here for the one after.
-   When the queue empties and no worker is busy, the map is reset once. */
-function drainPlates(){
-  const limit = plateCache.size > 0 ? 2 : 1;
-  while (plateQueue.length){
-    if (!plateWorkerBroken && location.protocol !== 'file:'){
-      const busy = platePool.reduce((n, s) => n + (s.busy || 0), 0);
-      if (busy >= limit) break;
-    }
-    const job = plateQueue.shift();
-    // Without a worker (opened from disk) the plate is generated here, one at a
-    // time, exactly as the home always did — it is slower, but it works.
-    const sent = askWorker(job.style, job.seed, (cv) => {
-      if (cv) paintPlate(job, cv); else bakePlate(job);
-    });
-    if (!sent) bakePlate(job);
-  }
-  // Reset only while the home is still on screen: a worker reply that arrives
-  // after a door opened must not clear the map. abandonPlates() already reset it
-  // on the way through the door, so there is nothing to clean up here.
-  if (!plateQueue.length && !platePool.some(s => s.busy > 0) && homeOnScreen()){
-    resetToBlankMap();
-  }
 }
 function homeOnScreen(){
   const dash = document.getElementById('dashboard');
@@ -721,7 +499,7 @@ function openEditor(style, seed){
      generateWorld below, which paints stamps. */
   if(typeof ensureSpritesScheduled === 'function') ensureSpritesScheduled('openEditor');
   paintWater();
-  buildTerrainSwatches(); buildStampGrid(); buildLayers();
+  buildTerrainSwatches(); buildLayers();
   setTool('select');
   if(typeof seed === 'number' && isFinite(seed)){
     /* A card's own world, not a random one: the plate on the home page was baked
@@ -773,7 +551,7 @@ function runSelfTest(){
   });
   t('Water painted', ()=>waterCtx.getImageData(10,10,1,1).data[3]>0);
   t('Terrain textures generate', ()=>Object.keys(TERRAINS).every(k=>getTexCanvas(k).width===160));
-  t('Vector stamps defined (18)', ()=>STAMPS.length===18);
+  t('Render modes defined (5)', ()=>Object.keys(RENDER_MODES).length===5);
   t(`Sprite pack files referenced (${SPRITE_IDS.length})`, ()=>SPRITE_IDS.length===52);
   t('Sprites loaded', ()=>Object.keys(spriteImages).length>0);
   t('Random world generates objects', ()=>{ generateWorld(999,{silent:true}); return S.objects.length>10; });
@@ -821,7 +599,7 @@ function setArtPack(P){
    callers ask "are the buttons in sync" and must get an answer, not a throw. */
 function syncPackButtons(){ /* no buttons to sync */ }
 
-window.__rf = { S, spriteImages, spriteSource, spriteHiRes, stampDef, STAMPS,
+window.__rf = { S, spriteImages, spriteSource, spriteHiRes,
   get LW(){ return LW; }, get lwTheme(){ return lwTheme; }, get lwTemper(){ return lwTemper; },
   generateWorld, render, fitView, runSelfTest, objCount:()=>S.objects.length,
   get artPack(){ return ART_PACK; }, setArtPack,

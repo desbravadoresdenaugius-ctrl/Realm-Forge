@@ -854,7 +854,51 @@ Object.assign(UI_TEXT, {
   'Click points on the map to measure distance':'Clique em pontos no mapa para medir a distância',
   'Exit ruler (Esc / M)':'Sair da régua (Esc / M)',
   'Done':'Concluir',
-  'Import Heightmap':'Importar mapa de altura'
+  'Import Heightmap':'Importar mapa de altura',
+  'Lore':'Lore',
+  'Atlas index':'Índice do Atlas',
+  '+ New entry':'+ Nova ficha',
+  'Search places, tags…':'Buscar locais, tags…',
+  'All types':'Todos os tipos',
+  'Realm':'Reino',
+  'City':'Cidade',
+  'Location':'Local',
+  'Landmark':'Marco',
+  'Faction':'Facção',
+  'Character':'Personagem',
+  'Mystery':'Mistério',
+  'No lore entries yet. Select a place or click New entry to attach notes to this map.':'Nenhuma ficha ainda. Selecione um local ou clique em + Nova ficha para anexar notas ao mapa.',
+  'Title':'Título',
+  'Place or character name':'Nome do local ou personagem',
+  'Category':'Categoria',
+  'Tags':'Tags',
+  'port, trade':'porto, comércio',
+  'Public lore (use @Name to link)':'Lore pública (use @Nome para ligar)',
+  'History, landmarks, rumours…':'História, marcos, rumores…',
+  'GM Secrets (private)':'Segredos do Mestre (privado)',
+  'Hidden plots, traps, true motives…':'Tramas ocultas, armadilhas, segredos…',
+  'Select a stamp or label and click Link selection to pin this card on the map.':'Selecione uma estampa ou rótulo e clique em Vincular seleção para fixar esta ficha no mapa.',
+  'Focus on map':'Focar no mapa',
+  'Link selection':'Vincular seleção',
+  'Pick an entry above to read or edit its card.':'Escolha uma ficha acima para ler ou editar.',
+  'Pinned routes':'Rotas fixadas',
+  'Use the ruler (M) and click Pin route to draw a journey with travel days on the map.':'Use a régua (M) e clique em Fixar rota para desenhar uma jornada com dias de viagem no mapa.',
+  'Gazetteer':'Gazetteer',
+  'Include GM secrets':'Incluir segredos do Mestre',
+  'Export Gazetteer (.md)':'Exportar Gazetteer (.md)',
+  'Map style':'Estilo do mapa',
+  'Map look':'Estilo visual',
+  'Vivid — full colour watercolour':'Colorido — aquarela completa',
+  'Ink — black & white book map':'Tinta — mapa de livro em P&B',
+  'Engraved — old copper etching':'Gravura — água-forte antiga',
+  'Parchment — warm hand-tinted sepia':'Pergaminho — sépia suave',
+  'Political Atlas — vivid borders & tones':'Atlas político — fronteiras vivas',
+  'Switch the look at any time without losing your coastline, stamps or labels.':'Troque o estilo visual a qualquer hora sem perder litoral, estampas ou rótulos.',
+  'Pin route':'Fixar rota',
+  'Save this journey on the map':'Salvar esta jornada no mapa',
+  'Horse':'Cavalo',
+  'Foot':'A pé',
+  'Ship':'Navio'
 });
 T['toast.k.heightmap_imported'] = { en:'Heightmap imported — coastline & relief sculpted', pt:'Mapa de altura importado — litoral e relevo esculpidos' };
 T['toast.k.heightmap_invalid']  = { en:'That file could not be read as a heightmap image', pt:'Não foi possível ler esse arquivo como imagem de mapa de altura' };
@@ -865,6 +909,37 @@ T['measure.hours'] = { en:'{n} h', pt:'{n} h' };
 T['measure.unit.mi'] = { en:'mi', pt:'mi' };
 T['measure.unit.km'] = { en:'km', pt:'km' };
 T['measure.unit.leagues'] = { en:'leagues', pt:'léguas' };
+T['route.mode.horse'] = { en:'Horse', pt:'Cavalo' };
+T['route.mode.foot']  = { en:'Foot',  pt:'A pé' };
+T['route.mode.ship']  = { en:'Ship',  pt:'Navio' };
+T['lore.cat.location']  = { en:'Location',  pt:'Local' };
+T['lore.cat.realm']     = { en:'Realm',     pt:'Reino' };
+T['lore.cat.city']      = { en:'City',      pt:'Cidade' };
+T['lore.cat.landmark']  = { en:'Landmark',  pt:'Marco' };
+T['lore.cat.faction']   = { en:'Faction',   pt:'Facção' };
+T['lore.cat.character'] = { en:'Character', pt:'Personagem' };
+T['lore.cat.mystery']   = { en:'Mystery',   pt:'Mistério' };
+T['lore.empty'] = { en:'No lore entries yet. Select a place or click New entry to attach notes to this map.', pt:'Nenhuma ficha ainda. Selecione um local ou clique em + Nova ficha para anexar notas ao mapa.' };
+T['lore.no_matches'] = { en:'No lore entries match that filter.', pt:'Nenhuma ficha corresponde a esse filtro.' };
+T['lore.untitled'] = { en:'Untitled entry', pt:'Ficha sem título' };
+T['lore.new_default_title'] = { en:'New place', pt:'Novo local' };
+T['lore.linked_at'] = { en:'Pinned at ({x}, {y}) on the map.', pt:'Fixado em ({x}, {y}) no mapa.' };
+T['lore.unlinked'] = { en:'Not pinned on map yet. Select a stamp or label and click Link selection.', pt:'Ainda não vinculado ao mapa. Selecione uma estampa ou rótulo e clique em Vincular seleção.' };
+T['lore.mentions'] = { en:'Links', pt:'Ligações' };
+T['lore.route_default'] = { en:'Journey', pt:'Jornada' };
+T['lore.show'] = { en:'Show', pt:'Mostrar' };
+T['lore.hide'] = { en:'Hide', pt:'Ocultar' };
+T['lore.delete_route'] = { en:'Delete route', pt:'Excluir rota' };
+T['lore.secret_label'] = { en:'GM Secret', pt:'Segredo do Mestre' };
+T['lore.routes_heading'] = { en:'Travel Routes', pt:'Rotas de Viagem' };
+T['lore.toponyms_heading'] = { en:'Map Toponyms', pt:'Topônimos do Mapa' };
+T['lore.lw_realm_desc'] = { en:'Capital: {cap}. Culture trait: {trait}. Holds {count} settlements across the realm.', pt:'Capital: {cap}. Traço cultural: {trait}. Reúne {count} assentamentos pelo reino.' };
+T['lore.lw_city_desc'] = { en:'Settlement ({type}) belonging to {realm}.', pt:'Assentamento ({type}) pertencente a {realm}.' };
+T['toast.k.route_need_two_points'] = { en:'Click at least two points with the ruler before pinning a route', pt:'Marque pelo menos dois pontos com a régua antes de fixar uma rota' };
+T['toast.k.route_pinned'] = { en:'Route pinned on the map ({dist} · {days})', pt:'Rota fixada no mapa ({dist} · {days})' };
+T['toast.k.gazetteer_exported'] = { en:'Gazetteer Markdown (.md) exported', pt:'Gazetteer em Markdown (.md) exportado' };
+T['toast.k.lore_select_element'] = { en:'Select a stamp or label on the map first', pt:'Selecione primeiro uma estampa ou rótulo no mapa' };
+T['toast.k.lore_linked'] = { en:'Lore card linked to the selected map element', pt:'Ficha de Lore vinculada ao elemento selecionado no mapa' };
 T['toast.k.locked_until_unlocked'] = { en:'{name} stays put until you unlock it', pt:'{name} fica no lugar até você destravá-lo' };
 T['toast.k.bad_share_code'] = { en:'That code could not be read — check it was copied whole', pt:'Não foi possível ler o código — confira se ele foi copiado por inteiro' };
 T['toast.k.select_shape_first'] = { en:'Select a shape first, then open its options', pt:'Selecione uma forma antes de abrir as opções' };

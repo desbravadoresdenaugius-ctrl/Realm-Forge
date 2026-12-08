@@ -9,6 +9,13 @@ function drawWorld(g){
   // are drawn on top of the clip edge. Without the clip the sea runs over the
   // margin and the frame reads as a picture pasted onto a background instead of
   // a chart printed on paper.
+  const rMode = (typeof RENDER_MODES !== 'undefined' && RENDER_MODES[S.renderMode]) ? S.renderMode : 'vivid';
+  const rCfg = (typeof RENDER_MODES !== 'undefined' && RENDER_MODES[rMode]) ? RENDER_MODES[rMode] : null;
+  const rFilter = (rCfg && rCfg.filter && rCfg.filter !== 'none') ? rCfg.filter : '';
+  const drawCarto = () => {
+    if(rFilter){ g.save(); g.filter = rFilter; drawChartCartography(g); g.restore(); }
+    else drawChartCartography(g);
+  };
   const noFrame = (typeof frameMetrics === 'function') && frameMetrics(W, H).none;
   if (typeof drawPaperMargin === 'function' && !noFrame) {
     drawPaperMargin(g, W, H);
@@ -22,20 +29,43 @@ function drawWorld(g){
     g.rect(m.x0, m.y0, m.x1 - m.x0, m.y1 - m.y0);
     g.clip();
     drawLayers(g);
-    drawChartCartography(g);
+    drawCarto();
     g.restore();
     // The margin rules and corner blocks sit ON the boundary, so they are drawn
     // after the clip is released.
     drawMarginRules(g);
   } else {
     drawLayers(g);
-    drawChartCartography(g);
+    drawCarto();
   }
   drawFrame(g);
 }
 /* The layer stack, unchanged and now separable from the margin, which has to be
    drawn underneath it. */
+function drawRenderModeOverlay(g, mode){
+  const cfg = (typeof RENDER_MODES !== 'undefined' && RENDER_MODES[mode]) ? RENDER_MODES[mode] : null;
+  if(!cfg || mode === 'vivid') return;
+  g.save();
+  if(cfg.wash){
+    g.fillStyle = cfg.wash;
+    g.fillRect(0, 0, W, H);
+  }
+  if(cfg.hatch){
+    g.strokeStyle = 'rgba(28,22,16,.075)';
+    g.lineWidth = 1;
+    g.beginPath();
+    for(let y = 0; y < H; y += 7){
+      g.moveTo(0, y); g.lineTo(W, y);
+    }
+    g.stroke();
+  }
+  g.restore();
+}
+
 function drawLayers(g){
+  const rMode = (typeof RENDER_MODES !== 'undefined' && RENDER_MODES[S.renderMode]) ? S.renderMode : 'vivid';
+  const rCfg = (typeof RENDER_MODES !== 'undefined' && RENDER_MODES[rMode]) ? RENDER_MODES[rMode] : null;
+  const rFilter = (rCfg && rCfg.filter && rCfg.filter !== 'none') ? rCfg.filter : '';
   // Layers render child->parent through the stack (top of list = front).
   for(let li=S.layers.length-1; li>=0; li--){
     if(S.layers[li].kind==='light') continue;      // composited after the stack
@@ -47,7 +77,9 @@ function drawLayers(g){
     else if(L.blend==='screen') g.globalCompositeOperation='screen';
     else if(L.blend==='overlay') g.globalCompositeOperation='overlay';
     else if(L.blend==='darken') g.globalCompositeOperation='darken';
-    if(L.filter && L.filter!=='none') g.filter=LAYER_FILTERS[L.filter]||'none';
+    const layerFilter = (L.filter && L.filter!=='none') ? (LAYER_FILTERS[L.filter]||'') : '';
+    const comboFilter = [layerFilter, rFilter].filter(Boolean).join(' ');
+    if(comboFilter) g.filter = comboFilter;
     drawLayerKind(g,L.kind,L.id);
     // Rivers are water, not routes. They belong to the Water layer — the same
     // place as the Land− that carves them — but they have to sit on top of the
@@ -69,7 +101,15 @@ function drawLayers(g){
     if(shadeC){ g.globalCompositeOperation='multiply'; g.drawImage(shadeC,0,0); }
     g.restore();
   }
-  drawAgedOverlay(g);
+  drawRenderModeOverlay(g, rMode);
+  if(rMode === 'ink'){
+    g.save();
+    g.filter = 'grayscale(1)';
+    drawAgedOverlay(g);
+    g.restore();
+  } else {
+    drawAgedOverlay(g);
+  }
 }
 /* Rivers ride on the Water layer but are drawn above the land it sits under,
    so they get their own pass instead of a slot in the layer loop. */
@@ -271,6 +311,25 @@ function drawLayerKind(g, kind, layerId){
       }
       g.restore();
     });
+    // Pinned travel routes (from Ruler M -> Pin route): dashed journey line + waypoints
+    (S.routes || []).forEach(rt => {
+      if(rt.visible === false || !rt.points || rt.points.length < 2) return;
+      g.save();
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      g.beginPath();
+      rt.points.forEach((pt, idx) => idx ? g.lineTo(pt[0], pt[1]) : g.moveTo(pt[0], pt[1]));
+      g.strokeStyle = 'rgba(242,227,208,.78)'; g.lineWidth = 6; g.setLineDash([]); g.stroke();
+      g.strokeStyle = rt.color || '#9c3d12'; g.lineWidth = 3;
+      g.setLineDash(Array.isArray(rt.dash) ? rt.dash : [10, 6]); g.stroke();
+      g.setLineDash([]);
+      rt.points.forEach((pt, idx) => {
+        const end = (idx === 0 || idx === rt.points.length - 1);
+        g.beginPath(); g.arc(pt[0], pt[1], end ? 5.5 : 3.5, 0, Math.PI * 2);
+        g.fillStyle = end ? (rt.color || '#9c3d12') : '#f2e3d0'; g.fill();
+        g.lineWidth = 1.6; g.strokeStyle = end ? '#f2e3d0' : (rt.color || '#9c3d12'); g.stroke();
+      });
+      g.restore();
+    });
     return;
   }
   if(kind==='objects'){
@@ -303,6 +362,29 @@ function drawLayerKind(g, kind, layerId){
     return;
   }
   if(kind==='labels'){
+    // Pinned route travel-time cartouches sit above stamps so mountains never hide them
+    (S.routes || []).forEach(rt => {
+      if(rt.visible === false || !rt.points || rt.points.length < 2) return;
+      g.save();
+      const midIdx = Math.floor((rt.points.length - 1) / 2);
+      const a = rt.points[midIdx], b = rt.points[Math.min(midIdx + 1, rt.points.length - 1)];
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 - 14;
+      const modeLbl = (typeof t === 'function' && T && T['route.mode.' + (rt.mode || 'horse')])
+        ? t('route.mode.' + (rt.mode || 'horse')) : (rt.mode || 'Horse');
+      const badgeTxt = `${modeLbl} · ${rt.daysLabel || rt.distLabel || ''}`.trim();
+      g.font = '700 13px Georgia, serif';
+      const tw = g.measureText(badgeTxt).width;
+      const bw = tw + 16, bh = 22;
+      g.fillStyle = 'rgba(242,227,208,.94)';
+      g.strokeStyle = rt.color || '#7c3908';
+      g.lineWidth = 1.4;
+      g.fillRect(mx - bw / 2, my - bh / 2, bw, bh);
+      g.strokeRect(mx - bw / 2, my - bh / 2, bw, bh);
+      g.fillStyle = '#241a10';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(badgeTxt, mx, my + 0.5);
+      g.restore();
+    });
     S.texts.forEach((t,i)=>{
       g.save();
       g.font = `700 ${t.size}px ${t.font}`;

@@ -50,7 +50,7 @@ function generateWorld(seed, opts){
   }
   rng = mulberry32(seed||Math.floor(Math.random()*1e9));
   landCtx.clearRect(0,0,W,H); terrainCtx.clearRect(0,0,W,H);
-  S.objects=[]; S.texts=[]; S.paths=[]; S.lines=[]; S.shapes=[];
+  S.objects=[]; S.texts=[]; S.paths=[]; S.lines=[]; S.shapes=[]; S.routes=[];
   // Land comes from a height field, the same way the Living World builds it.
   //
   // Drawing a shape and calling that the coast is what made earlier maps look

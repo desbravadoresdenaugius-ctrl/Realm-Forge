@@ -180,6 +180,20 @@ const MAP_SCALES = {
   world:       { scaleWidth: 6000, unit: 'km', stampMult: 0.78, compassR: 0.056, lwPlates: 20, lwLand: 30 }
 };
 
+// Non-destructive cartographic render modes ("draw once, choose the look later")
+const RENDER_MODES = {
+  vivid:     { label:'Vivid (Full color)',          filter:'none',                                               wash:null },
+  ink:       { label:'Ink (Book B&W)',              filter:'grayscale(1) contrast(1.42) brightness(1.08)',       wash:'rgba(255,255,255,.14)' },
+  engraved:  { label:'Engraved (Old etching)',      filter:'sepia(0.45) grayscale(0.55) contrast(1.25) brightness(0.98)', wash:'rgba(36,30,22,.08)', hatch:true },
+  parchment: { label:'Parchment (Hand-tinted)',     filter:'sepia(0.62) saturate(0.78) contrast(0.96) brightness(1.02)', wash:'rgba(218,184,126,.16)' },
+  atlas:     { label:'Political Atlas',             filter:'saturate(1.22) contrast(1.08) brightness(1.03)',     wash:null }
+};
+const ROUTE_MODES = {
+  horse: { label:'Horse', miPerDay:45, color:'#9c3d12', dash:[10,6] },
+  foot:  { label:'Foot',  miPerDay:24, color:'#3a5e32', dash:[4,6] },
+  ship:  { label:'Ship',  miPerDay:90, color:'#1c5d82', dash:[14,6,3,6] }
+};
+
 const S = {
   tool:'select', brushSize:80, stampSize:52, roadClass:'road', opacity:.85, hardness:.7, landMode:'edge', landRough:.55,
   // Stamp ids come from two catalogues: the old procedural kit ('mountain') and
@@ -187,7 +201,7 @@ const S = {
   // default has to be one too — with the bare id the very first click on the map
   // placed the legacy vector mountain no matter which stamp was picked, because
   // nothing in the UI had written S.stamp yet.
-  terrain:'grass', stamp:'png:mountain', style:'fantasy', border:'none', mapScale:'continent',
+  terrain:'grass', stamp:'png:mountain', style:'fantasy', renderMode:'vivid', border:'none', mapScale:'continent',
   showGrid:false, showCompass:true, showTitle:true, aged:true,
   showScale:false, scaleWidth:1000, scaleUnit:'mi',
   // E4b — where the compass sits, how big it is and which way it turns. It used
@@ -199,8 +213,8 @@ const S = {
   compass:{ x:0.72, y:0.66, r:0.088, rot:0, rhumb:true },
   gridShape:'square', gridSize:100, lightMode:'warm', lightStrength:.6,
   view:{scale:1, panX:0, panY:0},
-  objects:[], texts:[], paths:[], lines:[], shapes:[], selected:null, selectedText:null,
-  selectedShape:null, selectedPath:-1, selectedLine:-1,
+  objects:[], texts:[], paths:[], lines:[], shapes:[], lore:[], routes:[], selected:null, selectedText:null,
+  selectedShape:null, selectedPath:-1, selectedLine:-1, selectedLore:null,
   // Multi-selection. `selected` stays the one object the property panel edits;
   // `selectedMulti` holds two or more indices when a marquee or shift-click has
   // gathered more than one stamp. Every operation that acts on "the selection"

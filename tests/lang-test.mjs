@@ -157,7 +157,7 @@ check('stage names are Portuguese', pt.stages.filter(s => s).every(s => /Contine
   pt.stages.slice(0, 3).join(' | '));
 check('the Living World configuration is Portuguese', ['Forma do mundo','Semente','Cobertura de terra','Povos e temperamento','Duração da história'].every(s=>pt.configText.includes(s)) && !/World shape|Land coverage|History length/.test(pt.configText), pt.configText.slice(0,160));
 check('the 11 generation stages use the compact list', pt.stages.length===11 && pt.stageHeight<350, `${pt.stages.length} stages / ${Math.round(pt.stageHeight)} px`);
-check('Open in Editor keeps the Living World language', pt.door.editorOpen && pt.door.picker==='pt' && pt.door.randomize==='Sortear' && pt.door.tabs.join('|')==='Ferramenta|Mapa|Cena' && pt.door.name==='Mundo de Alden', JSON.stringify(pt.door));
+check('Open in Editor keeps the Living World language', pt.door.editorOpen && pt.door.picker==='pt' && pt.door.randomize==='Sortear' && pt.door.tabs.join('|')==='Ferramenta|Mapa|Lore|Cena' && pt.door.name==='Mundo de Alden', JSON.stringify(pt.door));
 check('traits are shown translated', pt.traits.join(',') === 'Marítimo,Devoto', pt.traits.join(','));
 check('the status line is Portuguese', /Pronto, /.test(pt.status) && !/World of Alden/.test(pt.status), pt.status);
 
@@ -249,7 +249,7 @@ console.log('\n— The editor is translated where it is reached —');
   check('…with six labels, not fewer than English', r.names.length === 6, `${r.names.length} labels`);
   check('the map name field is Portuguese', r.mapName === 'Reino Sem Nome', r.mapName);
   check('the editor has its own language picker', r.picker && r.pickerValue === 'pt', `${r.pickerValue}`);
-  check('toolbar tools and pane tabs are Portuguese', r.toolbarPT.slice(0, 14).join('|') === 'Selecionar|Mover|Terra +|Terra −|Pincel|Apagar|Estampa|Texto|Rio|Estrada|Luz|Linha|Forma|Grade' && r.tabsPT.join('|') === 'Ferramenta|Mapa|Cena', `${r.toolbarPT.join(' · ')} / ${r.tabsPT.join(' · ')}`);
+  check('toolbar tools and pane tabs are Portuguese', r.toolbarPT.slice(0, 14).join('|') === 'Selecionar|Mover|Terra +|Terra −|Pincel|Apagar|Estampa|Texto|Rio|Estrada|Luz|Linha|Forma|Grade' && r.tabsPT.join('|') === 'Ferramenta|Mapa|Lore|Cena', `${r.toolbarPT.join(' · ')} / ${r.tabsPT.join(' · ')}`);
   check('editor tooltips, search and autosave labels are Portuguese', r.toolTitlesPT[0].startsWith('Selecionar') && r.toolTitlesPT[2].startsWith('Adicionar terra') && r.searchPlaceholderPT==='Buscar estampas…' && r.autosaveTitlePT==='Salvo automaticamente neste navegador', `${r.toolTitlesPT.slice(0,3).join(' | ')} / ${r.searchPlaceholderPT} / ${r.autosaveTitlePT}`);
   check('the picker switches to English and back without losing its choice or map', r.switchedEN && r.switchedBackPT && r.storedLang === 'pt' && r.mapSurvived, `${r.switchedEN}/${r.switchedBackPT}/${r.storedLang}; labels=${r.mapSurvived}`);
   check('no "Vector kit" control is offered', r.packToggle === false, String(r.packToggle));
