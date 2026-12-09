@@ -1031,16 +1031,6 @@ Object.assign(UI_TEXT, {
   'Sprite Pack: click a PNG sprite, then click the map to place it. Scroll over a placed stamp to resize it. Upload your own PNG or draw one in the Pixel Editor.':'Pacote de estampas: clique em uma estampa e depois no mapa para posicioná-la. Use a roda do mouse sobre uma estampa para redimensionar. Envie seu PNG ou desenhe no Editor de Pixels.',
   'Follow relief automatically (click source)':'Seguir relevo automaticamente (clique na nascente)',
   'Turn this on and click a mountain or ridge to trace a river downhill to the sea.':'Ative esta opção e clique em uma montanha ou crista para traçar um rio descendo até o mar.',
-  'Fog of war':'Névoa de guerra',
-  'Enable fog of war':'Ativar névoa de guerra',
-  'Reveal brush':'Pincel revelar',
-  'Cover brush':'Pincel cobrir',
-  'Fog brush size:':'Tamanho do pincel de névoa:',
-  'Fog brush size':'Tamanho do pincel de névoa',
-  'Player view (opaque fog)':'Visão dos jogadores (névoa opaca)',
-  'Cover all':'Cobrir tudo',
-  'Clear all':'Revelar tudo',
-  'Drag over the map with Reveal brush to uncover areas for players. Press F for presentation mode.':'Arraste sobre o mapa com o Pincel revelar para abrir áreas aos jogadores. Pressione F para o modo apresentação.',
   'Book print studio (300 DPI)':'Estúdio de impressão de livro (300 DPI)',
   'Print format':'Formato de impressão',
   '6×9" Double spread (3600×2700)':'6×9" Página dupla (3600×2700)',
@@ -1056,8 +1046,6 @@ T['print.spine_badge'] = { en:'Spine fold', pt:'Dobra da lombada' };
 T['toast.k.river_start_on_land'] = { en:'Click on land (a mountain or ridge) to start a river', pt:'Clique em terra (uma montanha ou crista) para iniciar o rio' };
 T['toast.k.river_traced'] = { en:'River traced downhill to the coast ({pts} points)', pt:'Rio traçado relevo abaixo até a costa ({pts} pontos)' };
 T['toast.k.print_exported'] = { en:'Book print exported at 300 DPI ({w} × {h} px)', pt:'Impressão de livro exportada em 300 DPI ({w} × {h} px)' };
-T['toast.k.fog_reveal_ready'] = { en:'Reveal brush ready — drag on the map to lift the fog', pt:'Pincel revelar pronto — arraste no mapa para dissipar a névoa' };
-T['toast.k.fog_cover_ready'] = { en:'Cover brush ready — drag on the map to shroud areas in fog', pt:'Pincel cobrir pronto — arraste no mapa para encobrir áreas com névoa' };
 T['toast.k.heightmap_imported'] = { en:'Heightmap imported — coastline & relief sculpted', pt:'Mapa de altura importado — litoral e relevo esculpidos' };
 T['toast.k.heightmap_invalid']  = { en:'That file could not be read as a heightmap image', pt:'Não foi possível ler esse arquivo como imagem de mapa de altura' };
 T['toast.k.stamp_pack_empty']    = { en:'Upload or draw at least one custom stamp before exporting a pack', pt:'Envie ou desenhe ao menos uma estampa personalizada antes de exportar o pacote' };

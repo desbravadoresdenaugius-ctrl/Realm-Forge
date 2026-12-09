@@ -5,7 +5,7 @@
   This file is generated. Edit src/*.js and src/style.css, then run
   `python3 tools/build.py`. Changes made here are overwritten.
 
-  Built from 24 modules, 770 KB of source.
+  Built from 24 modules, 776 KB of source.
 -->
 
 <html lang="en">
@@ -291,22 +291,28 @@
   .icon-btn{background:#2e2416;border:1px solid var(--line);color:var(--parch);min-width:34px;height:34px;border-radius:2px;font-size:var(--t-lead);padding:0 8px}
   .icon-btn:hover,.icon-btn.active{background:#2b2118;border-color:var(--gold2)}
   .editor-main{flex:1;display:flex;min-height:0}
-  .toolbar{width:60px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:10px 6px;gap:5px;overflow-y:auto;flex-shrink:0}
-  .tool-btn{width:46px;height:46px;border-radius:2px;border:1px solid transparent;background:transparent;color:var(--parch);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px}
-  .tool-btn svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .toolbar{width:54px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:8px 4px;gap:4px;overflow-y:auto;flex-shrink:0}
+  .tool-flyout{position:absolute;left:0;top:0;bottom:0;width:248px;background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:10px;z-index:25;box-shadow:4px 0 18px rgba(0,0,0,.45)}
+  .tool-flyout[hidden]{display:none !important}
+  .tool-flyout h5{margin:12px 0 6px;color:var(--parch);font-size:var(--t-lead);border-bottom:1px solid var(--line);padding-bottom:4px}
+  .tool-flyout label{font-family:Georgia,serif;font-size:var(--t-body);color:var(--muted);display:block;margin:6px 0 3px}
+  .tool-flyout input[type=range]{width:100%}
+  .tool-flyout input[type=text],.tool-flyout select{width:100%;background:#1a140d;border:1px solid var(--line);color:var(--parch);padding:6px 8px;border-radius:2px;font-size:var(--t-body)}
+  .tool-btn{width:44px;height:44px;border-radius:2px;border:1px solid transparent;background:transparent;color:var(--parch);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px}
+  .tool-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .tool-btn small{font-size:var(--t-micro);font-family:Georgia,serif;letter-spacing:0;color:var(--muted)}
   .tool-btn:hover{background:var(--panel2)}
   .tool-btn.active{background:#2b2118;border-color:var(--gold2);color:var(--gold2)}
   .tool-btn.active small{color:var(--gold2)}
-  .tool-sep{width:36px;height:1px;background:var(--line);margin:4px 0}
+  .tool-sep{width:34px;height:1px;background:var(--line);margin:3px 0}
   .canvas-wrap{flex:1;background:#14100a;position:relative;overflow:hidden}
   #mapCanvas{background:#1a3a52;border:1px solid #2b2118;cursor:crosshair;touch-action:none;position:absolute;left:50%;top:50%;transform-origin:center center}
   #brushCursor{position:absolute;border:1.5px solid rgba(255,255,255,.85);border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);box-shadow:0 0 0 1px rgba(0,0,0,.5);display:none;z-index:5}
   .canvas-hint{position:absolute;left:12px;bottom:12px;right:12px;background:rgba(10,22,36,.88);border:1px solid var(--line);border-radius:2px;padding:7px 11px;font-family:Georgia,serif;font-size:var(--t-small);color:#c8d4e2;line-height:1.5;z-index:6;transition:opacity .5s}
   .canvas-hint.faded{opacity:0;pointer-events:none}
   .canvas-hint b{color:var(--gold2)}
-  .panel{width:302px;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:12px;flex-shrink:0}
-  .panel h5{margin:16px 0 8px;color:var(--parch);font-size:var(--t-lead);border-bottom:1px solid var(--line);padding-bottom:6px}
+  .panel{width:260px;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:10px;flex-shrink:0}
+  .panel h5{margin:12px 0 6px;color:var(--parch);font-size:var(--t-lead);border-bottom:1px solid var(--line);padding-bottom:4px}
   .panel h5:first-child{margin-top:0}
   .panel label{font-family:Georgia,serif;font-size:var(--t-body);color:var(--muted);display:block;margin:8px 0 4px}
   .panel input[type=range]{width:100%}
@@ -1012,14 +1018,7 @@ body.zen-mode #editor .editor-main{ height:100vh; }
 .route-meta span{ font-size:var(--t-mini); color:var(--muted); }
 .route-acts{ display:flex; gap:4px; flex-shrink:0; }
 
-/* Phase 2: Fog of War & Book Print Studio controls */
-.fog-box{
-  margin-top:6px; padding:8px; border:1px solid var(--line);
-  background:#1d160e; border-radius:2px;
-}
-.fog-box .btn.active{
-  background:#283b47; border-color:var(--gold2); color:#fff;
-}
+/* Phase 2: Book Print Studio controls */
 
 footer .foot-links a{color:inherit;opacity:.75;text-decoration:underline dotted;text-underline-offset:3px}
 footer .foot-links a:hover{opacity:1}
@@ -1028,12 +1027,15 @@ footer .foot-links a:hover{opacity:1}
 .explorer3d-modal{max-width:92vw;width:1080px;max-height:92vh;display:flex;flex-direction:column;gap:10px;padding:16px 20px}
 .explorer3d-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
 .explorer3d-header h3{margin:0}
+.explorer3d-header .btn{color:var(--ink);border-color:var(--rule2)}
+.explorer3d-header .btn:hover{background:rgba(40,59,71,.08);border-color:var(--teal);color:var(--teal)}
 .explorer3d-controls{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
 .explorer3d-ctrl{display:inline-flex;align-items:center;gap:6px;font-family:Georgia,serif;font-size:var(--t-body);color:#2b2118;cursor:pointer}
 .explorer3d-ctrl input[type=range]{width:100px}
 .explorer3d-stage{position:relative;width:100%;height:66vh;min-height:360px;background:#0f141c;border:1px solid #2b2118;border-radius:2px;overflow:hidden}
 #explorer3dCanvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 #explorer3dCanvas:active{cursor:grabbing}
+#explorer3dOverlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .explorer3d-error{position:absolute;inset:0;display:grid;place-items:center;color:#f5edd6;font-family:Georgia,serif;font-size:var(--t-lead)}
 .explorer3d-hint{margin:0;font-size:var(--t-small);color:#4a3a28;text-align:center}
 </style>
@@ -1173,38 +1175,11 @@ footer .foot-links a:hover{opacity:1}
     </div>
 
     <div class="canvas-wrap" id="canvasWrap">
-      <canvas id="mapCanvas" width="1600" height="1000"></canvas>
-      <canvas id="overlayCanvas" width="1600" height="1000" aria-hidden="true"></canvas>
-      <div class="measure-hud" id="measureHud" hidden role="status" aria-live="polite">
-        <span class="measure-readout" id="measureReadout">Click points on the map to measure distance</span>
-        <select id="measureMode" aria-label="Route travel mode" class="measure-mode-sel">
-          <option value="horse">Horse</option>
-          <option value="foot">Foot</option>
-          <option value="ship">Ship</option>
-        </select>
-        <button class="btn btn-sm" id="measurePinBtn" type="button" title="Save this journey on the map">Pin route</button>
-        <button class="btn btn-sm" id="measureClearBtn" type="button">Clear</button>
-        <button class="btn btn-sm" id="measureCloseBtn" type="button" title="Exit ruler (Esc / M)">Done</button>
-      </div>
-      <div id="brushCursor"></div>
-      <div class="canvas-hint" id="hintBox"><b>Tip:</b> Click <b>Randomize</b> for an instant world, or sculpt land with Land+. Scroll to zoom, drag with Pan to move.</div>
-    </div>
-
-    <div class="panel" id="panel">
-      <div class="row" style="margin:0 0 10px">
-        <button class="btn btn-sm ghost" id="undoBtn2" style="flex:1">↩ Undo</button>
-        <button class="btn btn-sm ghost" id="redoBtn2" style="flex:1">↪ Redo</button>
-      </div>
-      <div class="pane-tabs" role="tablist">
-        <button class="pane-tab active" data-pane="tool">Tool</button>
-        <button class="pane-tab" data-pane="map">Map</button>
-        <button class="pane-tab" data-pane="lore">Lore</button>
-        <button class="pane-tab" data-pane="scene">Scene</button>
-      </div>
-
+      <div id="toolFlyout" class="tool-flyout" hidden>
       <div id="pane-tool">
-        <div class="pane-head">
+        <div class="pane-head" style="display:flex;align-items:center;justify-content:space-between">
           <span class="pane-head-name" id="paneToolName">Select</span>
+          <button class="icobtn" id="toolFlyoutClose" type="button" title="Collapse tool options" aria-label="Collapse tool options">✕</button>
         </div>
 
         <div class="tsec" data-for="landAdd landSub">
@@ -1546,7 +1521,32 @@ footer .foot-links a:hover{opacity:1}
         </div>
       </div>
 
-      <div id="pane-map" hidden>
+      </div>
+      <canvas id="mapCanvas" width="1600" height="1000"></canvas>
+      <canvas id="overlayCanvas" width="1600" height="1000" aria-hidden="true"></canvas>
+      <div class="measure-hud" id="measureHud" hidden role="status" aria-live="polite">
+        <span class="measure-readout" id="measureReadout">Click points on the map to measure distance</span>
+        <select id="measureMode" aria-label="Route travel mode" class="measure-mode-sel">
+          <option value="horse">Horse</option>
+          <option value="foot">Foot</option>
+          <option value="ship">Ship</option>
+        </select>
+        <button class="btn btn-sm" id="measurePinBtn" type="button" title="Save this journey on the map">Pin route</button>
+        <button class="btn btn-sm" id="measureClearBtn" type="button">Clear</button>
+        <button class="btn btn-sm" id="measureCloseBtn" type="button" title="Exit ruler (Esc / M)">Done</button>
+      </div>
+      <div id="brushCursor"></div>
+      <div class="canvas-hint" id="hintBox"><b>Tip:</b> Click <b>Randomize</b> for an instant world, or sculpt land with Land+. Scroll to zoom, drag with Pan to move.</div>
+    </div>
+
+    <div class="panel" id="panel">
+      <div class="pane-tabs" role="tablist">
+        <button class="pane-tab active" data-pane="map">Map</button>
+        <button class="pane-tab" data-pane="lore">Lore</button>
+        <button class="pane-tab" data-pane="scene">Scene</button>
+      </div>
+
+      <div id="pane-map">
       <div id="layersList"></div>
       <div class="row" style="margin-top:6px">
         <button class="btn btn-sm" id="addLayerBtn">+ Add layer</button>
@@ -1584,23 +1584,6 @@ footer .foot-links a:hover{opacity:1}
       <div id="objectList" role="listbox" aria-label="Stamps on this map"
            style="max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:2px;padding-right:2px"></div>
       <p id="objEmpty" hidden style="font-family:Georgia;font-size:var(--t-small);color:var(--muted);margin:4px 0 0"></p>
-
-      <h5 style="margin-top:14px">Fog of war</h5>
-      <label class="row" style="align-items:center;margin:4px 0"><input type="checkbox" id="fogEnableCheck" style="flex:0 0 auto" aria-label="Enable fog of war"> Enable fog of war</label>
-      <div id="fogControls" hidden class="fog-box">
-        <div class="row" style="gap:4px">
-          <button class="btn btn-sm" id="fogRevealBtn" type="button" style="flex:1">Reveal brush</button>
-          <button class="btn btn-sm" id="fogCoverBtn" type="button" style="flex:1">Cover brush</button>
-        </div>
-        <label for="fogBrushSize">Fog brush size: <span id="fogBrushSizeVal">110</span>px</label>
-        <input type="range" id="fogBrushSize" min="24" max="320" value="110" aria-label="Fog brush size">
-        <label class="row" style="align-items:center;margin:4px 0"><input type="checkbox" id="fogPlayerCheck" style="flex:0 0 auto" aria-label="Player view (opaque fog)"> Player view (opaque fog)</label>
-        <div class="row" style="gap:4px;margin-top:4px">
-          <button class="btn btn-sm" id="fogFillAllBtn" type="button" style="flex:1">Cover all</button>
-          <button class="btn btn-sm" id="fogClearAllBtn" type="button" style="flex:1">Clear all</button>
-        </div>
-        <p class="pane-note" style="margin:6px 0 0">Drag over the map with Reveal brush to uncover areas for players. Press F for presentation mode.</p>
-      </div>
 
       </div>
 
@@ -1721,7 +1704,7 @@ footer .foot-links a:hover{opacity:1}
            line so a map's state can still be checked at a glance. -->
       <p class="pane-note" id="gridMapNote">Grid: off. Turn it on with the Grid tool in the toolbar.</p>
       <label class="row" style="align-items:center"><input type="checkbox" id="showCompass" checked style="flex:0 0 auto" aria-label="Show compass"> Compass rose</label>
-      <label class="row" style="align-items:center"><input type="checkbox" id="showTitle" checked style="flex:0 0 auto" aria-label="Show map title"> Map title cartouche</label>
+      <label class="row" style="align-items:center"><input type="checkbox" id="showTitle" style="flex:0 0 auto" aria-label="Show map title"> Map title cartouche</label>
       <label class="row" style="align-items:center"><input type="checkbox" id="agedCheck" checked style="flex:0 0 auto" aria-label="Aged parchment overlay"> Aged parchment (grain, folds, stains)</label>
       <label class="row" style="align-items:center"><input type="checkbox" id="showScale" style="flex:0 0 auto" aria-label="Show scale bar"> Scale bar</label>
       <div id="scaleBlock" hidden style="margin:4px 0 8px">
@@ -2105,8 +2088,8 @@ footer .foot-links a:hover{opacity:1}
       <div class="explorer3d-controls">
         <label class="explorer3d-ctrl">
           <span data-i18n="explorer3d.exag">Elevation</span>
-          <input type="range" id="explorer3dExag" min="0.2" max="4.0" step="0.1" value="1.2">
-          <span id="explorer3dExagVal">1.2×</span>
+          <input type="range" id="explorer3dExag" min="0.2" max="4.0" step="0.1" value="1.0">
+          <span id="explorer3dExagVal">1.0×</span>
         </label>
         <label class="explorer3d-ctrl">
           <input type="checkbox" id="explorer3dWater" checked>
@@ -2118,6 +2101,7 @@ footer .foot-links a:hover{opacity:1}
     </div>
     <div class="explorer3d-stage">
       <canvas id="explorer3dCanvas"></canvas>
+      <canvas id="explorer3dOverlay"></canvas>
       <div id="explorer3dError" class="explorer3d-error" style="display:none">WebGL is not available in this browser.</div>
     </div>
     <p class="explorer3d-hint" data-i18n="explorer3d.hint">Drag: orbit · Right-drag / Shift+drag: pan · Scroll: zoom</p>
@@ -3198,16 +3182,6 @@ Object.assign(UI_TEXT, {
   'Sprite Pack: click a PNG sprite, then click the map to place it. Scroll over a placed stamp to resize it. Upload your own PNG or draw one in the Pixel Editor.':'Pacote de estampas: clique em uma estampa e depois no mapa para posicioná-la. Use a roda do mouse sobre uma estampa para redimensionar. Envie seu PNG ou desenhe no Editor de Pixels.',
   'Follow relief automatically (click source)':'Seguir relevo automaticamente (clique na nascente)',
   'Turn this on and click a mountain or ridge to trace a river downhill to the sea.':'Ative esta opção e clique em uma montanha ou crista para traçar um rio descendo até o mar.',
-  'Fog of war':'Névoa de guerra',
-  'Enable fog of war':'Ativar névoa de guerra',
-  'Reveal brush':'Pincel revelar',
-  'Cover brush':'Pincel cobrir',
-  'Fog brush size:':'Tamanho do pincel de névoa:',
-  'Fog brush size':'Tamanho do pincel de névoa',
-  'Player view (opaque fog)':'Visão dos jogadores (névoa opaca)',
-  'Cover all':'Cobrir tudo',
-  'Clear all':'Revelar tudo',
-  'Drag over the map with Reveal brush to uncover areas for players. Press F for presentation mode.':'Arraste sobre o mapa com o Pincel revelar para abrir áreas aos jogadores. Pressione F para o modo apresentação.',
   'Book print studio (300 DPI)':'Estúdio de impressão de livro (300 DPI)',
   'Print format':'Formato de impressão',
   '6×9" Double spread (3600×2700)':'6×9" Página dupla (3600×2700)',
@@ -3223,8 +3197,6 @@ T['print.spine_badge'] = { en:'Spine fold', pt:'Dobra da lombada' };
 T['toast.k.river_start_on_land'] = { en:'Click on land (a mountain or ridge) to start a river', pt:'Clique em terra (uma montanha ou crista) para iniciar o rio' };
 T['toast.k.river_traced'] = { en:'River traced downhill to the coast ({pts} points)', pt:'Rio traçado relevo abaixo até a costa ({pts} pontos)' };
 T['toast.k.print_exported'] = { en:'Book print exported at 300 DPI ({w} × {h} px)', pt:'Impressão de livro exportada em 300 DPI ({w} × {h} px)' };
-T['toast.k.fog_reveal_ready'] = { en:'Reveal brush ready — drag on the map to lift the fog', pt:'Pincel revelar pronto — arraste no mapa para dissipar a névoa' };
-T['toast.k.fog_cover_ready'] = { en:'Cover brush ready — drag on the map to shroud areas in fog', pt:'Pincel cobrir pronto — arraste no mapa para encobrir áreas com névoa' };
 T['toast.k.heightmap_imported'] = { en:'Heightmap imported — coastline & relief sculpted', pt:'Mapa de altura importado — litoral e relevo esculpidos' };
 T['toast.k.heightmap_invalid']  = { en:'That file could not be read as a heightmap image', pt:'Não foi possível ler esse arquivo como imagem de mapa de altura' };
 T['toast.k.stamp_pack_empty']    = { en:'Upload or draw at least one custom stamp before exporting a pack', pt:'Envie ou desenhe ao menos uma estampa personalizada antes de exportar o pacote' };
@@ -3624,6 +3596,7 @@ function autoName(o){
   return n > 0 ? label + ' #' + n : label;
 }
 function objLocked(o){ return !!(o && o.locked); }
+function pathLocked(p){ return !!(p && p.locked); }
 function objById(id){ return S.objects.find(o => o.id === id) || null; }
 function objAt(i){ return S.objects[i] || null; }
 /* A restored map has to come back with ids that are unique and that do not
@@ -3722,8 +3695,8 @@ const S = {
   // placed the legacy vector mountain no matter which stamp was picked, because
   // nothing in the UI had written S.stamp yet.
   terrain:'grass', stamp:'png:mountain', style:'fantasy', customPalette:null, renderMode:'vivid', border:'none', mapScale:'continent',
-  riverAutoFlow:false, fogEnabled:false, fogMode:'reveal', fogPlayerView:false, fogBrushSize:110, showPrintFold:false,
-  showGrid:false, showCompass:true, showTitle:true, aged:true,
+  riverAutoFlow:false, showPrintFold:false,
+  showGrid:false, showCompass:true, showTitle:false, aged:true,
   showScale:false, scaleWidth:1000, scaleUnit:'mi', scale:{width:1000,unit:'mi'},
   // E4b — where the compass sits, how big it is and which way it turns. It used
   // to be nailed to the top-right corner at a fixed radius, which measured 8.5%
@@ -3853,12 +3826,11 @@ let RELIEF_STRENGTH = 4;
 // How far the shading ramp reaches either side of flat grey. Like STRENGTH this
 // is a measured number (see the sweep in the E3 worklog), not a taste one.
 let RELIEF_CONTRAST = 127;
-let landMask, landCtx, terrainC, terrainCtx, waterC, waterCtx, tmpLand, tmpCtx, baseLand, baseCtx, lightC, lightCtx, shadeC, shadeCtx, fogC, fogCtx;
+let landMask, landCtx, terrainC, terrainCtx, waterC, waterCtx, tmpLand, tmpCtx, baseLand, baseCtx, lightC, lightCtx, shadeC, shadeCtx;
 function allocateCanvases(){
   landMask = makeCanvas(W,H); landCtx = landMask.getContext('2d', READ_FAST);
   lightC = makeCanvas(W,H); lightCtx = lightC.getContext('2d');
   shadeC = makeCanvas(W,H); shadeCtx = shadeC.getContext('2d');
-  fogC = makeCanvas(W,H); fogCtx = fogC.getContext('2d', READ_FAST);
   terrainC = makeCanvas(W,H); terrainCtx = terrainC.getContext('2d');
   waterC = makeCanvas(W,H); waterCtx = waterC.getContext('2d');
   tmpLand = makeCanvas(W,H); tmpCtx = tmpLand.getContext('2d');
@@ -5358,12 +5330,6 @@ function drawLayers(g){
       g.drawImage(img, dx, dy, dw, dh);
       g.restore();
     }
-  }
-  if(S.fogEnabled && typeof fogC !== 'undefined' && fogC){
-    g.save();
-    g.globalAlpha = S.fogPlayerView ? 0.96 : 0.62;
-    g.drawImage(fogC, 0, 0);
-    g.restore();
   }
   drawRenderModeOverlay(g, rMode);
   if(rMode === 'ink'){
@@ -7883,8 +7849,8 @@ function renderOverlay(){
     if(typeof updateMeasureHud === 'function') updateMeasureHud();
   }
 
-  // 4. Lore Atlas pin indicators (visible on overlay when Lore tab is open; hidden in Fog Player view; never exported)
-  if(typeof PaneUI !== 'undefined' && PaneUI.tab === 'lore' && !(S.fogEnabled && S.fogPlayerView) && Array.isArray(S.lore) && S.lore.length){
+  // 4. Lore Atlas pin indicators (visible on overlay when Lore tab is open; never exported)
+  if(typeof PaneUI !== 'undefined' && PaneUI.tab === 'lore' && Array.isArray(S.lore) && S.lore.length){
     og.save();
     S.lore.forEach(entry => {
       if(!isFinite(entry.x) || !isFinite(entry.y)) return;
@@ -8189,7 +8155,7 @@ canvas.addEventListener('pointerdown', e=>{
             const pt = S.paths[i];
             const visible = pt.kind==='road' ? (isVisible('paths')&&!layerLocked('paths'))
                                               : (isVisible('water')&&!layerLocked('water'));
-            if(!visible) continue;
+            if(!visible || objLocked(pt)) continue;
             if(pathHit(pt,p)>=0){ S.selectedPath=i; break; }
           }
         }
@@ -8354,7 +8320,7 @@ canvas.addEventListener('pointermove', e=>{
   if(e.pointerType==='touch' || S.tool==='stamp' || dragGizmo){ cur.style.display='none'; }
   else {
     cur.style.display='block'; cur.style.left=(e.clientX-wrapRect.left)+'px'; cur.style.top=(e.clientY-wrapRect.top)+'px';
-    const dispSize=(S.tool==='fog' ? (S.fogBrushSize||110) : S.brushSize)*S.view.scale;
+    const dispSize=S.brushSize*S.view.scale;
     cur.style.width=dispSize+'px'; cur.style.height=dispSize+'px';
   }
   if(S.panStart){
@@ -8714,7 +8680,6 @@ function applyBrush(p){
   else if(S.tool==='light') paintLight(p.x,p.y,false);
   else if(S.tool==='lightErase') paintLight(p.x,p.y,true);
   else if(S.tool==='erase') eraseTerrain(p.x,p.y);
-  else if(S.tool==='fog' && typeof paintFog==='function') paintFog(p.x,p.y,S.fogMode);
 }
 
 
@@ -8880,12 +8845,20 @@ const CtxMenu = {
     if(target.kind === 'path'){
       const path = S.paths[target.idx];
       const what = path.kind === 'road' ? 'road' : path.kind === 'river' ? 'river' : 'line';
+      const locked = objLocked(path);
       items.push({ label:'Select', run:() => { S.selectedPath = target.idx; syncSelectionUI(); render(); } });
-      items.push({ sep:true });
-      items.push({ label:'Delete '+what, hint:'Del', danger:true, run:() => {
-        S.paths.splice(target.idx, 1); S.selectedPath = -1;
-        syncSelectionUI(); render(); pushHistory(); toast(cap(what) + ' removed — Ctrl+Z brings it back');
+      items.push({ label: locked ? 'Unlock' : 'Lock', hint:'L', run:() => {
+        path.locked = !locked;
+        if(path.locked && S.selectedPath === target.idx) S.selectedPath = -1;
+        syncSelectionUI(); render(); pushHistory();
       } });
+      if(!locked){
+        items.push({ sep:true });
+        items.push({ label:'Delete '+what, hint:'Del', danger:true, run:() => {
+          S.paths.splice(target.idx, 1); S.selectedPath = -1;
+          syncSelectionUI(); render(); pushHistory(); toast(cap(what) + ' removed — Ctrl+Z brings it back');
+        } });
+      }
     }
     if(target.kind === 'shape'){
       items.push({ label:'Select', run:() => { S.selectedShape = target.idx; syncSelectionUI(); render(); } });
@@ -8987,15 +8960,15 @@ canvas.addEventListener('contextmenu', e => {
 // PNG data URLs (~80-180 ms per push) and never change during stamp/label/road/
 // frame edits. Track a monotonic version per pixel buffer and cache its PNG URL
 // by version so non-pixel actions push & undo/redo in <2 ms synchronously.
-var _pixVer = { land: 1, terrain: 1, light: 1, shade: 1, fog: 1 };
-var _pixCache = { land: new Map(), terrain: new Map(), light: new Map(), shade: new Map(), fog: new Map() };
+var _pixVer = { land: 1, terrain: 1, light: 1, shade: 1 };
+var _pixCache = { land: new Map(), terrain: new Map(), light: new Map(), shade: new Map() };
 var _pixStats = { encodes: 0, hits: 0, fastRestores: 0, pixelRestores: 0 };
 var _restoreSeq = 0;
 
 function markPixelsDirty(which){
   if(!_pixVer) return;
   if(!which || which === 'all'){
-    _pixVer.land++; _pixVer.terrain++; _pixVer.light++; _pixVer.shade++; _pixVer.fog++;
+    _pixVer.land++; _pixVer.terrain++; _pixVer.light++; _pixVer.shade++;
     return;
   }
   if(Array.isArray(which)){
@@ -9054,7 +9027,6 @@ function _statePayload(){
     grid: { show: S.showGrid, shape: S.gridShape, size: S.gridSize },
     frame: { compass: S.showCompass, title: S.showTitle, aged: S.aged, border: S.border, style: typeof frameStyle === 'function' ? frameStyle() : (S.frame || S.border || 'none'), compassState: S.compass },
     scale: { show: !!S.showScale, width: Number(S.scaleWidth) || 1000, unit: S.scaleUnit || 'mi' },
-    fog: { enabled: !!S.fogEnabled, playerView: !!S.fogPlayerView, brushSize: Number(S.fogBrushSize) || 110 },
     mapName: (typeof document !== 'undefined' && document.getElementById('mapName')) ? document.getElementById('mapName').value : undefined
   };
 }
@@ -9063,8 +9035,7 @@ function snapshot(){
     land: _pixelUrl('land', landMask),
     terrain: _pixelUrl('terrain', terrainC),
     light: _pixelUrl('light', lightC),
-    shade: _pixelUrl('shade', shadeC),
-    fogImg: _pixelUrl('fog', typeof fogC !== 'undefined' ? fogC : null)
+    shade: _pixelUrl('shade', shadeC)
   }, _statePayload());
   if(typeof customSprites !== 'undefined'){
     const list = Object.values(customSprites);
@@ -9075,13 +9046,12 @@ function snapshot(){
 function _historyEntry(){
   return {
     __rfHist: 1,
-    ver: { land: _pixVer.land, terrain: _pixVer.terrain, light: _pixVer.light, shade: _pixVer.shade, fog: _pixVer.fog },
+    ver: { land: _pixVer.land, terrain: _pixVer.terrain, light: _pixVer.light, shade: _pixVer.shade },
     pixels: {
       land: _pixelUrl('land', landMask),
       terrain: _pixelUrl('terrain', terrainC),
       light: _pixelUrl('light', lightC),
-      shade: _pixelUrl('shade', shadeC),
-      fog: _pixelUrl('fog', typeof fogC !== 'undefined' ? fogC : null)
+      shade: _pixelUrl('shade', shadeC)
     },
     state: JSON.parse(JSON.stringify(_statePayload()))
   };
@@ -9123,14 +9093,13 @@ function pushHistoryReplace(){
 function restore(snap){
   const isHist = !!(snap && typeof snap === 'object' && snap.__rfHist);
   const d = isHist ? JSON.parse(JSON.stringify(snap.state)) : JSON.parse(snap);
-  const pix = isHist ? snap.pixels : { land: d.land, terrain: d.terrain, light: d.light, shade: d.shade, fog: d.fogImg || null };
+  const pix = isHist ? snap.pixels : { land: d.land, terrain: d.terrain, light: d.light, shade: d.shade };
   const seq = ++_restoreSeq;
 
   const needLand    = !isHist || snap.ver.land !== _pixVer.land;
   const needTerrain = !isHist || snap.ver.terrain !== _pixVer.terrain;
   const needLight   = !isHist || snap.ver.light !== _pixVer.light;
   const needShade   = !isHist || snap.ver.shade !== _pixVer.shade;
-  const needFog     = !isHist || (snap.ver.fog != null && snap.ver.fog !== _pixVer.fog);
 
   let pending = 0;
   let landChanged = false;
@@ -9172,15 +9141,8 @@ function restore(snap){
   if(needTerrain) loadLayer('terrain', terrainCtx, pix.terrain, false);
   if(needLight) loadLayer('light', lightCtx, pix.light, false);
   if(needShade) loadLayer('shade', shadeCtx, pix.shade, false);
-  if(needFog && typeof fogCtx !== 'undefined') loadLayer('fog', fogCtx, pix.fog, false);
 
   S.objects = d.objects; S.texts = d.texts; S.paths = d.paths; S.lines = d.lines || []; S.shapes = d.shapes || []; S.style = d.style;
-  if(d.fog && typeof d.fog === 'object'){
-    S.fogEnabled = !!d.fog.enabled;
-    S.fogPlayerView = !!d.fog.playerView;
-    if(Number(d.fog.brushSize) >= 20) S.fogBrushSize = Number(d.fog.brushSize);
-    if(typeof syncFogUI === 'function') syncFogUI();
-  }
   S.lore = Array.isArray(d.lore) ? d.lore : [];
   S.routes = Array.isArray(d.routes) ? d.routes : [];
   S.renderMode = (typeof d.renderMode === 'string' && typeof RENDER_MODES !== 'undefined' && RENDER_MODES[d.renderMode]) ? d.renderMode : 'vivid';
@@ -9226,7 +9188,7 @@ function restore(snap){
     if(gs) gs.value = S.gridShape; if(gz) gz.value = S.gridSize; if(gv) gv.textContent = S.gridSize;
     const cg = document.getElementById('showGrid'); if(cg) cg.checked = S.showGrid; }
   if(d.frame){
-    S.showCompass = d.frame.compass !== false; S.showTitle = d.frame.title !== false; S.aged = d.frame.aged !== false;
+    S.showCompass = d.frame.compass !== false; S.showTitle = !!d.frame.title; S.aged = d.frame.aged !== false;
     if(typeof d.frame.border === 'string') S.border = d.frame.border;
     if(typeof d.frame.style === 'string') S.frame = d.frame.style;
     else if(typeof d.frame.border === 'string') S.frame = d.frame.border === 'thin' ? 'ink' : d.frame.border === 'gold' ? 'gold' : 'none';
@@ -9439,9 +9401,14 @@ function syncSelectionUI(){
     document.getElementById('stampRot').value=o.rot;
     const nm=document.getElementById('stampName');
     if(nm && document.activeElement!==nm) nm.value = o.name || '';
+    const locked = objLocked(o);
     const lk=document.getElementById('stampLock');
-    if(lk){ lk.textContent = objLocked(o) ? 'Unlock' : 'Lock';
-            lk.setAttribute('aria-pressed', objLocked(o) ? 'true' : 'false'); }
+    if(lk){ lk.textContent = locked ? 'Unlock' : 'Lock';
+            lk.setAttribute('aria-pressed', locked ? 'true' : 'false'); }
+    ['stampScale','stampRot','stampName','selBand','flipStamp','delStamp'].forEach(id => {
+      const ctrl = document.getElementById(id);
+      if(ctrl) ctrl.disabled = locked;
+    });
     const row=document.getElementById('selBandRow'), pick=document.getElementById('selBand');
     if(row&&pick){ row.hidden=false; pick.value=bandOf(o); }
   } else {
@@ -9496,12 +9463,16 @@ const TOOL_SECTIONS = {
   // its own section, and only its own.
   pan:['pan'], grid:['grid']
 };
-const PaneUI = { tab:'tool' };
+const PaneUI = { tab:'map' };
 
 function paneSetTab(name){
+  if(name==='tool'){
+    const fl = document.getElementById('toolFlyout');
+    if(fl) fl.hidden = false;
+    return;
+  }
   PaneUI.tab = name;
   document.querySelectorAll('.pane-tab').forEach(b=>b.classList.toggle('active', b.dataset.pane===name));
-  document.getElementById('pane-tool').hidden = name!=='tool';
   document.getElementById('pane-map').hidden  = name!=='map';
   const lp = document.getElementById('pane-lore');
   if(lp) lp.hidden = name!=='lore';
@@ -9510,7 +9481,6 @@ function paneSetTab(name){
   // that is only correct if it is rebuilt when the tab is opened, because a
   // stamp can be placed from the canvas while another tab is showing.
   if(name==='map' && typeof buildObjectPanel==='function') buildObjectPanel();
-  if(name==='map' && typeof syncFogUI==='function') syncFogUI();
   if(name==='lore' && typeof buildLorePanel==='function') buildLorePanel();
   if(typeof renderOverlay==='function') renderOverlay();
 }
@@ -9734,7 +9704,13 @@ function setTool(t, opts){
   if(!(opts && opts.keepSelection) && typeof paneFollowTool==='function') paneFollowTool(t);
   updateStatus(); render();
 }
-document.querySelectorAll('.tool-btn[data-tool]').forEach(b=>b.addEventListener('click',()=>setTool(b.dataset.tool)));
+document.querySelectorAll('.tool-btn[data-tool]').forEach(b=>b.addEventListener('click',()=>{
+  setTool(b.dataset.tool);
+  const fl = document.getElementById('toolFlyout');
+  if(fl) fl.hidden = false;
+}));
+const _flyClose = document.getElementById('toolFlyoutClose');
+if(_flyClose) _flyClose.addEventListener('click',()=>{ const fl=document.getElementById('toolFlyout'); if(fl) fl.hidden=true; });
 document.getElementById('brushSize').addEventListener('input',e=>{S.brushSize=+e.target.value;document.getElementById('sizeVal').textContent=e.target.value});
 document.getElementById('brushOpacity').addEventListener('input',e=>{S.opacity=+e.target.value/100;document.getElementById('opVal').textContent=e.target.value});
 document.getElementById('brushHard').addEventListener('input',e=>{S.hardness=+e.target.value/100});
@@ -9937,7 +9913,6 @@ document.querySelector('.tool-btn[data-tool="grid"]').addEventListener('click',(
 document.getElementById('compassToggle').addEventListener('click',()=>{S.showCompass=!S.showCompass;syncCompassUI();render()});
 document.getElementById('mapName').addEventListener('input',()=>render());
 document.getElementById('undoBtn').onclick=undo; document.getElementById('redoBtn').onclick=redo;
-document.getElementById('undoBtn2').onclick=undo; document.getElementById('redoBtn2').onclick=redo;
 document.getElementById('zoomInBtn').onclick=()=>setZoom(S.view.scale*1.2);
 document.getElementById('zoomOutBtn').onclick=()=>setZoom(S.view.scale*.83);
 function setZenMode(on){
@@ -9980,7 +9955,7 @@ document.getElementById('fitBtn').onclick=fitView;
   if(mx) mx.onclick = ()=>setMeasureMode(false);
 }
 document.getElementById('randomBtn').onclick=()=>generateWorld();
-document.getElementById('clearBtn').onclick=()=>{ if(confirm(t('dialog.clear_map'))){landCtx.clearRect(0,0,W,H);terrainCtx.clearRect(0,0,W,H);S.objects=[];S.texts=[];S.paths=[];S.lines=[];S.shapes=[];S.lore=[];S.routes=[];S.selectedLore=null;S.fogEnabled=false;if(typeof clearFog==='function') clearFog();if(typeof syncFogUI==='function') syncFogUI();landDataCache=null;lightCtx.clearRect(0,0,W,H);shadeCtx.clearRect(0,0,W,H);if(typeof markPixelsDirty==='function') markPixelsDirty('all');if(typeof buildLorePanel==='function') buildLorePanel();render();pushHistory();toast(t('toast.k.map_cleared'))} };
+document.getElementById('clearBtn').onclick=()=>{ if(confirm(t('dialog.clear_map'))){landCtx.clearRect(0,0,W,H);terrainCtx.clearRect(0,0,W,H);S.objects=[];S.texts=[];S.paths=[];S.lines=[];S.shapes=[];S.lore=[];S.routes=[];S.selectedLore=null;landDataCache=null;lightCtx.clearRect(0,0,W,H);shadeCtx.clearRect(0,0,W,H);if(typeof markPixelsDirty==='function') markPixelsDirty('all');if(typeof buildLorePanel==='function') buildLorePanel();render();pushHistory();toast(t('toast.k.map_cleared'))} };
 document.getElementById('backBtn').onclick=()=>{setMeasureMode(false);setZenMode(false);document.getElementById('editor').hidden=true;document.getElementById('dashboard').style.display='flex'; buildDashboard();};
 // The Scale slider promised a placed stamp's size and delivered nothing visible:
 // it wrote S.objects[i].size, but `render()` is the *editor* render and reads the
@@ -10846,6 +10821,10 @@ window.addEventListener('keydown',e=>{
     } else if(S.selectedText!=null&&S.texts[S.selectedText]){
       removed = t('removed.label'); S.texts.splice(S.selectedText,1); S.selectedText=null;
     } else if(S.selectedPath>=0&&S.paths[S.selectedPath]){
+      if(objLocked(S.paths[S.selectedPath])){
+        toast(t('toast.k.stamp_is_locked'));
+        e.preventDefault(); return;
+      }
       removed = S.paths[S.selectedPath].kind==='road' ? t('removed.road')
               : S.paths[S.selectedPath].kind==='river' ? t('removed.river') : t('removed.line');
       S.paths.splice(S.selectedPath,1); S.selectedPath=-1;
@@ -10863,6 +10842,12 @@ window.addEventListener('keydown',e=>{
     if(o.locked) S.selected=null;
     syncSelectionUI(); render(); pushHistory();
     toast(o.locked ? t('toast.k.locked_stays_put', {name: objName(o)}) : t('toast.k.unlocked_can_move', {name: objName(o)}));
+  } else if(k==='l'&&S.selectedPath>=0&&S.paths[S.selectedPath]){
+    const p=S.paths[S.selectedPath];
+    p.locked=!p.locked;
+    if(p.locked) S.selectedPath=-1;
+    syncSelectionUI(); render(); pushHistory();
+    toast(p.locked ? 'Path locked' : 'Path unlocked');
     e.preventDefault(); return;
   }
   if(e.key==='F2'&&S.selected!=null&&S.objects[S.selected]){
@@ -11546,37 +11531,49 @@ function buildObjectPanel(){
 
 function buildLayers(){
   const el=document.getElementById('layersList'); el.innerHTML='';
+  const stampLayers = S.layers.filter(l => l.kind === 'objects');
+  let stampRowRendered = false;
   S.layers.forEach((L,idx)=>{
+    const isStampGroup = L.kind === 'objects';
+    if(isStampGroup){
+      if(stampRowRendered) return;
+      stampRowRendered = true;
+    }
+    const targets = isStampGroup ? stampLayers : [L];
+    const displayName = isStampGroup ? 'Stamps' : L.name;
+
     const row=document.createElement('div');
     row.className='layer-row'+(idx===S.activeLayer?' sel':'');
-    row.draggable=true; row.dataset.idx=idx;
+    row.draggable=!isStampGroup; row.dataset.idx=idx;
 
     const main=document.createElement('div'); main.className='layer-main';
 
-    const vis=document.createElement('input'); vis.type='checkbox'; vis.checked=L.visible;
+    const vis=document.createElement('input'); vis.type='checkbox';
+    vis.checked = isStampGroup ? targets.some(t=>t.visible) : L.visible;
     vis.title='Show or hide layer';
-    // Generated controls need names too. A screen reader announcing "checkbox"
-    // twelve times tells you nothing about which layer it belongs to.
-    vis.setAttribute('aria-label', 'Show '+L.name+' layer');
-    vis.addEventListener('change',e=>{L.visible=e.target.checked;render()});
+    vis.setAttribute('aria-label', 'Show '+displayName+' layer');
+    vis.addEventListener('change',e=>{targets.forEach(t=>{t.visible=e.target.checked;});render()});
     vis.addEventListener('click',e=>e.stopPropagation());
 
-    const name=document.createElement('span'); name.className='lyr-name'; name.textContent=L.name;
-    name.title='Double-click to rename';
-    name.addEventListener('dblclick',e=>{
-      e.stopPropagation();
-      const inp=document.createElement('input'); inp.type='text'; inp.value=L.name;
-      inp.style.cssText='flex:1;font-size:var(--t-body);padding:1px 3px;min-width:0';
-      main.replaceChild(inp,name); inp.focus(); inp.select();
-      let done=false;
-      const commit=()=>{ if(done)return; done=true; L.name=inp.value.trim()||L.name; buildLayers(); };
-      inp.addEventListener('blur',commit);
-      inp.addEventListener('keydown',ev=>{ if(ev.key==='Enter'){commit()} else if(ev.key==='Escape'){done=true;buildLayers()} ev.stopPropagation(); });
-    });
+    const name=document.createElement('span'); name.className='lyr-name'; name.textContent=displayName;
+    if(!isStampGroup){
+      name.title='Double-click to rename';
+      name.addEventListener('dblclick',e=>{
+        e.stopPropagation();
+        const inp=document.createElement('input'); inp.type='text'; inp.value=L.name;
+        inp.style.cssText='flex:1;font-size:var(--t-body);padding:1px 3px;min-width:0';
+        main.replaceChild(inp,name); inp.focus(); inp.select();
+        let done=false;
+        const commit=()=>{ if(done)return; done=true; L.name=inp.value.trim()||L.name; buildLayers(); };
+        inp.addEventListener('blur',commit);
+        inp.addEventListener('keydown',ev=>{ if(ev.key==='Enter'){commit()} else if(ev.key==='Escape'){done=true;buildLayers()} ev.stopPropagation(); });
+      });
+    }
 
-    const lock=document.createElement('button'); lock.className='icobtn'+(L.locked?' btn-gold':''); lock.textContent=L.locked?'Locked':'Open'; lock.title=L.locked?'Locked, click to unlock':'Unlocked, click to lock';
+    const isLocked = isStampGroup ? targets.every(t=>t.locked) : L.locked;
+    const lock=document.createElement('button'); lock.className='icobtn'+(isLocked?' btn-gold':''); lock.textContent=isLocked?'Locked':'Open'; lock.title=isLocked?'Locked, click to unlock':'Unlocked, click to lock';
     lock.style.fontSize='9px';
-    lock.addEventListener('click',e=>{e.stopPropagation();L.locked=!L.locked;buildLayers();});
+    lock.addEventListener('click',e=>{e.stopPropagation();const next=!isLocked;targets.forEach(t=>{t.locked=next;});buildLayers();});
 
     main.appendChild(vis); main.appendChild(name); main.appendChild(lock);
     main.addEventListener('click',()=>{
@@ -11591,9 +11588,9 @@ function buildLayers(){
     const olab=document.createElement('label'); olab.textContent='Opacity';
     const op=document.createElement('input'); op.type='range'; op.min='0'; op.max='100'; op.value=Math.round(L.opacity*100);
     op.id='lpop-'+L.id; olab.setAttribute('for',op.id);
-    op.setAttribute('aria-label','Opacity of '+L.name+' layer');
+    op.setAttribute('aria-label','Opacity of '+displayName+' layer');
     const opv=document.createElement('span'); opv.style.cssText='font-size:var(--t-mini);color:var(--muted);width:28px;text-align:right'; opv.textContent=Math.round(L.opacity*100)+'%';
-    op.addEventListener('input',e=>{L.opacity=+e.target.value/100;opv.textContent=op.value+'%';render();});
+    op.addEventListener('input',e=>{const val=+e.target.value/100;targets.forEach(t=>{t.opacity=val;});opv.textContent=op.value+'%';render();});
     op.addEventListener('pointerdown',e=>e.stopPropagation());
     orow.append(olab,op,opv);
 
@@ -11601,11 +11598,11 @@ function buildLayers(){
     const blab=document.createElement('label'); blab.textContent='Blend';
     const bl=document.createElement('select');
     bl.id='lpbl-'+L.id; blab.setAttribute('for',bl.id);
-    bl.setAttribute('aria-label','Blend mode of '+L.name+' layer');
+    bl.setAttribute('aria-label','Blend mode of '+displayName+' layer');
     [['normal','Normal'],['multiply','Multiply'],['screen','Screen'],['overlay','Overlay'],['darken','Darken']].forEach(([v,t])=>{
       const o=document.createElement('option'); o.value=v; o.textContent=t; if(L.blend===v)o.selected=true; bl.appendChild(o);
     });
-    bl.addEventListener('change',e=>{L.blend=e.target.value;render()});
+    bl.addEventListener('change',e=>{targets.forEach(t=>{t.blend=e.target.value;});render()});
     bl.addEventListener('pointerdown',e=>e.stopPropagation());
     brow.append(blab,bl);
 
@@ -11613,12 +11610,12 @@ function buildLayers(){
     const flab=document.createElement('label'); flab.textContent='Filter';
     const fl=document.createElement('select');
     fl.id='lpfl-'+L.id; flab.setAttribute('for',fl.id);
-    fl.setAttribute('aria-label','Filter of '+L.name+' layer');
+    fl.setAttribute('aria-label','Filter of '+displayName+' layer');
     [['none','None'],['sepia','Sepia'],['grayscale','Grayscale'],['vintage','Vintage'],['cold','Cold'],
      ['warm','Warm'],['inky','Inky'],['faded','Faded'],['blur','Soft blur'],['night','Night']].forEach(([v,t])=>{
       const o=document.createElement('option'); o.value=v; o.textContent=t; if((L.filter||'none')===v)o.selected=true; fl.appendChild(o);
     });
-    fl.addEventListener('change',e=>{L.filter=e.target.value;render()});
+    fl.addEventListener('change',e=>{targets.forEach(t=>{t.filter=e.target.value;});render()});
     fl.addEventListener('pointerdown',e=>e.stopPropagation());
     frow.append(flab,fl);
 
@@ -11815,20 +11812,87 @@ function buildLoreRoutesList(){
   el.innerHTML = '';
   if(empty) empty.hidden = routes.length > 0;
   routes.forEach((rt, idx) => {
+    const isLocked = !!rt.locked;
     const row = document.createElement('div');
-    row.className = 'route-row';
+    row.className = 'route-row' + (isLocked ? ' is-locked' : '');
     const meta = document.createElement('div');
     meta.className = 'route-meta';
-    const title = document.createElement('strong');
-    title.textContent = rt.name || (t('lore.route_default') + ' #' + (idx + 1));
+
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.className = 'route-name-input';
+    nameInput.value = rt.name || (t('lore.route_default') + ' #' + (idx + 1));
+    nameInput.disabled = isLocked;
+    nameInput.setAttribute('aria-label', 'Route name');
+    nameInput.onchange = () => {
+      if(rt.locked) return;
+      rt.name = nameInput.value.trim() || (t('lore.route_default') + ' #' + (idx + 1));
+      render();
+      pushHistory();
+    };
+
+    const modeSel = document.createElement('select');
+    modeSel.className = 'route-mode-select';
+    modeSel.disabled = isLocked;
+    modeSel.setAttribute('aria-label', 'Travel mode');
+    if(typeof ROUTE_MODES !== 'undefined'){
+      Object.keys(ROUTE_MODES).forEach(k => {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = t('route.mode.' + k);
+        if((rt.mode || 'horse') === k) opt.selected = true;
+        modeSel.appendChild(opt);
+      });
+    }
+    modeSel.onchange = () => {
+      if(rt.locked) return;
+      const mode = (typeof ROUTE_MODES !== 'undefined' && ROUTE_MODES[modeSel.value]) ? modeSel.value : 'horse';
+      const cfg = ROUTE_MODES[mode];
+      rt.mode = mode;
+      rt.color = cfg.color;
+      rt.dash = cfg.dash.slice();
+      const pts = rt.points || [];
+      let totalPx = 0;
+      for(let i = 1; i < pts.length; i++){
+        totalPx += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      }
+      const span = parseFloat(S.measureSpan) || 200;
+      const unitKey = S.measureUnit || 'mi';
+      const unitLbl = t('measure.unit.' + unitKey);
+      const dist = totalPx / W * span;
+      const distMi = unitKey === 'km' ? dist * 0.621371 : (unitKey === 'leagues' ? dist * 3 : dist);
+      const days = distMi / cfg.miPerDay;
+      const fmt = d => d < 1
+        ? t('measure.hours', { n: Math.max(1, Math.round(d * 24)) })
+        : t('measure.days', { n: d >= 10 ? Math.round(d) : d.toFixed(1) });
+      rt.distLabel = (dist >= 100 ? Math.round(dist) : dist.toFixed(1)) + ' ' + unitLbl;
+      rt.daysLabel = fmt(days);
+      buildLoreRoutesList();
+      render();
+      pushHistory();
+    };
+
     const sub = document.createElement('span');
     const modeLbl = t('route.mode.' + (rt.mode || 'horse'));
     sub.textContent = `${modeLbl} · ${rt.distLabel || ''} (${rt.daysLabel || ''})`;
-    meta.appendChild(title);
+    meta.appendChild(nameInput);
+    meta.appendChild(modeSel);
     meta.appendChild(sub);
 
     const acts = document.createElement('div');
     acts.className = 'route-acts';
+    const lockBtn = document.createElement('button');
+    lockBtn.type = 'button';
+    lockBtn.className = 'btn btn-sm ghost';
+    lockBtn.textContent = isLocked ? '🔒' : '🔓';
+    lockBtn.title = isLocked ? 'Unlock route' : 'Lock route';
+    lockBtn.setAttribute('aria-pressed', isLocked ? 'true' : 'false');
+    lockBtn.onclick = () => {
+      rt.locked = !rt.locked;
+      buildLoreRoutesList();
+      pushHistory();
+    };
+
     const visBtn = document.createElement('button');
     visBtn.type = 'button';
     visBtn.className = 'btn btn-sm ghost';
@@ -11843,13 +11907,16 @@ function buildLoreRoutesList(){
     delBtn.type = 'button';
     delBtn.className = 'btn btn-sm ghost';
     delBtn.textContent = '×';
+    delBtn.disabled = isLocked;
     delBtn.setAttribute('aria-label', t('lore.delete_route'));
     delBtn.onclick = () => {
+      if(rt.locked) return;
       S.routes.splice(idx, 1);
       buildLoreRoutesList();
       render();
       pushHistory();
     };
+    acts.appendChild(lockBtn);
     acts.appendChild(visBtn);
     acts.appendChild(delBtn);
     row.appendChild(meta);
@@ -11972,7 +12039,8 @@ function pinCurrentMeasureRoute(){
     points: pts.map(p => [Math.round(p.x), Math.round(p.y)]),
     distLabel: distTxt,
     daysLabel: fmt(days),
-    visible: true
+    visible: true,
+    locked: false
   };
   S.routes.push(rt);
   S.measurePts = [];
@@ -12308,64 +12376,6 @@ function traceReliefRiver(sx, sy){
   return river;
 }
 
-/* ---------- F2b: Fog of War (RPG table mist) ---------- */
-function fillFog(){
-  if(!fogCtx) return;
-  fogCtx.save();
-  fogCtx.globalCompositeOperation = 'source-over';
-  fogCtx.fillStyle = '#1b262e';
-  fogCtx.fillRect(0, 0, W, H);
-  fogCtx.restore();
-  if(typeof markPixelsDirty === 'function') markPixelsDirty('fog');
-}
-
-function clearFog(){
-  if(!fogCtx) return;
-  fogCtx.clearRect(0, 0, W, H);
-  if(typeof markPixelsDirty === 'function') markPixelsDirty('fog');
-}
-
-function paintFog(x, y, mode){
-  if(!fogCtx) return;
-  const isReveal = (mode || S.fogMode || 'reveal') === 'reveal';
-  const r = Math.max(20, Number(S.fogBrushSize) || 110) * 0.5;
-  fogCtx.save();
-  fogCtx.globalCompositeOperation = isReveal ? 'destination-out' : 'source-over';
-  const gr = fogCtx.createRadialGradient(x, y, r * 0.25, x, y, r);
-  if(isReveal){
-    gr.addColorStop(0, 'rgba(0,0,0,1)');
-    gr.addColorStop(0.7, 'rgba(0,0,0,0.82)');
-    gr.addColorStop(1, 'rgba(0,0,0,0)');
-  } else {
-    gr.addColorStop(0, 'rgba(27,38,46,1)');
-    gr.addColorStop(0.7, 'rgba(27,38,46,0.85)');
-    gr.addColorStop(1, 'rgba(27,38,46,0)');
-  }
-  fogCtx.fillStyle = gr;
-  fogCtx.beginPath();
-  fogCtx.arc(x, y, r, 0, Math.PI * 2);
-  fogCtx.fill();
-  fogCtx.restore();
-  if(typeof markPixelsDirty === 'function') markPixelsDirty('fog');
-}
-
-function syncFogUI(){
-  const cb = document.getElementById('fogEnableCheck');
-  const box = document.getElementById('fogControls');
-  const pv = document.getElementById('fogPlayerCheck');
-  const rev = document.getElementById('fogRevealBtn');
-  const cov = document.getElementById('fogCoverBtn');
-  const sz = document.getElementById('fogBrushSize');
-  const szV = document.getElementById('fogBrushSizeVal');
-  if(cb) cb.checked = !!S.fogEnabled;
-  if(box) box.hidden = !S.fogEnabled;
-  if(pv) pv.checked = !!S.fogPlayerView;
-  if(rev) rev.classList.toggle('active', S.tool === 'fog' && S.fogMode === 'reveal');
-  if(cov) cov.classList.toggle('active', S.tool === 'fog' && S.fogMode === 'cover');
-  if(sz) sz.value = String(S.fogBrushSize || 110);
-  if(szV) szV.textContent = String(S.fogBrushSize || 110);
-}
-
 /* ---------- F2c: Book Print Studio (300 DPI + Spine Fold Guide) ---------- */
 const PRINT_PRESETS = {
   a4:        { w: 3508, h: 2480, spread: false, label: 'A4 (300 DPI)' },
@@ -12442,63 +12452,6 @@ function exportBookPrint(){
 if(HAS_DOM){
   const raf = document.getElementById('riverAutoFlow');
   if(raf) raf.addEventListener('change', e => { S.riverAutoFlow = !!e.target.checked; });
-
-  const fogEn = document.getElementById('fogEnableCheck');
-  if(fogEn) fogEn.addEventListener('change', e => {
-    const on = !!e.target.checked;
-    S.fogEnabled = on;
-    // If enabling fog for the first time on a clean canvas, shroud the map automatically
-    if(on && fogCtx){
-      const probe = fogCtx.getImageData(W >> 1, H >> 1, 1, 1).data[3];
-      const probe2 = fogCtx.getImageData(10, 10, 1, 1).data[3];
-      if(probe === 0 && probe2 === 0) fillFog();
-    }
-    syncFogUI();
-    render();
-    if(typeof renderOverlay === 'function') renderOverlay();
-    pushHistory();
-  });
-
-  const fogPv = document.getElementById('fogPlayerCheck');
-  if(fogPv) fogPv.addEventListener('change', e => {
-    S.fogPlayerView = !!e.target.checked;
-    syncFogUI();
-    render();
-    if(typeof renderOverlay === 'function') renderOverlay();
-  });
-
-  const fogRev = document.getElementById('fogRevealBtn');
-  if(fogRev) fogRev.addEventListener('click', () => {
-    S.fogEnabled = true; S.fogMode = 'reveal'; S.tool = 'fog';
-    syncFogUI();
-    if(canvas) canvas.style.cursor = 'crosshair';
-    toast(t('toast.k.fog_reveal_ready'));
-  });
-
-  const fogCov = document.getElementById('fogCoverBtn');
-  if(fogCov) fogCov.addEventListener('click', () => {
-    S.fogEnabled = true; S.fogMode = 'cover'; S.tool = 'fog';
-    syncFogUI();
-    if(canvas) canvas.style.cursor = 'crosshair';
-    toast(t('toast.k.fog_cover_ready'));
-  });
-
-  const fogSz = document.getElementById('fogBrushSize');
-  if(fogSz) fogSz.addEventListener('input', e => {
-    S.fogBrushSize = +e.target.value;
-    const v = document.getElementById('fogBrushSizeVal');
-    if(v) v.textContent = e.target.value;
-  });
-
-  const fogFill = document.getElementById('fogFillAllBtn');
-  if(fogFill) fogFill.addEventListener('click', () => {
-    S.fogEnabled = true; fillFog(); syncFogUI(); render(); pushHistory();
-  });
-
-  const fogClr = document.getElementById('fogClearAllBtn');
-  if(fogClr) fogClr.addEventListener('click', () => {
-    clearFog(); render(); pushHistory();
-  });
 
   const foldCb = document.getElementById('printShowFold');
   if(foldCb) foldCb.addEventListener('change', e => {
@@ -16507,9 +16460,15 @@ setInterval(syncDock, 400);          // cheap, and it cannot miss a tool change
     dist: 1.95,
     targetX: 0,
     targetZ: 0,
-    exaggeration: 1.2,
+    exaggeration: 1.0,
     showWater: true,
     seaLevel: 0,
+    heights: null,
+    gw: 0,
+    gh: 0,
+    halfX: 0.8,
+    halfZ: 0.5,
+    heightScale: 0.22,
     dragging: false,
     panning: false,
     lastX: 0,
@@ -16660,18 +16619,81 @@ setInterval(syncDock, 400);          // cheap, and it cannot miss a tool change
           heights[gy * gw + gx] = src[sy * hw + sx];
         }
       }
-    } else if(typeof landCanvas !== 'undefined' && landCanvas){
-      // Graceful fallback for hand-drawn maps: derive relief from landCanvas alpha
+    } else if(typeof landMask !== 'undefined' && landMask){
+      // Fallback for any map: derive relief from landMask distance-to-sea + fbm + mountain stamps
       EX3D.seaLevel = 0.0;
       try {
         const tmp = document.createElement('canvas');
         tmp.width = gw; tmp.height = gh;
         const tctx = tmp.getContext('2d');
-        tctx.drawImage(landCanvas, 0, 0, gw, gh);
+        tctx.drawImage(landMask, 0, 0, gw, gh);
         const img = tctx.getImageData(0, 0, gw, gh).data;
+        const isLand = new Uint8Array(gw * gh);
+        const dist = new Float32Array(gw * gh);
+        const q = new Int32Array(gw * gh);
+        let head = 0, tail = 0;
         for(let i = 0; i < gw * gh; i++){
-          const a = img[i * 4 + 3] / 255;
-          heights[i] = a > 0.5 ? 0.12 : -0.06;
+          if(img[i * 4 + 3] > 127){
+            isLand[i] = 1;
+            dist[i] = 1e9;
+          } else {
+            isLand[i] = 0;
+            dist[i] = 0;
+            q[tail++] = i;
+          }
+        }
+        // BFS distance-to-sea
+        while(head < tail){
+          const idx = q[head++];
+          const x = idx % gw;
+          const y = (idx - x) / gw;
+          const nd = dist[idx] + 1;
+          if(x > 0 && dist[idx - 1] > nd){ dist[idx - 1] = nd; q[tail++] = idx - 1; }
+          if(x + 1 < gw && dist[idx + 1] > nd){ dist[idx + 1] = nd; q[tail++] = idx + 1; }
+          if(y > 0 && dist[idx - gw] > nd){ dist[idx - gw] = nd; q[tail++] = idx - gw; }
+          if(y + 1 < gh && dist[idx + gw] > nd){ dist[idx + gw] = nd; q[tail++] = idx + gw; }
+        }
+        const maxDist = Math.max(8, Math.min(gw, gh) * 0.25);
+        const hasFbm = (typeof fbm === 'function');
+        for(let gy = 0; gy < gh; gy++){
+          for(let gx = 0; gx < gw; gx++){
+            const i = gy * gw + gx;
+            if(!isLand[i]){
+              heights[i] = -0.05;
+            } else {
+              const coast = Math.min(1, dist[i] / maxDist);
+              const n = hasFbm ? fbm(gx * 0.06, gy * 0.06, 4) : 0;
+              heights[i] = 0.03 + 0.16 * Math.pow(coast, 0.7) + 0.10 * n * coast;
+            }
+          }
+        }
+        // Add mountain/hill stamp bumps from S.objects
+        if(typeof S !== 'undefined' && S && Array.isArray(S.objects)){
+          const mapW = (typeof W === 'number' && W > 0) ? W : 1200;
+          const mapH = (typeof H === 'number' && H > 0) ? H : 750;
+          for(let k = 0; k < S.objects.length; k++){
+            const o = S.objects[k];
+            if(!o || (o.type !== 'mountain' && o.type !== 'snowpeak' && o.type !== 'volcano')) continue;
+            const cx = (o.x / mapW) * (gw - 1);
+            const cy = (o.y / mapH) * (gh - 1);
+            const r = Math.max(3, ((o.size || 36) / mapW) * gw * 1.4);
+            const peak = o.type === 'volcano' ? 0.36 : (o.type === 'snowpeak' ? 0.34 : 0.26);
+            const sigma2 = 2 * (r * 0.45) * (r * 0.45);
+            const rad = Math.ceil(r * 2.2);
+            const x0 = Math.max(0, Math.floor(cx - rad));
+            const x1 = Math.min(gw - 1, Math.ceil(cx + rad));
+            const y0 = Math.max(0, Math.floor(cy - rad));
+            const y1 = Math.min(gh - 1, Math.ceil(cy + rad));
+            for(let gy = y0; gy <= y1; gy++){
+              for(let gx = x0; gx <= x1; gx++){
+                const dxm = gx - cx, dym = gy - cy;
+                const d2 = dxm * dxm + dym * dym;
+                if(d2 <= rad * rad){
+                  heights[gy * gw + gx] += peak * Math.exp(-d2 / sigma2);
+                }
+              }
+            }
+          }
         }
       } catch(_e){
         heights.fill(0.02);
@@ -16684,6 +16706,12 @@ setInterval(syncDock, 400);          // cheap, and it cannot miss a tool change
     const halfX = aspect * 0.5;
     const halfZ = 0.5;
     const heightScale = 0.22;
+    EX3D.heights = heights;
+    EX3D.gw = gw;
+    EX3D.gh = gh;
+    EX3D.halfX = halfX;
+    EX3D.halfZ = halfZ;
+    EX3D.heightScale = heightScale;
     const dx = (halfX * 2) / (gw - 1);
     const dz = (halfZ * 2) / (gh - 1);
 
@@ -16742,7 +16770,24 @@ setInterval(syncDock, 400);          // cheap, and it cannot miss a tool change
     off.height = texH;
     const ctx = off.getContext('2d');
     if(typeof render === 'function'){
-      render(ctx, texW, texH);
+      const hasS = (typeof S !== 'undefined' && S);
+      const prevCompass = hasS ? S.showCompass : false;
+      const prevTexts = hasS ? S.texts : null;
+      const prevObjects = hasS ? S.objects : null;
+      try {
+        if(hasS){
+          S.showCompass = false;
+          S.texts = [];
+          S.objects = [];
+        }
+        render(ctx, texW, texH);
+      } finally {
+        if(hasS){
+          S.showCompass = prevCompass;
+          S.texts = prevTexts;
+          S.objects = prevObjects;
+        }
+      }
     } else if(typeof canvas !== 'undefined' && canvas){
       ctx.drawImage(canvas, 0, 0, texW, texH);
     }
@@ -16862,7 +16907,121 @@ setInterval(syncDock, 400);          // cheap, and it cannot miss a tool change
       gl.disable(gl.BLEND);
     }
 
+    drawOverlay(mvp, dw, dh, dpr);
+
     EX3D.animId = requestAnimationFrame(drawFrame);
+  }
+
+  function sampleTerrainY(u, v){
+    if(!EX3D.heights || EX3D.gw < 2 || EX3D.gh < 2) return 0;
+    const gx = Math.max(0, Math.min(EX3D.gw - 1, u * (EX3D.gw - 1)));
+    const gy = Math.max(0, Math.min(EX3D.gh - 1, v * (EX3D.gh - 1)));
+    const x0 = Math.floor(gx), y0 = Math.floor(gy);
+    const x1 = Math.min(EX3D.gw - 1, x0 + 1), y1 = Math.min(EX3D.gh - 1, y0 + 1);
+    const fx = gx - x0, fy = gy - y0;
+    const h00 = EX3D.heights[y0 * EX3D.gw + x0];
+    const h10 = EX3D.heights[y0 * EX3D.gw + x1];
+    const h01 = EX3D.heights[y1 * EX3D.gw + x0];
+    const h11 = EX3D.heights[y1 * EX3D.gw + x1];
+    const h = (h00 * (1 - fx) + h10 * fx) * (1 - fy) + (h01 * (1 - fx) + h11 * fx) * fy;
+    return h * EX3D.heightScale * EX3D.exaggeration;
+  }
+
+  function projectToScreen(mvp, wx, wy, wz, cw, ch){
+    const clipX = mvp[0]*wx + mvp[4]*wy + mvp[8]*wz + mvp[12];
+    const clipY = mvp[1]*wx + mvp[5]*wy + mvp[9]*wz + mvp[13];
+    const clipZ = mvp[2]*wx + mvp[6]*wy + mvp[10]*wz + mvp[14];
+    const clipW = mvp[3]*wx + mvp[7]*wy + mvp[11]*wz + mvp[15];
+    if(clipW <= 0.01) return null;
+    const ndcX = clipX / clipW;
+    const ndcY = clipY / clipW;
+    const ndcZ = clipZ / clipW;
+    if(ndcZ < -1 || ndcZ > 1) return null;
+    return {
+      x: (ndcX * 0.5 + 0.5) * cw,
+      y: (0.5 - ndcY * 0.5) * ch,
+      depth: ndcZ,
+      w: clipW
+    };
+  }
+
+  function drawOverlay(mvp, dw, dh, dpr){
+    const ov = document.getElementById('explorer3dOverlay');
+    if(!ov) return;
+    if(ov.width !== dw || ov.height !== dh){
+      ov.width = dw;
+      ov.height = dh;
+    }
+    const octx = ov.getContext('2d');
+    octx.clearRect(0, 0, dw, dh);
+    if(typeof S === 'undefined' || !S) return;
+
+    const mapW = (typeof W === 'number' && W > 0) ? W : 1200;
+    const mapH = (typeof H === 'number' && H > 0) ? H : 750;
+    const cw = dw / dpr;
+    const ch = dh / dpr;
+
+    octx.save();
+    octx.scale(dpr, dpr);
+
+    // 1. 3D Billboard/Sprite Stamps (S.objects)
+    if(Array.isArray(S.objects) && S.objects.length && (typeof drawStamp === 'function' || typeof drawHeraldry === 'function')){
+      const items = [];
+      for(let i = 0; i < S.objects.length; i++){
+        const o = S.objects[i];
+        if(!o) continue;
+        const u = Math.max(0, Math.min(1, o.x / mapW));
+        const v = Math.max(0, Math.min(1, o.y / mapH));
+        const wx = -EX3D.halfX + u * (EX3D.halfX * 2);
+        const wz = -EX3D.halfZ + v * (EX3D.halfZ * 2);
+        const wy = sampleTerrainY(u, v);
+        const p = projectToScreen(mvp, wx, wy, wz, cw, ch);
+        if(!p) continue;
+        if(p.x < -80 || p.x > cw + 80 || p.y < -80 || p.y > ch + 80) continue;
+        items.push({ o, p });
+      }
+      items.sort((a, b) => b.p.depth - a.p.depth);
+      for(let i = 0; i < items.length; i++){
+        const { o, p } = items[i];
+        const scale = Math.max(0.28, Math.min(2.2, 1.45 / p.w));
+        const sz = (o.size || 32) * scale;
+        const drawY = p.y - sz * 0.35;
+        if(o.heraldry && typeof drawHeraldry === 'function'){
+          drawHeraldry(octx, o.heraldry, p.x, drawY, sz);
+        } else if(typeof drawStamp === 'function'){
+          drawStamp(octx, o.type, p.x, drawY, sz, 0, o.flip);
+        }
+      }
+    }
+
+    // 2. Floating 3D Labels (S.texts)
+    if(Array.isArray(S.texts) && S.texts.length){
+      octx.textAlign = 'center';
+      octx.textBaseline = 'middle';
+      for(let i = 0; i < S.texts.length; i++){
+        const t = S.texts[i];
+        if(!t || !t.text) continue;
+        const u = Math.max(0, Math.min(1, t.x / mapW));
+        const v = Math.max(0, Math.min(1, t.y / mapH));
+        const wx = -EX3D.halfX + u * (EX3D.halfX * 2);
+        const wz = -EX3D.halfZ + v * (EX3D.halfZ * 2);
+        const wy = sampleTerrainY(u, v) + 0.045;
+        const p = projectToScreen(mvp, wx, wy, wz, cw, ch);
+        if(!p) continue;
+        if(p.x < -120 || p.x > cw + 120 || p.y < -40 || p.y > ch + 40) continue;
+        const scale = Math.max(0.65, Math.min(1.4, 1.5 / p.w));
+        const fontSize = Math.max(10, Math.min(24, Math.round((t.size || 16) * 0.85 * scale)));
+        const fontFam = t.font || 'Cinzel, Georgia, serif';
+        octx.font = `600 ${fontSize}px ${fontFam}`;
+        octx.lineWidth = 3;
+        octx.strokeStyle = 'rgba(15, 20, 28, 0.85)';
+        octx.strokeText(t.text, p.x, p.y);
+        octx.fillStyle = t.color || '#f5edd6';
+        octx.fillText(t.text, p.x, p.y);
+      }
+    }
+
+    octx.restore();
   }
 
   function resetCamera(){
@@ -16920,7 +17079,7 @@ setInterval(syncDock, 400);          // cheap, and it cannot miss a tool change
 
     if(exag){
       exag.addEventListener('input', () => {
-        EX3D.exaggeration = parseFloat(exag.value) || 1.2;
+        EX3D.exaggeration = parseFloat(exag.value) || 1.0;
         if(exagVal) exagVal.textContent = EX3D.exaggeration.toFixed(1) + '×';
       });
     }
@@ -16959,6 +17118,11 @@ setInterval(syncDock, 400);          // cheap, and it cannot miss a tool change
     if(modal) modal.classList.remove('open');
     EX3D.open = false;
     cancelAnimationFrame(EX3D.animId);
+    EX3D.animId = 0;
+    EX3D.dragging = false;
+    EX3D.panning = false;
+    const topActions = document.getElementById('topActions');
+    if(topActions) topActions.classList.remove('open');
   }
 
   window.openExplorer3D = openExplorer3D;
@@ -17036,8 +17200,7 @@ function cropToRegion(rx, ry, rw, rh) {
     typeof landMask !== 'undefined' ? landMask : null,
     typeof terrainC !== 'undefined' ? terrainC : null,
     typeof lightC !== 'undefined' ? lightC : null,
-    typeof shadeC !== 'undefined' ? shadeC : null,
-    typeof fogC !== 'undefined' ? fogC : null
+    typeof shadeC !== 'undefined' ? shadeC : null
   ];
   for (const c of layerCanvases) {
     if (c) _resampleCanvasRegion(c, rx, ry, rw, rh);

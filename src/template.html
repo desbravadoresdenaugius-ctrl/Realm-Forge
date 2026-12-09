@@ -143,38 +143,11 @@
     </div>
 
     <div class="canvas-wrap" id="canvasWrap">
-      <canvas id="mapCanvas" width="1600" height="1000"></canvas>
-      <canvas id="overlayCanvas" width="1600" height="1000" aria-hidden="true"></canvas>
-      <div class="measure-hud" id="measureHud" hidden role="status" aria-live="polite">
-        <span class="measure-readout" id="measureReadout">Click points on the map to measure distance</span>
-        <select id="measureMode" aria-label="Route travel mode" class="measure-mode-sel">
-          <option value="horse">Horse</option>
-          <option value="foot">Foot</option>
-          <option value="ship">Ship</option>
-        </select>
-        <button class="btn btn-sm" id="measurePinBtn" type="button" title="Save this journey on the map">Pin route</button>
-        <button class="btn btn-sm" id="measureClearBtn" type="button">Clear</button>
-        <button class="btn btn-sm" id="measureCloseBtn" type="button" title="Exit ruler (Esc / M)">Done</button>
-      </div>
-      <div id="brushCursor"></div>
-      <div class="canvas-hint" id="hintBox"><b>Tip:</b> Click <b>Randomize</b> for an instant world, or sculpt land with Land+. Scroll to zoom, drag with Pan to move.</div>
-    </div>
-
-    <div class="panel" id="panel">
-      <div class="row" style="margin:0 0 10px">
-        <button class="btn btn-sm ghost" id="undoBtn2" style="flex:1">↩ Undo</button>
-        <button class="btn btn-sm ghost" id="redoBtn2" style="flex:1">↪ Redo</button>
-      </div>
-      <div class="pane-tabs" role="tablist">
-        <button class="pane-tab active" data-pane="tool">Tool</button>
-        <button class="pane-tab" data-pane="map">Map</button>
-        <button class="pane-tab" data-pane="lore">Lore</button>
-        <button class="pane-tab" data-pane="scene">Scene</button>
-      </div>
-
+      <div id="toolFlyout" class="tool-flyout" hidden>
       <div id="pane-tool">
-        <div class="pane-head">
+        <div class="pane-head" style="display:flex;align-items:center;justify-content:space-between">
           <span class="pane-head-name" id="paneToolName">Select</span>
+          <button class="icobtn" id="toolFlyoutClose" type="button" title="Collapse tool options" aria-label="Collapse tool options">✕</button>
         </div>
 
         <div class="tsec" data-for="landAdd landSub">
@@ -516,7 +489,32 @@
         </div>
       </div>
 
-      <div id="pane-map" hidden>
+      </div>
+      <canvas id="mapCanvas" width="1600" height="1000"></canvas>
+      <canvas id="overlayCanvas" width="1600" height="1000" aria-hidden="true"></canvas>
+      <div class="measure-hud" id="measureHud" hidden role="status" aria-live="polite">
+        <span class="measure-readout" id="measureReadout">Click points on the map to measure distance</span>
+        <select id="measureMode" aria-label="Route travel mode" class="measure-mode-sel">
+          <option value="horse">Horse</option>
+          <option value="foot">Foot</option>
+          <option value="ship">Ship</option>
+        </select>
+        <button class="btn btn-sm" id="measurePinBtn" type="button" title="Save this journey on the map">Pin route</button>
+        <button class="btn btn-sm" id="measureClearBtn" type="button">Clear</button>
+        <button class="btn btn-sm" id="measureCloseBtn" type="button" title="Exit ruler (Esc / M)">Done</button>
+      </div>
+      <div id="brushCursor"></div>
+      <div class="canvas-hint" id="hintBox"><b>Tip:</b> Click <b>Randomize</b> for an instant world, or sculpt land with Land+. Scroll to zoom, drag with Pan to move.</div>
+    </div>
+
+    <div class="panel" id="panel">
+      <div class="pane-tabs" role="tablist">
+        <button class="pane-tab active" data-pane="map">Map</button>
+        <button class="pane-tab" data-pane="lore">Lore</button>
+        <button class="pane-tab" data-pane="scene">Scene</button>
+      </div>
+
+      <div id="pane-map">
       <div id="layersList"></div>
       <div class="row" style="margin-top:6px">
         <button class="btn btn-sm" id="addLayerBtn">+ Add layer</button>
@@ -554,23 +552,6 @@
       <div id="objectList" role="listbox" aria-label="Stamps on this map"
            style="max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:2px;padding-right:2px"></div>
       <p id="objEmpty" hidden style="font-family:Georgia;font-size:var(--t-small);color:var(--muted);margin:4px 0 0"></p>
-
-      <h5 style="margin-top:14px">Fog of war</h5>
-      <label class="row" style="align-items:center;margin:4px 0"><input type="checkbox" id="fogEnableCheck" style="flex:0 0 auto" aria-label="Enable fog of war"> Enable fog of war</label>
-      <div id="fogControls" hidden class="fog-box">
-        <div class="row" style="gap:4px">
-          <button class="btn btn-sm" id="fogRevealBtn" type="button" style="flex:1">Reveal brush</button>
-          <button class="btn btn-sm" id="fogCoverBtn" type="button" style="flex:1">Cover brush</button>
-        </div>
-        <label for="fogBrushSize">Fog brush size: <span id="fogBrushSizeVal">110</span>px</label>
-        <input type="range" id="fogBrushSize" min="24" max="320" value="110" aria-label="Fog brush size">
-        <label class="row" style="align-items:center;margin:4px 0"><input type="checkbox" id="fogPlayerCheck" style="flex:0 0 auto" aria-label="Player view (opaque fog)"> Player view (opaque fog)</label>
-        <div class="row" style="gap:4px;margin-top:4px">
-          <button class="btn btn-sm" id="fogFillAllBtn" type="button" style="flex:1">Cover all</button>
-          <button class="btn btn-sm" id="fogClearAllBtn" type="button" style="flex:1">Clear all</button>
-        </div>
-        <p class="pane-note" style="margin:6px 0 0">Drag over the map with Reveal brush to uncover areas for players. Press F for presentation mode.</p>
-      </div>
 
       </div>
 
@@ -691,7 +672,7 @@
            line so a map's state can still be checked at a glance. -->
       <p class="pane-note" id="gridMapNote">Grid: off. Turn it on with the Grid tool in the toolbar.</p>
       <label class="row" style="align-items:center"><input type="checkbox" id="showCompass" checked style="flex:0 0 auto" aria-label="Show compass"> Compass rose</label>
-      <label class="row" style="align-items:center"><input type="checkbox" id="showTitle" checked style="flex:0 0 auto" aria-label="Show map title"> Map title cartouche</label>
+      <label class="row" style="align-items:center"><input type="checkbox" id="showTitle" style="flex:0 0 auto" aria-label="Show map title"> Map title cartouche</label>
       <label class="row" style="align-items:center"><input type="checkbox" id="agedCheck" checked style="flex:0 0 auto" aria-label="Aged parchment overlay"> Aged parchment (grain, folds, stains)</label>
       <label class="row" style="align-items:center"><input type="checkbox" id="showScale" style="flex:0 0 auto" aria-label="Show scale bar"> Scale bar</label>
       <div id="scaleBlock" hidden style="margin:4px 0 8px">
@@ -1075,8 +1056,8 @@
       <div class="explorer3d-controls">
         <label class="explorer3d-ctrl">
           <span data-i18n="explorer3d.exag">Elevation</span>
-          <input type="range" id="explorer3dExag" min="0.2" max="4.0" step="0.1" value="1.2">
-          <span id="explorer3dExagVal">1.2×</span>
+          <input type="range" id="explorer3dExag" min="0.2" max="4.0" step="0.1" value="1.0">
+          <span id="explorer3dExagVal">1.0×</span>
         </label>
         <label class="explorer3d-ctrl">
           <input type="checkbox" id="explorer3dWater" checked>
@@ -1088,6 +1069,7 @@
     </div>
     <div class="explorer3d-stage">
       <canvas id="explorer3dCanvas"></canvas>
+      <canvas id="explorer3dOverlay"></canvas>
       <div id="explorer3dError" class="explorer3d-error" style="display:none">WebGL is not available in this browser.</div>
     </div>
     <p class="explorer3d-hint" data-i18n="explorer3d.hint">Drag: orbit · Right-drag / Shift+drag: pan · Scroll: zoom</p>

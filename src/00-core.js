@@ -108,6 +108,7 @@ function autoName(o){
   return n > 0 ? label + ' #' + n : label;
 }
 function objLocked(o){ return !!(o && o.locked); }
+function pathLocked(p){ return !!(p && p.locked); }
 function objById(id){ return S.objects.find(o => o.id === id) || null; }
 function objAt(i){ return S.objects[i] || null; }
 /* A restored map has to come back with ids that are unique and that do not
@@ -206,8 +207,8 @@ const S = {
   // placed the legacy vector mountain no matter which stamp was picked, because
   // nothing in the UI had written S.stamp yet.
   terrain:'grass', stamp:'png:mountain', style:'fantasy', customPalette:null, renderMode:'vivid', border:'none', mapScale:'continent',
-  riverAutoFlow:false, fogEnabled:false, fogMode:'reveal', fogPlayerView:false, fogBrushSize:110, showPrintFold:false,
-  showGrid:false, showCompass:true, showTitle:true, aged:true,
+  riverAutoFlow:false, showPrintFold:false,
+  showGrid:false, showCompass:true, showTitle:false, aged:true,
   showScale:false, scaleWidth:1000, scaleUnit:'mi', scale:{width:1000,unit:'mi'},
   // E4b — where the compass sits, how big it is and which way it turns. It used
   // to be nailed to the top-right corner at a fixed radius, which measured 8.5%
@@ -337,12 +338,11 @@ let RELIEF_STRENGTH = 4;
 // How far the shading ramp reaches either side of flat grey. Like STRENGTH this
 // is a measured number (see the sweep in the E3 worklog), not a taste one.
 let RELIEF_CONTRAST = 127;
-let landMask, landCtx, terrainC, terrainCtx, waterC, waterCtx, tmpLand, tmpCtx, baseLand, baseCtx, lightC, lightCtx, shadeC, shadeCtx, fogC, fogCtx;
+let landMask, landCtx, terrainC, terrainCtx, waterC, waterCtx, tmpLand, tmpCtx, baseLand, baseCtx, lightC, lightCtx, shadeC, shadeCtx;
 function allocateCanvases(){
   landMask = makeCanvas(W,H); landCtx = landMask.getContext('2d', READ_FAST);
   lightC = makeCanvas(W,H); lightCtx = lightC.getContext('2d');
   shadeC = makeCanvas(W,H); shadeCtx = shadeC.getContext('2d');
-  fogC = makeCanvas(W,H); fogCtx = fogC.getContext('2d', READ_FAST);
   terrainC = makeCanvas(W,H); terrainCtx = terrainC.getContext('2d');
   waterC = makeCanvas(W,H); waterCtx = waterC.getContext('2d');
   tmpLand = makeCanvas(W,H); tmpCtx = tmpLand.getContext('2d');

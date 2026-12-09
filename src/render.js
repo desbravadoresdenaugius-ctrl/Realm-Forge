@@ -119,12 +119,6 @@ function drawLayers(g){
       g.restore();
     }
   }
-  if(S.fogEnabled && typeof fogC !== 'undefined' && fogC){
-    g.save();
-    g.globalAlpha = S.fogPlayerView ? 0.96 : 0.62;
-    g.drawImage(fogC, 0, 0);
-    g.restore();
-  }
   drawRenderModeOverlay(g, rMode);
   if(rMode === 'ink'){
     g.save();

@@ -247,8 +247,8 @@ function renderOverlay(){
     if(typeof updateMeasureHud === 'function') updateMeasureHud();
   }
 
-  // 4. Lore Atlas pin indicators (visible on overlay when Lore tab is open; hidden in Fog Player view; never exported)
-  if(typeof PaneUI !== 'undefined' && PaneUI.tab === 'lore' && !(S.fogEnabled && S.fogPlayerView) && Array.isArray(S.lore) && S.lore.length){
+  // 4. Lore Atlas pin indicators (visible on overlay when Lore tab is open; never exported)
+  if(typeof PaneUI !== 'undefined' && PaneUI.tab === 'lore' && Array.isArray(S.lore) && S.lore.length){
     og.save();
     S.lore.forEach(entry => {
       if(!isFinite(entry.x) || !isFinite(entry.y)) return;
@@ -553,7 +553,7 @@ canvas.addEventListener('pointerdown', e=>{
             const pt = S.paths[i];
             const visible = pt.kind==='road' ? (isVisible('paths')&&!layerLocked('paths'))
                                               : (isVisible('water')&&!layerLocked('water'));
-            if(!visible) continue;
+            if(!visible || objLocked(pt)) continue;
             if(pathHit(pt,p)>=0){ S.selectedPath=i; break; }
           }
         }
@@ -718,7 +718,7 @@ canvas.addEventListener('pointermove', e=>{
   if(e.pointerType==='touch' || S.tool==='stamp' || dragGizmo){ cur.style.display='none'; }
   else {
     cur.style.display='block'; cur.style.left=(e.clientX-wrapRect.left)+'px'; cur.style.top=(e.clientY-wrapRect.top)+'px';
-    const dispSize=(S.tool==='fog' ? (S.fogBrushSize||110) : S.brushSize)*S.view.scale;
+    const dispSize=S.brushSize*S.view.scale;
     cur.style.width=dispSize+'px'; cur.style.height=dispSize+'px';
   }
   if(S.panStart){
@@ -1078,7 +1078,6 @@ function applyBrush(p){
   else if(S.tool==='light') paintLight(p.x,p.y,false);
   else if(S.tool==='lightErase') paintLight(p.x,p.y,true);
   else if(S.tool==='erase') eraseTerrain(p.x,p.y);
-  else if(S.tool==='fog' && typeof paintFog==='function') paintFog(p.x,p.y,S.fogMode);
 }
 
 
@@ -1244,12 +1243,20 @@ const CtxMenu = {
     if(target.kind === 'path'){
       const path = S.paths[target.idx];
       const what = path.kind === 'road' ? 'road' : path.kind === 'river' ? 'river' : 'line';
+      const locked = objLocked(path);
       items.push({ label:'Select', run:() => { S.selectedPath = target.idx; syncSelectionUI(); render(); } });
-      items.push({ sep:true });
-      items.push({ label:'Delete '+what, hint:'Del', danger:true, run:() => {
-        S.paths.splice(target.idx, 1); S.selectedPath = -1;
-        syncSelectionUI(); render(); pushHistory(); toast(cap(what) + ' removed — Ctrl+Z brings it back');
+      items.push({ label: locked ? 'Unlock' : 'Lock', hint:'L', run:() => {
+        path.locked = !locked;
+        if(path.locked && S.selectedPath === target.idx) S.selectedPath = -1;
+        syncSelectionUI(); render(); pushHistory();
       } });
+      if(!locked){
+        items.push({ sep:true });
+        items.push({ label:'Delete '+what, hint:'Del', danger:true, run:() => {
+          S.paths.splice(target.idx, 1); S.selectedPath = -1;
+          syncSelectionUI(); render(); pushHistory(); toast(cap(what) + ' removed — Ctrl+Z brings it back');
+        } });
+      }
     }
     if(target.kind === 'shape'){
       items.push({ label:'Select', run:() => { S.selectedShape = target.idx; syncSelectionUI(); render(); } });

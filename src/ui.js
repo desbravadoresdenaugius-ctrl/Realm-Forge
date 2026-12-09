@@ -56,9 +56,14 @@ function syncSelectionUI(){
     document.getElementById('stampRot').value=o.rot;
     const nm=document.getElementById('stampName');
     if(nm && document.activeElement!==nm) nm.value = o.name || '';
+    const locked = objLocked(o);
     const lk=document.getElementById('stampLock');
-    if(lk){ lk.textContent = objLocked(o) ? 'Unlock' : 'Lock';
-            lk.setAttribute('aria-pressed', objLocked(o) ? 'true' : 'false'); }
+    if(lk){ lk.textContent = locked ? 'Unlock' : 'Lock';
+            lk.setAttribute('aria-pressed', locked ? 'true' : 'false'); }
+    ['stampScale','stampRot','stampName','selBand','flipStamp','delStamp'].forEach(id => {
+      const ctrl = document.getElementById(id);
+      if(ctrl) ctrl.disabled = locked;
+    });
     const row=document.getElementById('selBandRow'), pick=document.getElementById('selBand');
     if(row&&pick){ row.hidden=false; pick.value=bandOf(o); }
   } else {
@@ -113,12 +118,16 @@ const TOOL_SECTIONS = {
   // its own section, and only its own.
   pan:['pan'], grid:['grid']
 };
-const PaneUI = { tab:'tool' };
+const PaneUI = { tab:'map' };
 
 function paneSetTab(name){
+  if(name==='tool'){
+    const fl = document.getElementById('toolFlyout');
+    if(fl) fl.hidden = false;
+    return;
+  }
   PaneUI.tab = name;
   document.querySelectorAll('.pane-tab').forEach(b=>b.classList.toggle('active', b.dataset.pane===name));
-  document.getElementById('pane-tool').hidden = name!=='tool';
   document.getElementById('pane-map').hidden  = name!=='map';
   const lp = document.getElementById('pane-lore');
   if(lp) lp.hidden = name!=='lore';
@@ -127,7 +136,6 @@ function paneSetTab(name){
   // that is only correct if it is rebuilt when the tab is opened, because a
   // stamp can be placed from the canvas while another tab is showing.
   if(name==='map' && typeof buildObjectPanel==='function') buildObjectPanel();
-  if(name==='map' && typeof syncFogUI==='function') syncFogUI();
   if(name==='lore' && typeof buildLorePanel==='function') buildLorePanel();
   if(typeof renderOverlay==='function') renderOverlay();
 }
@@ -351,7 +359,13 @@ function setTool(t, opts){
   if(!(opts && opts.keepSelection) && typeof paneFollowTool==='function') paneFollowTool(t);
   updateStatus(); render();
 }
-document.querySelectorAll('.tool-btn[data-tool]').forEach(b=>b.addEventListener('click',()=>setTool(b.dataset.tool)));
+document.querySelectorAll('.tool-btn[data-tool]').forEach(b=>b.addEventListener('click',()=>{
+  setTool(b.dataset.tool);
+  const fl = document.getElementById('toolFlyout');
+  if(fl) fl.hidden = false;
+}));
+const _flyClose = document.getElementById('toolFlyoutClose');
+if(_flyClose) _flyClose.addEventListener('click',()=>{ const fl=document.getElementById('toolFlyout'); if(fl) fl.hidden=true; });
 document.getElementById('brushSize').addEventListener('input',e=>{S.brushSize=+e.target.value;document.getElementById('sizeVal').textContent=e.target.value});
 document.getElementById('brushOpacity').addEventListener('input',e=>{S.opacity=+e.target.value/100;document.getElementById('opVal').textContent=e.target.value});
 document.getElementById('brushHard').addEventListener('input',e=>{S.hardness=+e.target.value/100});
@@ -554,7 +568,6 @@ document.querySelector('.tool-btn[data-tool="grid"]').addEventListener('click',(
 document.getElementById('compassToggle').addEventListener('click',()=>{S.showCompass=!S.showCompass;syncCompassUI();render()});
 document.getElementById('mapName').addEventListener('input',()=>render());
 document.getElementById('undoBtn').onclick=undo; document.getElementById('redoBtn').onclick=redo;
-document.getElementById('undoBtn2').onclick=undo; document.getElementById('redoBtn2').onclick=redo;
 document.getElementById('zoomInBtn').onclick=()=>setZoom(S.view.scale*1.2);
 document.getElementById('zoomOutBtn').onclick=()=>setZoom(S.view.scale*.83);
 function setZenMode(on){
@@ -597,7 +610,7 @@ document.getElementById('fitBtn').onclick=fitView;
   if(mx) mx.onclick = ()=>setMeasureMode(false);
 }
 document.getElementById('randomBtn').onclick=()=>generateWorld();
-document.getElementById('clearBtn').onclick=()=>{ if(confirm(t('dialog.clear_map'))){landCtx.clearRect(0,0,W,H);terrainCtx.clearRect(0,0,W,H);S.objects=[];S.texts=[];S.paths=[];S.lines=[];S.shapes=[];S.lore=[];S.routes=[];S.selectedLore=null;S.fogEnabled=false;if(typeof clearFog==='function') clearFog();if(typeof syncFogUI==='function') syncFogUI();landDataCache=null;lightCtx.clearRect(0,0,W,H);shadeCtx.clearRect(0,0,W,H);if(typeof markPixelsDirty==='function') markPixelsDirty('all');if(typeof buildLorePanel==='function') buildLorePanel();render();pushHistory();toast(t('toast.k.map_cleared'))} };
+document.getElementById('clearBtn').onclick=()=>{ if(confirm(t('dialog.clear_map'))){landCtx.clearRect(0,0,W,H);terrainCtx.clearRect(0,0,W,H);S.objects=[];S.texts=[];S.paths=[];S.lines=[];S.shapes=[];S.lore=[];S.routes=[];S.selectedLore=null;landDataCache=null;lightCtx.clearRect(0,0,W,H);shadeCtx.clearRect(0,0,W,H);if(typeof markPixelsDirty==='function') markPixelsDirty('all');if(typeof buildLorePanel==='function') buildLorePanel();render();pushHistory();toast(t('toast.k.map_cleared'))} };
 document.getElementById('backBtn').onclick=()=>{setMeasureMode(false);setZenMode(false);document.getElementById('editor').hidden=true;document.getElementById('dashboard').style.display='flex'; buildDashboard();};
 // The Scale slider promised a placed stamp's size and delivered nothing visible:
 // it wrote S.objects[i].size, but `render()` is the *editor* render and reads the
@@ -1463,6 +1476,10 @@ window.addEventListener('keydown',e=>{
     } else if(S.selectedText!=null&&S.texts[S.selectedText]){
       removed = t('removed.label'); S.texts.splice(S.selectedText,1); S.selectedText=null;
     } else if(S.selectedPath>=0&&S.paths[S.selectedPath]){
+      if(objLocked(S.paths[S.selectedPath])){
+        toast(t('toast.k.stamp_is_locked'));
+        e.preventDefault(); return;
+      }
       removed = S.paths[S.selectedPath].kind==='road' ? t('removed.road')
               : S.paths[S.selectedPath].kind==='river' ? t('removed.river') : t('removed.line');
       S.paths.splice(S.selectedPath,1); S.selectedPath=-1;
@@ -1480,6 +1497,12 @@ window.addEventListener('keydown',e=>{
     if(o.locked) S.selected=null;
     syncSelectionUI(); render(); pushHistory();
     toast(o.locked ? t('toast.k.locked_stays_put', {name: objName(o)}) : t('toast.k.unlocked_can_move', {name: objName(o)}));
+  } else if(k==='l'&&S.selectedPath>=0&&S.paths[S.selectedPath]){
+    const p=S.paths[S.selectedPath];
+    p.locked=!p.locked;
+    if(p.locked) S.selectedPath=-1;
+    syncSelectionUI(); render(); pushHistory();
+    toast(p.locked ? 'Path locked' : 'Path unlocked');
     e.preventDefault(); return;
   }
   if(e.key==='F2'&&S.selected!=null&&S.objects[S.selected]){
@@ -2163,37 +2186,49 @@ function buildObjectPanel(){
 
 function buildLayers(){
   const el=document.getElementById('layersList'); el.innerHTML='';
+  const stampLayers = S.layers.filter(l => l.kind === 'objects');
+  let stampRowRendered = false;
   S.layers.forEach((L,idx)=>{
+    const isStampGroup = L.kind === 'objects';
+    if(isStampGroup){
+      if(stampRowRendered) return;
+      stampRowRendered = true;
+    }
+    const targets = isStampGroup ? stampLayers : [L];
+    const displayName = isStampGroup ? 'Stamps' : L.name;
+
     const row=document.createElement('div');
     row.className='layer-row'+(idx===S.activeLayer?' sel':'');
-    row.draggable=true; row.dataset.idx=idx;
+    row.draggable=!isStampGroup; row.dataset.idx=idx;
 
     const main=document.createElement('div'); main.className='layer-main';
 
-    const vis=document.createElement('input'); vis.type='checkbox'; vis.checked=L.visible;
+    const vis=document.createElement('input'); vis.type='checkbox';
+    vis.checked = isStampGroup ? targets.some(t=>t.visible) : L.visible;
     vis.title='Show or hide layer';
-    // Generated controls need names too. A screen reader announcing "checkbox"
-    // twelve times tells you nothing about which layer it belongs to.
-    vis.setAttribute('aria-label', 'Show '+L.name+' layer');
-    vis.addEventListener('change',e=>{L.visible=e.target.checked;render()});
+    vis.setAttribute('aria-label', 'Show '+displayName+' layer');
+    vis.addEventListener('change',e=>{targets.forEach(t=>{t.visible=e.target.checked;});render()});
     vis.addEventListener('click',e=>e.stopPropagation());
 
-    const name=document.createElement('span'); name.className='lyr-name'; name.textContent=L.name;
-    name.title='Double-click to rename';
-    name.addEventListener('dblclick',e=>{
-      e.stopPropagation();
-      const inp=document.createElement('input'); inp.type='text'; inp.value=L.name;
-      inp.style.cssText='flex:1;font-size:var(--t-body);padding:1px 3px;min-width:0';
-      main.replaceChild(inp,name); inp.focus(); inp.select();
-      let done=false;
-      const commit=()=>{ if(done)return; done=true; L.name=inp.value.trim()||L.name; buildLayers(); };
-      inp.addEventListener('blur',commit);
-      inp.addEventListener('keydown',ev=>{ if(ev.key==='Enter'){commit()} else if(ev.key==='Escape'){done=true;buildLayers()} ev.stopPropagation(); });
-    });
+    const name=document.createElement('span'); name.className='lyr-name'; name.textContent=displayName;
+    if(!isStampGroup){
+      name.title='Double-click to rename';
+      name.addEventListener('dblclick',e=>{
+        e.stopPropagation();
+        const inp=document.createElement('input'); inp.type='text'; inp.value=L.name;
+        inp.style.cssText='flex:1;font-size:var(--t-body);padding:1px 3px;min-width:0';
+        main.replaceChild(inp,name); inp.focus(); inp.select();
+        let done=false;
+        const commit=()=>{ if(done)return; done=true; L.name=inp.value.trim()||L.name; buildLayers(); };
+        inp.addEventListener('blur',commit);
+        inp.addEventListener('keydown',ev=>{ if(ev.key==='Enter'){commit()} else if(ev.key==='Escape'){done=true;buildLayers()} ev.stopPropagation(); });
+      });
+    }
 
-    const lock=document.createElement('button'); lock.className='icobtn'+(L.locked?' btn-gold':''); lock.textContent=L.locked?'Locked':'Open'; lock.title=L.locked?'Locked, click to unlock':'Unlocked, click to lock';
+    const isLocked = isStampGroup ? targets.every(t=>t.locked) : L.locked;
+    const lock=document.createElement('button'); lock.className='icobtn'+(isLocked?' btn-gold':''); lock.textContent=isLocked?'Locked':'Open'; lock.title=isLocked?'Locked, click to unlock':'Unlocked, click to lock';
     lock.style.fontSize='9px';
-    lock.addEventListener('click',e=>{e.stopPropagation();L.locked=!L.locked;buildLayers();});
+    lock.addEventListener('click',e=>{e.stopPropagation();const next=!isLocked;targets.forEach(t=>{t.locked=next;});buildLayers();});
 
     main.appendChild(vis); main.appendChild(name); main.appendChild(lock);
     main.addEventListener('click',()=>{
@@ -2208,9 +2243,9 @@ function buildLayers(){
     const olab=document.createElement('label'); olab.textContent='Opacity';
     const op=document.createElement('input'); op.type='range'; op.min='0'; op.max='100'; op.value=Math.round(L.opacity*100);
     op.id='lpop-'+L.id; olab.setAttribute('for',op.id);
-    op.setAttribute('aria-label','Opacity of '+L.name+' layer');
+    op.setAttribute('aria-label','Opacity of '+displayName+' layer');
     const opv=document.createElement('span'); opv.style.cssText='font-size:var(--t-mini);color:var(--muted);width:28px;text-align:right'; opv.textContent=Math.round(L.opacity*100)+'%';
-    op.addEventListener('input',e=>{L.opacity=+e.target.value/100;opv.textContent=op.value+'%';render();});
+    op.addEventListener('input',e=>{const val=+e.target.value/100;targets.forEach(t=>{t.opacity=val;});opv.textContent=op.value+'%';render();});
     op.addEventListener('pointerdown',e=>e.stopPropagation());
     orow.append(olab,op,opv);
 
@@ -2218,11 +2253,11 @@ function buildLayers(){
     const blab=document.createElement('label'); blab.textContent='Blend';
     const bl=document.createElement('select');
     bl.id='lpbl-'+L.id; blab.setAttribute('for',bl.id);
-    bl.setAttribute('aria-label','Blend mode of '+L.name+' layer');
+    bl.setAttribute('aria-label','Blend mode of '+displayName+' layer');
     [['normal','Normal'],['multiply','Multiply'],['screen','Screen'],['overlay','Overlay'],['darken','Darken']].forEach(([v,t])=>{
       const o=document.createElement('option'); o.value=v; o.textContent=t; if(L.blend===v)o.selected=true; bl.appendChild(o);
     });
-    bl.addEventListener('change',e=>{L.blend=e.target.value;render()});
+    bl.addEventListener('change',e=>{targets.forEach(t=>{t.blend=e.target.value;});render()});
     bl.addEventListener('pointerdown',e=>e.stopPropagation());
     brow.append(blab,bl);
 
@@ -2230,12 +2265,12 @@ function buildLayers(){
     const flab=document.createElement('label'); flab.textContent='Filter';
     const fl=document.createElement('select');
     fl.id='lpfl-'+L.id; flab.setAttribute('for',fl.id);
-    fl.setAttribute('aria-label','Filter of '+L.name+' layer');
+    fl.setAttribute('aria-label','Filter of '+displayName+' layer');
     [['none','None'],['sepia','Sepia'],['grayscale','Grayscale'],['vintage','Vintage'],['cold','Cold'],
      ['warm','Warm'],['inky','Inky'],['faded','Faded'],['blur','Soft blur'],['night','Night']].forEach(([v,t])=>{
       const o=document.createElement('option'); o.value=v; o.textContent=t; if((L.filter||'none')===v)o.selected=true; fl.appendChild(o);
     });
-    fl.addEventListener('change',e=>{L.filter=e.target.value;render()});
+    fl.addEventListener('change',e=>{targets.forEach(t=>{t.filter=e.target.value;});render()});
     fl.addEventListener('pointerdown',e=>e.stopPropagation());
     frow.append(flab,fl);
 

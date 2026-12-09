@@ -84,95 +84,6 @@ const undoRiverOk = await page.evaluate(() => {
 check('F2a: Undo cleanly removes traced relief river',
   undoRiverOk.after === undoRiverOk.before - 1, JSON.stringify(undoRiverOk));
 
-// 2. F2b: Fog of War (auto-shroud, reveal brush, player view, hide Lore pins)
-// First add a pinned Lore card at (400, 400) to verify Player View hides pins
-await page.evaluate(() => {
-  S.lore = [{ id: 'lore-fog-1', title: 'Hidden Spire', category: 'mystery', tags: '', publicText: '', secretText: 'Trap', x: 400, y: 400 }];
-  S.selectedLore = 'lore-fog-1';
-  if (typeof buildLorePanel === 'function') buildLorePanel();
-  if (typeof renderOverlay === 'function') renderOverlay();
-});
-
-await page.click('.pane-tab[data-pane="map"]');
-await page.waitForTimeout(150);
-await page.check('#fogEnableCheck');
-await page.waitForTimeout(200);
-
-const fogEnabledInfo = await page.evaluate(() => {
-  const boxVisible = !document.getElementById('fogControls').hidden;
-  const centerAlpha = fogCtx.getImageData(W >> 1, H >> 1, 1, 1).data[3];
-  const cornerAlpha = fogCtx.getImageData(40, 40, 1, 1).data[3];
-  const gmCornerRgb = ctx.getImageData(40, 40, 1, 1).data;
-  paneSetTab('lore');
-  const pinBox = overlayCtx.getImageData(388, 388, 24, 24).data;
-  let gmPinAlpha = 0;
-  for (let i = 3; i < pinBox.length; i += 4) if (pinBox[i] > gmPinAlpha) gmPinAlpha = pinBox[i];
-  paneSetTab('map');
-  return { boxVisible, centerAlpha, cornerAlpha, gmLum: gmCornerRgb[0] + gmCornerRgb[1] + gmCornerRgb[2], gmPinAlpha };
-});
-check('F2b: Enabling Fog of War reveals controls, auto-shrouds map & keeps GM Lore pins',
-  fogEnabledInfo.boxVisible && fogEnabledInfo.centerAlpha > 200 && fogEnabledInfo.cornerAlpha > 200 && fogEnabledInfo.gmPinAlpha > 100,
-  JSON.stringify(fogEnabledInfo));
-
-// Click Reveal brush and stroke across center
-await page.click('#fogRevealBtn');
-await page.waitForTimeout(100);
-const box = await page.locator('#mapCanvas').boundingBox();
-const cx = box.x + box.width * 0.5;
-const cy = box.y + box.height * 0.5;
-await page.mouse.move(cx - 40, cy);
-await page.mouse.down();
-await page.mouse.move(cx, cy, { steps: 6 });
-await page.mouse.move(cx + 40, cy, { steps: 6 });
-await page.mouse.up();
-await page.waitForTimeout(200);
-
-const fogAfterReveal = await page.evaluate(() => ({
-  centerAlpha: fogCtx.getImageData(W >> 1, H >> 1, 1, 1).data[3],
-  cornerAlpha: fogCtx.getImageData(40, 40, 1, 1).data[3]
-}));
-check('F2b: Reveal brush clears fog along stroke while keeping untouched corners shrouded',
-  fogAfterReveal.centerAlpha < 40 && fogAfterReveal.cornerAlpha > 200,
-  JSON.stringify(fogAfterReveal));
-
-// Player View: opaque fog + hides Lore pins on overlayCanvas even when Lore tab is active
-await page.check('#fogPlayerCheck');
-await page.waitForTimeout(150);
-const playerViewInfo = await page.evaluate(() => {
-  const pvCornerRgb = ctx.getImageData(40, 40, 1, 1).data;
-  paneSetTab('lore');
-  const pinBox = overlayCtx.getImageData(388, 388, 24, 24).data;
-  let pvPinAlpha = 0;
-  for (let i = 3; i < pinBox.length; i += 4) if (pinBox[i] > pvPinAlpha) pvPinAlpha = pinBox[i];
-  paneSetTab('map');
-  return { pvLum: pvCornerRgb[0] + pvCornerRgb[1] + pvCornerRgb[2], pvPinAlpha };
-});
-check('F2b: Player view darkens shrouded fog and hides GM Lore overlay pins',
-  playerViewInfo.pvLum < fogEnabledInfo.gmLum && playerViewInfo.pvPinAlpha === 0,
-  JSON.stringify({ gmLum: fogEnabledInfo.gmLum, ...playerViewInfo }));
-
-// Persistence via snapshot() -> clearFog -> restore()
-const fogPersistOk = await page.evaluate(async () => {
-  const snap = snapshot();
-  S.fogEnabled = false;
-  clearFog();
-  restore(snap);
-  await new Promise(r => setTimeout(r, 250));
-  return {
-    enabled: S.fogEnabled,
-    playerView: S.fogPlayerView,
-    centerAlpha: fogCtx.getImageData(W >> 1, H >> 1, 1, 1).data[3],
-    cornerAlpha: fogCtx.getImageData(40, 40, 1, 1).data[3]
-  };
-});
-check('F2b: JSON snapshot() and restore() preserve Fog of War mask and state',
-  fogPersistOk.enabled && fogPersistOk.playerView && fogPersistOk.centerAlpha < 40 && fogPersistOk.cornerAlpha > 200,
-  JSON.stringify(fogPersistOk));
-
-// Turn fog off for clean print test
-await page.uncheck('#fogEnableCheck');
-await page.waitForTimeout(150);
-
 // 3. F2c: Book Print Studio (300 DPI + Spine Fold Guide + B&W interior)
 await page.click('.pane-tab[data-pane="scene"]');
 await page.waitForTimeout(150);
@@ -226,15 +137,12 @@ await page.goto(URL + '?lang=pt', { waitUntil: 'load', timeout: 60000 });
 await page.waitForTimeout(500);
 await page.click('#styleCards .card:first-child');
 await page.waitForTimeout(700);
-await page.click('.pane-tab[data-pane="map"]');
-await page.waitForTimeout(150);
-const ptFog = await page.evaluate(() => document.getElementById('pane-map').textContent);
 await page.click('.pane-tab[data-pane="scene"]');
 await page.waitForTimeout(150);
 const ptPrint = await page.evaluate(() => document.getElementById('printStudioBox').textContent);
-check('PT-BR translates Fog of War and Book Print Studio UI cleanly',
-  ptFog.includes('Névoa de guerra') && ptPrint.includes('Estúdio de impressão de livro (300 DPI)'),
-  'map+scene checked');
+check('PT-BR translates Book Print Studio UI cleanly',
+  ptPrint.includes('Estúdio de impressão de livro (300 DPI)'),
+  'scene checked');
 
 check('Zero console/page errors during Phase 2 tests', errors.length === 0, errors.join(' | '));
 

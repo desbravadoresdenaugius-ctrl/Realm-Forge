@@ -18,9 +18,15 @@
     dist: 1.95,
     targetX: 0,
     targetZ: 0,
-    exaggeration: 1.2,
+    exaggeration: 1.0,
     showWater: true,
     seaLevel: 0,
+    heights: null,
+    gw: 0,
+    gh: 0,
+    halfX: 0.8,
+    halfZ: 0.5,
+    heightScale: 0.22,
     dragging: false,
     panning: false,
     lastX: 0,
@@ -171,18 +177,81 @@
           heights[gy * gw + gx] = src[sy * hw + sx];
         }
       }
-    } else if(typeof landCanvas !== 'undefined' && landCanvas){
-      // Graceful fallback for hand-drawn maps: derive relief from landCanvas alpha
+    } else if(typeof landMask !== 'undefined' && landMask){
+      // Fallback for any map: derive relief from landMask distance-to-sea + fbm + mountain stamps
       EX3D.seaLevel = 0.0;
       try {
         const tmp = document.createElement('canvas');
         tmp.width = gw; tmp.height = gh;
         const tctx = tmp.getContext('2d');
-        tctx.drawImage(landCanvas, 0, 0, gw, gh);
+        tctx.drawImage(landMask, 0, 0, gw, gh);
         const img = tctx.getImageData(0, 0, gw, gh).data;
+        const isLand = new Uint8Array(gw * gh);
+        const dist = new Float32Array(gw * gh);
+        const q = new Int32Array(gw * gh);
+        let head = 0, tail = 0;
         for(let i = 0; i < gw * gh; i++){
-          const a = img[i * 4 + 3] / 255;
-          heights[i] = a > 0.5 ? 0.12 : -0.06;
+          if(img[i * 4 + 3] > 127){
+            isLand[i] = 1;
+            dist[i] = 1e9;
+          } else {
+            isLand[i] = 0;
+            dist[i] = 0;
+            q[tail++] = i;
+          }
+        }
+        // BFS distance-to-sea
+        while(head < tail){
+          const idx = q[head++];
+          const x = idx % gw;
+          const y = (idx - x) / gw;
+          const nd = dist[idx] + 1;
+          if(x > 0 && dist[idx - 1] > nd){ dist[idx - 1] = nd; q[tail++] = idx - 1; }
+          if(x + 1 < gw && dist[idx + 1] > nd){ dist[idx + 1] = nd; q[tail++] = idx + 1; }
+          if(y > 0 && dist[idx - gw] > nd){ dist[idx - gw] = nd; q[tail++] = idx - gw; }
+          if(y + 1 < gh && dist[idx + gw] > nd){ dist[idx + gw] = nd; q[tail++] = idx + gw; }
+        }
+        const maxDist = Math.max(8, Math.min(gw, gh) * 0.25);
+        const hasFbm = (typeof fbm === 'function');
+        for(let gy = 0; gy < gh; gy++){
+          for(let gx = 0; gx < gw; gx++){
+            const i = gy * gw + gx;
+            if(!isLand[i]){
+              heights[i] = -0.05;
+            } else {
+              const coast = Math.min(1, dist[i] / maxDist);
+              const n = hasFbm ? fbm(gx * 0.06, gy * 0.06, 4) : 0;
+              heights[i] = 0.03 + 0.16 * Math.pow(coast, 0.7) + 0.10 * n * coast;
+            }
+          }
+        }
+        // Add mountain/hill stamp bumps from S.objects
+        if(typeof S !== 'undefined' && S && Array.isArray(S.objects)){
+          const mapW = (typeof W === 'number' && W > 0) ? W : 1200;
+          const mapH = (typeof H === 'number' && H > 0) ? H : 750;
+          for(let k = 0; k < S.objects.length; k++){
+            const o = S.objects[k];
+            if(!o || (o.type !== 'mountain' && o.type !== 'snowpeak' && o.type !== 'volcano')) continue;
+            const cx = (o.x / mapW) * (gw - 1);
+            const cy = (o.y / mapH) * (gh - 1);
+            const r = Math.max(3, ((o.size || 36) / mapW) * gw * 1.4);
+            const peak = o.type === 'volcano' ? 0.36 : (o.type === 'snowpeak' ? 0.34 : 0.26);
+            const sigma2 = 2 * (r * 0.45) * (r * 0.45);
+            const rad = Math.ceil(r * 2.2);
+            const x0 = Math.max(0, Math.floor(cx - rad));
+            const x1 = Math.min(gw - 1, Math.ceil(cx + rad));
+            const y0 = Math.max(0, Math.floor(cy - rad));
+            const y1 = Math.min(gh - 1, Math.ceil(cy + rad));
+            for(let gy = y0; gy <= y1; gy++){
+              for(let gx = x0; gx <= x1; gx++){
+                const dxm = gx - cx, dym = gy - cy;
+                const d2 = dxm * dxm + dym * dym;
+                if(d2 <= rad * rad){
+                  heights[gy * gw + gx] += peak * Math.exp(-d2 / sigma2);
+                }
+              }
+            }
+          }
         }
       } catch(_e){
         heights.fill(0.02);
@@ -195,6 +264,12 @@
     const halfX = aspect * 0.5;
     const halfZ = 0.5;
     const heightScale = 0.22;
+    EX3D.heights = heights;
+    EX3D.gw = gw;
+    EX3D.gh = gh;
+    EX3D.halfX = halfX;
+    EX3D.halfZ = halfZ;
+    EX3D.heightScale = heightScale;
     const dx = (halfX * 2) / (gw - 1);
     const dz = (halfZ * 2) / (gh - 1);
 
@@ -253,7 +328,24 @@
     off.height = texH;
     const ctx = off.getContext('2d');
     if(typeof render === 'function'){
-      render(ctx, texW, texH);
+      const hasS = (typeof S !== 'undefined' && S);
+      const prevCompass = hasS ? S.showCompass : false;
+      const prevTexts = hasS ? S.texts : null;
+      const prevObjects = hasS ? S.objects : null;
+      try {
+        if(hasS){
+          S.showCompass = false;
+          S.texts = [];
+          S.objects = [];
+        }
+        render(ctx, texW, texH);
+      } finally {
+        if(hasS){
+          S.showCompass = prevCompass;
+          S.texts = prevTexts;
+          S.objects = prevObjects;
+        }
+      }
     } else if(typeof canvas !== 'undefined' && canvas){
       ctx.drawImage(canvas, 0, 0, texW, texH);
     }
@@ -373,7 +465,121 @@
       gl.disable(gl.BLEND);
     }
 
+    drawOverlay(mvp, dw, dh, dpr);
+
     EX3D.animId = requestAnimationFrame(drawFrame);
+  }
+
+  function sampleTerrainY(u, v){
+    if(!EX3D.heights || EX3D.gw < 2 || EX3D.gh < 2) return 0;
+    const gx = Math.max(0, Math.min(EX3D.gw - 1, u * (EX3D.gw - 1)));
+    const gy = Math.max(0, Math.min(EX3D.gh - 1, v * (EX3D.gh - 1)));
+    const x0 = Math.floor(gx), y0 = Math.floor(gy);
+    const x1 = Math.min(EX3D.gw - 1, x0 + 1), y1 = Math.min(EX3D.gh - 1, y0 + 1);
+    const fx = gx - x0, fy = gy - y0;
+    const h00 = EX3D.heights[y0 * EX3D.gw + x0];
+    const h10 = EX3D.heights[y0 * EX3D.gw + x1];
+    const h01 = EX3D.heights[y1 * EX3D.gw + x0];
+    const h11 = EX3D.heights[y1 * EX3D.gw + x1];
+    const h = (h00 * (1 - fx) + h10 * fx) * (1 - fy) + (h01 * (1 - fx) + h11 * fx) * fy;
+    return h * EX3D.heightScale * EX3D.exaggeration;
+  }
+
+  function projectToScreen(mvp, wx, wy, wz, cw, ch){
+    const clipX = mvp[0]*wx + mvp[4]*wy + mvp[8]*wz + mvp[12];
+    const clipY = mvp[1]*wx + mvp[5]*wy + mvp[9]*wz + mvp[13];
+    const clipZ = mvp[2]*wx + mvp[6]*wy + mvp[10]*wz + mvp[14];
+    const clipW = mvp[3]*wx + mvp[7]*wy + mvp[11]*wz + mvp[15];
+    if(clipW <= 0.01) return null;
+    const ndcX = clipX / clipW;
+    const ndcY = clipY / clipW;
+    const ndcZ = clipZ / clipW;
+    if(ndcZ < -1 || ndcZ > 1) return null;
+    return {
+      x: (ndcX * 0.5 + 0.5) * cw,
+      y: (0.5 - ndcY * 0.5) * ch,
+      depth: ndcZ,
+      w: clipW
+    };
+  }
+
+  function drawOverlay(mvp, dw, dh, dpr){
+    const ov = document.getElementById('explorer3dOverlay');
+    if(!ov) return;
+    if(ov.width !== dw || ov.height !== dh){
+      ov.width = dw;
+      ov.height = dh;
+    }
+    const octx = ov.getContext('2d');
+    octx.clearRect(0, 0, dw, dh);
+    if(typeof S === 'undefined' || !S) return;
+
+    const mapW = (typeof W === 'number' && W > 0) ? W : 1200;
+    const mapH = (typeof H === 'number' && H > 0) ? H : 750;
+    const cw = dw / dpr;
+    const ch = dh / dpr;
+
+    octx.save();
+    octx.scale(dpr, dpr);
+
+    // 1. 3D Billboard/Sprite Stamps (S.objects)
+    if(Array.isArray(S.objects) && S.objects.length && (typeof drawStamp === 'function' || typeof drawHeraldry === 'function')){
+      const items = [];
+      for(let i = 0; i < S.objects.length; i++){
+        const o = S.objects[i];
+        if(!o) continue;
+        const u = Math.max(0, Math.min(1, o.x / mapW));
+        const v = Math.max(0, Math.min(1, o.y / mapH));
+        const wx = -EX3D.halfX + u * (EX3D.halfX * 2);
+        const wz = -EX3D.halfZ + v * (EX3D.halfZ * 2);
+        const wy = sampleTerrainY(u, v);
+        const p = projectToScreen(mvp, wx, wy, wz, cw, ch);
+        if(!p) continue;
+        if(p.x < -80 || p.x > cw + 80 || p.y < -80 || p.y > ch + 80) continue;
+        items.push({ o, p });
+      }
+      items.sort((a, b) => b.p.depth - a.p.depth);
+      for(let i = 0; i < items.length; i++){
+        const { o, p } = items[i];
+        const scale = Math.max(0.28, Math.min(2.2, 1.45 / p.w));
+        const sz = (o.size || 32) * scale;
+        const drawY = p.y - sz * 0.35;
+        if(o.heraldry && typeof drawHeraldry === 'function'){
+          drawHeraldry(octx, o.heraldry, p.x, drawY, sz);
+        } else if(typeof drawStamp === 'function'){
+          drawStamp(octx, o.type, p.x, drawY, sz, 0, o.flip);
+        }
+      }
+    }
+
+    // 2. Floating 3D Labels (S.texts)
+    if(Array.isArray(S.texts) && S.texts.length){
+      octx.textAlign = 'center';
+      octx.textBaseline = 'middle';
+      for(let i = 0; i < S.texts.length; i++){
+        const t = S.texts[i];
+        if(!t || !t.text) continue;
+        const u = Math.max(0, Math.min(1, t.x / mapW));
+        const v = Math.max(0, Math.min(1, t.y / mapH));
+        const wx = -EX3D.halfX + u * (EX3D.halfX * 2);
+        const wz = -EX3D.halfZ + v * (EX3D.halfZ * 2);
+        const wy = sampleTerrainY(u, v) + 0.045;
+        const p = projectToScreen(mvp, wx, wy, wz, cw, ch);
+        if(!p) continue;
+        if(p.x < -120 || p.x > cw + 120 || p.y < -40 || p.y > ch + 40) continue;
+        const scale = Math.max(0.65, Math.min(1.4, 1.5 / p.w));
+        const fontSize = Math.max(10, Math.min(24, Math.round((t.size || 16) * 0.85 * scale)));
+        const fontFam = t.font || 'Cinzel, Georgia, serif';
+        octx.font = `600 ${fontSize}px ${fontFam}`;
+        octx.lineWidth = 3;
+        octx.strokeStyle = 'rgba(15, 20, 28, 0.85)';
+        octx.strokeText(t.text, p.x, p.y);
+        octx.fillStyle = t.color || '#f5edd6';
+        octx.fillText(t.text, p.x, p.y);
+      }
+    }
+
+    octx.restore();
   }
 
   function resetCamera(){
@@ -431,7 +637,7 @@
 
     if(exag){
       exag.addEventListener('input', () => {
-        EX3D.exaggeration = parseFloat(exag.value) || 1.2;
+        EX3D.exaggeration = parseFloat(exag.value) || 1.0;
         if(exagVal) exagVal.textContent = EX3D.exaggeration.toFixed(1) + '×';
       });
     }
@@ -470,6 +676,11 @@
     if(modal) modal.classList.remove('open');
     EX3D.open = false;
     cancelAnimationFrame(EX3D.animId);
+    EX3D.animId = 0;
+    EX3D.dragging = false;
+    EX3D.panning = false;
+    const topActions = document.getElementById('topActions');
+    if(topActions) topActions.classList.remove('open');
   }
 
   window.openExplorer3D = openExplorer3D;

@@ -156,20 +156,87 @@ function buildLoreRoutesList(){
   el.innerHTML = '';
   if(empty) empty.hidden = routes.length > 0;
   routes.forEach((rt, idx) => {
+    const isLocked = !!rt.locked;
     const row = document.createElement('div');
-    row.className = 'route-row';
+    row.className = 'route-row' + (isLocked ? ' is-locked' : '');
     const meta = document.createElement('div');
     meta.className = 'route-meta';
-    const title = document.createElement('strong');
-    title.textContent = rt.name || (t('lore.route_default') + ' #' + (idx + 1));
+
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.className = 'route-name-input';
+    nameInput.value = rt.name || (t('lore.route_default') + ' #' + (idx + 1));
+    nameInput.disabled = isLocked;
+    nameInput.setAttribute('aria-label', 'Route name');
+    nameInput.onchange = () => {
+      if(rt.locked) return;
+      rt.name = nameInput.value.trim() || (t('lore.route_default') + ' #' + (idx + 1));
+      render();
+      pushHistory();
+    };
+
+    const modeSel = document.createElement('select');
+    modeSel.className = 'route-mode-select';
+    modeSel.disabled = isLocked;
+    modeSel.setAttribute('aria-label', 'Travel mode');
+    if(typeof ROUTE_MODES !== 'undefined'){
+      Object.keys(ROUTE_MODES).forEach(k => {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = t('route.mode.' + k);
+        if((rt.mode || 'horse') === k) opt.selected = true;
+        modeSel.appendChild(opt);
+      });
+    }
+    modeSel.onchange = () => {
+      if(rt.locked) return;
+      const mode = (typeof ROUTE_MODES !== 'undefined' && ROUTE_MODES[modeSel.value]) ? modeSel.value : 'horse';
+      const cfg = ROUTE_MODES[mode];
+      rt.mode = mode;
+      rt.color = cfg.color;
+      rt.dash = cfg.dash.slice();
+      const pts = rt.points || [];
+      let totalPx = 0;
+      for(let i = 1; i < pts.length; i++){
+        totalPx += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      }
+      const span = parseFloat(S.measureSpan) || 200;
+      const unitKey = S.measureUnit || 'mi';
+      const unitLbl = t('measure.unit.' + unitKey);
+      const dist = totalPx / W * span;
+      const distMi = unitKey === 'km' ? dist * 0.621371 : (unitKey === 'leagues' ? dist * 3 : dist);
+      const days = distMi / cfg.miPerDay;
+      const fmt = d => d < 1
+        ? t('measure.hours', { n: Math.max(1, Math.round(d * 24)) })
+        : t('measure.days', { n: d >= 10 ? Math.round(d) : d.toFixed(1) });
+      rt.distLabel = (dist >= 100 ? Math.round(dist) : dist.toFixed(1)) + ' ' + unitLbl;
+      rt.daysLabel = fmt(days);
+      buildLoreRoutesList();
+      render();
+      pushHistory();
+    };
+
     const sub = document.createElement('span');
     const modeLbl = t('route.mode.' + (rt.mode || 'horse'));
     sub.textContent = `${modeLbl} · ${rt.distLabel || ''} (${rt.daysLabel || ''})`;
-    meta.appendChild(title);
+    meta.appendChild(nameInput);
+    meta.appendChild(modeSel);
     meta.appendChild(sub);
 
     const acts = document.createElement('div');
     acts.className = 'route-acts';
+    const lockBtn = document.createElement('button');
+    lockBtn.type = 'button';
+    lockBtn.className = 'btn btn-sm ghost';
+    lockBtn.textContent = isLocked ? '🔒' : '🔓';
+    lockBtn.title = isLocked ? 'Unlock route' : 'Lock route';
+    lockBtn.setAttribute('aria-pressed', isLocked ? 'true' : 'false');
+    lockBtn.onclick = () => {
+      rt.locked = !rt.locked;
+      buildLoreRoutesList();
+      pushHistory();
+    };
+
     const visBtn = document.createElement('button');
     visBtn.type = 'button';
     visBtn.className = 'btn btn-sm ghost';
@@ -184,13 +251,16 @@ function buildLoreRoutesList(){
     delBtn.type = 'button';
     delBtn.className = 'btn btn-sm ghost';
     delBtn.textContent = '×';
+    delBtn.disabled = isLocked;
     delBtn.setAttribute('aria-label', t('lore.delete_route'));
     delBtn.onclick = () => {
+      if(rt.locked) return;
       S.routes.splice(idx, 1);
       buildLoreRoutesList();
       render();
       pushHistory();
     };
+    acts.appendChild(lockBtn);
     acts.appendChild(visBtn);
     acts.appendChild(delBtn);
     row.appendChild(meta);
@@ -313,7 +383,8 @@ function pinCurrentMeasureRoute(){
     points: pts.map(p => [Math.round(p.x), Math.round(p.y)]),
     distLabel: distTxt,
     daysLabel: fmt(days),
-    visible: true
+    visible: true,
+    locked: false
   };
   S.routes.push(rt);
   S.measurePts = [];

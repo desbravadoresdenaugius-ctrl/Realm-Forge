@@ -119,64 +119,6 @@ function traceReliefRiver(sx, sy){
   return river;
 }
 
-/* ---------- F2b: Fog of War (RPG table mist) ---------- */
-function fillFog(){
-  if(!fogCtx) return;
-  fogCtx.save();
-  fogCtx.globalCompositeOperation = 'source-over';
-  fogCtx.fillStyle = '#1b262e';
-  fogCtx.fillRect(0, 0, W, H);
-  fogCtx.restore();
-  if(typeof markPixelsDirty === 'function') markPixelsDirty('fog');
-}
-
-function clearFog(){
-  if(!fogCtx) return;
-  fogCtx.clearRect(0, 0, W, H);
-  if(typeof markPixelsDirty === 'function') markPixelsDirty('fog');
-}
-
-function paintFog(x, y, mode){
-  if(!fogCtx) return;
-  const isReveal = (mode || S.fogMode || 'reveal') === 'reveal';
-  const r = Math.max(20, Number(S.fogBrushSize) || 110) * 0.5;
-  fogCtx.save();
-  fogCtx.globalCompositeOperation = isReveal ? 'destination-out' : 'source-over';
-  const gr = fogCtx.createRadialGradient(x, y, r * 0.25, x, y, r);
-  if(isReveal){
-    gr.addColorStop(0, 'rgba(0,0,0,1)');
-    gr.addColorStop(0.7, 'rgba(0,0,0,0.82)');
-    gr.addColorStop(1, 'rgba(0,0,0,0)');
-  } else {
-    gr.addColorStop(0, 'rgba(27,38,46,1)');
-    gr.addColorStop(0.7, 'rgba(27,38,46,0.85)');
-    gr.addColorStop(1, 'rgba(27,38,46,0)');
-  }
-  fogCtx.fillStyle = gr;
-  fogCtx.beginPath();
-  fogCtx.arc(x, y, r, 0, Math.PI * 2);
-  fogCtx.fill();
-  fogCtx.restore();
-  if(typeof markPixelsDirty === 'function') markPixelsDirty('fog');
-}
-
-function syncFogUI(){
-  const cb = document.getElementById('fogEnableCheck');
-  const box = document.getElementById('fogControls');
-  const pv = document.getElementById('fogPlayerCheck');
-  const rev = document.getElementById('fogRevealBtn');
-  const cov = document.getElementById('fogCoverBtn');
-  const sz = document.getElementById('fogBrushSize');
-  const szV = document.getElementById('fogBrushSizeVal');
-  if(cb) cb.checked = !!S.fogEnabled;
-  if(box) box.hidden = !S.fogEnabled;
-  if(pv) pv.checked = !!S.fogPlayerView;
-  if(rev) rev.classList.toggle('active', S.tool === 'fog' && S.fogMode === 'reveal');
-  if(cov) cov.classList.toggle('active', S.tool === 'fog' && S.fogMode === 'cover');
-  if(sz) sz.value = String(S.fogBrushSize || 110);
-  if(szV) szV.textContent = String(S.fogBrushSize || 110);
-}
-
 /* ---------- F2c: Book Print Studio (300 DPI + Spine Fold Guide) ---------- */
 const PRINT_PRESETS = {
   a4:        { w: 3508, h: 2480, spread: false, label: 'A4 (300 DPI)' },
@@ -253,63 +195,6 @@ function exportBookPrint(){
 if(HAS_DOM){
   const raf = document.getElementById('riverAutoFlow');
   if(raf) raf.addEventListener('change', e => { S.riverAutoFlow = !!e.target.checked; });
-
-  const fogEn = document.getElementById('fogEnableCheck');
-  if(fogEn) fogEn.addEventListener('change', e => {
-    const on = !!e.target.checked;
-    S.fogEnabled = on;
-    // If enabling fog for the first time on a clean canvas, shroud the map automatically
-    if(on && fogCtx){
-      const probe = fogCtx.getImageData(W >> 1, H >> 1, 1, 1).data[3];
-      const probe2 = fogCtx.getImageData(10, 10, 1, 1).data[3];
-      if(probe === 0 && probe2 === 0) fillFog();
-    }
-    syncFogUI();
-    render();
-    if(typeof renderOverlay === 'function') renderOverlay();
-    pushHistory();
-  });
-
-  const fogPv = document.getElementById('fogPlayerCheck');
-  if(fogPv) fogPv.addEventListener('change', e => {
-    S.fogPlayerView = !!e.target.checked;
-    syncFogUI();
-    render();
-    if(typeof renderOverlay === 'function') renderOverlay();
-  });
-
-  const fogRev = document.getElementById('fogRevealBtn');
-  if(fogRev) fogRev.addEventListener('click', () => {
-    S.fogEnabled = true; S.fogMode = 'reveal'; S.tool = 'fog';
-    syncFogUI();
-    if(canvas) canvas.style.cursor = 'crosshair';
-    toast(t('toast.k.fog_reveal_ready'));
-  });
-
-  const fogCov = document.getElementById('fogCoverBtn');
-  if(fogCov) fogCov.addEventListener('click', () => {
-    S.fogEnabled = true; S.fogMode = 'cover'; S.tool = 'fog';
-    syncFogUI();
-    if(canvas) canvas.style.cursor = 'crosshair';
-    toast(t('toast.k.fog_cover_ready'));
-  });
-
-  const fogSz = document.getElementById('fogBrushSize');
-  if(fogSz) fogSz.addEventListener('input', e => {
-    S.fogBrushSize = +e.target.value;
-    const v = document.getElementById('fogBrushSizeVal');
-    if(v) v.textContent = e.target.value;
-  });
-
-  const fogFill = document.getElementById('fogFillAllBtn');
-  if(fogFill) fogFill.addEventListener('click', () => {
-    S.fogEnabled = true; fillFog(); syncFogUI(); render(); pushHistory();
-  });
-
-  const fogClr = document.getElementById('fogClearAllBtn');
-  if(fogClr) fogClr.addEventListener('click', () => {
-    clearFog(); render(); pushHistory();
-  });
 
   const foldCb = document.getElementById('printShowFold');
   if(foldCb) foldCb.addEventListener('change', e => {

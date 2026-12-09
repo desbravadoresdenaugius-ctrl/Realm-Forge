@@ -64,8 +64,7 @@ function cropToRegion(rx, ry, rw, rh) {
     typeof landMask !== 'undefined' ? landMask : null,
     typeof terrainC !== 'undefined' ? terrainC : null,
     typeof lightC !== 'undefined' ? lightC : null,
-    typeof shadeC !== 'undefined' ? shadeC : null,
-    typeof fogC !== 'undefined' ? fogC : null
+    typeof shadeC !== 'undefined' ? shadeC : null
   ];
   for (const c of layerCanvases) {
     if (c) _resampleCanvasRegion(c, rx, ry, rw, rh);
