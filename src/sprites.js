@@ -4,7 +4,8 @@
 
 /* ---------- PNG sprite pack ---------- */
 const SPRITE_IDS = ['mountain','snowpeak','volcano','pine','tree','forest','castle','city','tower','bridge','ship','dragon','ruins','tent','lighthouse','windmill','anchor','compass',
-  'village','town','hamlet','gate','walls','obelisk','hills','dunes','mesa','canyon','cliffs','glacier','swamp','oasis','mine','fields','shrine','stones','runestone','crater','fire','docks','whirlpool','seamonster','waterfall','fort','watchtower','campfire','banner','cemetery','mangrove','cactus','jungle','camp'];
+  'village','town','hamlet','gate','walls','obelisk','hills','dunes','mesa','canyon','cliffs','glacier','swamp','oasis','mine','fields','shrine','stones','runestone','crater','fire','docks','whirlpool','seamonster','waterfall','fort','watchtower','campfire','banner','cemetery','mangrove','cactus','jungle','camp',
+  'regional_village','regional_farm','regional_crossroads','regional_docks','regional_landmark'];
 /* names, categories, and search tags. The tags exist because a name is a poor
    index: someone looking for something cold types "winter", not "Snow Peak".
    Lowercase single words, the words a person would actually type. The name is
@@ -27,7 +28,12 @@ const SPRITE_META = {
   tent:{name:'Tent',cat:'Camps',tags:'camp canvas nomadic'}, fort:{name:'Fort',cat:'Camps',tags:'military camp army palisade'}, watchtower:{name:'Watchtower',cat:'Camps',tags:'camp lookout wood tall'},
   campfire:{name:'Campfire',cat:'Camps',tags:'camp fire night rest'}, banner:{name:'Banner',cat:'Camps',tags:'flag camp heraldry colour'}, fire:{name:'Fire',cat:'Camps',tags:'flame hot camp alarm'},
   dragon:{name:'Dragon',cat:'Mythic',tags:'myth beast fly fire'}, seamonster:{name:'Sea Monster',cat:'Mythic',tags:'myth sea beast tentacle'}, compass:{name:'Compass',cat:'Mythic',tags:'rose navigation map north'},
-  camp:{name:'Camp',cat:'Camps',tags:'tent rest sleep outdoors'}
+  camp:{name:'Camp',cat:'Camps',tags:'tent rest sleep outdoors'},
+  regional_village:{name:'Detailed Village',cat:'Regional',tags:'village cottages plaza well houses local regional'},
+  regional_farm:{name:'Farmstead',cat:'Regional',tags:'farm barn fields fences crops local regional'},
+  regional_crossroads:{name:'Crossroads',cat:'Regional',tags:'road junction signpost milestone cobbles local regional'},
+  regional_docks:{name:'Enlarged Docks',cat:'Regional',tags:'docks pier boats warehouse crane harbour local regional'},
+  regional_landmark:{name:'Local Landmark',cat:'Regional',tags:'shrine obelisk waystone watchtower local regional'}
 };
 const spriteImages = {};
 const customSprites = {};   // id -> { id, name, cat, tags, dataUrl }
@@ -194,7 +200,7 @@ function loadSprites(why){
   // and the dashboard builds its thumbnails behind that event. Take the first
   // few at once so the panel is usable immediately, then let the rest arrive in
   // the background.
-  const ids=[...SPRITE_IDS];
+  const ids=SPRITE_IDS.filter(id=>!id.startsWith('regional_'));
   const head=ids.splice(0,10);
   head.forEach(id=> loadOneSprite(id, ART_PACK!=='ai'));
   let k=0;
@@ -270,10 +276,147 @@ function reloadSpritesNow(){
   spritesStarted = false;
   loadSprites('setArtPack');
 }
+function drawRegionalStamp(g, key, size){
+  const s = size / 2;
+  g.save();
+  g.shadowColor = 'rgba(0,0,0,.3)';
+  g.shadowBlur = 3;
+  g.shadowOffsetY = 1.5;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  const ink = '#2c2218';
+  const lw = Math.max(1.1, size * 0.022);
+  g.strokeStyle = ink;
+  g.lineWidth = lw;
+
+  if(key === 'regional_village'){
+    // Central cobblestone plaza
+    g.fillStyle = '#c9bca3';
+    g.beginPath(); g.ellipse(0, s*0.08, s*0.42, s*0.28, 0, 0, Math.PI*2); g.fill(); g.stroke();
+    // Stone well in plaza
+    g.fillStyle = '#8b8378';
+    g.beginPath(); g.arc(0, s*0.08, s*0.11, 0, Math.PI*2); g.fill(); g.stroke();
+    g.fillStyle = '#4f6d7a';
+    g.beginPath(); g.arc(0, s*0.08, s*0.06, 0, Math.PI*2); g.fill();
+    // 4 surrounding cottages
+    const cottages = [[-s*0.45,-s*0.35,0.28], [s*0.35,-s*0.38,0.26], [-s*0.48,s*0.32,0.25], [s*0.38,s*0.30,0.27]];
+    for(const [cx, cy, r] of cottages){
+      const w = s*r, h = s*r*0.75;
+      g.fillStyle = '#e6dcc6';
+      g.fillRect(cx - w/2, cy - h/2, w, h);
+      g.strokeRect(cx - w/2, cy - h/2, w, h);
+      g.fillStyle = '#9e4733';
+      g.beginPath();
+      g.moveTo(cx - w*0.62, cy - h/2);
+      g.lineTo(cx, cy - h*1.15);
+      g.lineTo(cx + w*0.62, cy - h/2);
+      g.closePath(); g.fill(); g.stroke();
+    }
+  } else if(key === 'regional_farm'){
+    // Plowed field rows
+    g.fillStyle = '#a68b5b';
+    g.fillRect(-s*0.65, s*0.05, s*0.75, s*0.55);
+    g.strokeRect(-s*0.65, s*0.05, s*0.75, s*0.55);
+    g.beginPath();
+    for(let i=1; i<=4; i++){
+      const fy = s*0.05 + (s*0.55)*(i/5);
+      g.moveTo(-s*0.62, fy); g.lineTo(s*0.07, fy);
+    }
+    g.stroke();
+    // Barn
+    g.fillStyle = '#8f3424';
+    g.fillRect(s*0.18, -s*0.35, s*0.46, s*0.42);
+    g.strokeRect(s*0.18, -s*0.35, s*0.46, s*0.42);
+    g.fillStyle = '#5c3a21';
+    g.beginPath();
+    g.moveTo(s*0.12, -s*0.35); g.lineTo(s*0.41, -s*0.68); g.lineTo(s*0.70, -s*0.35);
+    g.closePath(); g.fill(); g.stroke();
+    // Farmhouse
+    g.fillStyle = '#e6dcc6';
+    g.fillRect(-s*0.55, -s*0.48, s*0.42, s*0.32);
+    g.strokeRect(-s*0.55, -s*0.48, s*0.42, s*0.32);
+    g.fillStyle = '#7a5230';
+    g.beginPath();
+    g.moveTo(-s*0.60, -s*0.48); g.lineTo(-s*0.34, -s*0.72); g.lineTo(-s*0.08, -s*0.48);
+    g.closePath(); g.fill(); g.stroke();
+  } else if(key === 'regional_crossroads'){
+    // Intersecting roads
+    g.fillStyle = '#c8b698';
+    g.beginPath();
+    g.moveTo(-s*0.75, -s*0.12); g.lineTo(s*0.75, -s*0.12); g.lineTo(s*0.75, s*0.12); g.lineTo(-s*0.75, s*0.12);
+    g.closePath(); g.fill(); g.stroke();
+    g.beginPath();
+    g.moveTo(-s*0.12, -s*0.75); g.lineTo(s*0.12, -s*0.75); g.lineTo(s*0.12, s*0.75); g.lineTo(-s*0.12, s*0.75);
+    g.closePath(); g.fill(); g.stroke();
+    // Signpost
+    g.fillStyle = '#6b4423';
+    g.fillRect(s*0.16, -s*0.45, s*0.08, s*0.52);
+    g.strokeRect(s*0.16, -s*0.45, s*0.08, s*0.52);
+    g.fillStyle = '#d9c39e';
+    g.beginPath();
+    g.moveTo(s*0.24, -s*0.42); g.lineTo(s*0.56, -s*0.42); g.lineTo(s*0.64, -s*0.34); g.lineTo(s*0.56, -s*0.26); g.lineTo(s*0.24, -s*0.26);
+    g.closePath(); g.fill(); g.stroke();
+    // Milestone
+    g.fillStyle = '#9a948c';
+    g.beginPath(); g.arc(-s*0.24, s*0.24, s*0.12, Math.PI, 0); g.lineTo(-s*0.12, s*0.38); g.lineTo(-s*0.36, s*0.38); g.closePath();
+    g.fill(); g.stroke();
+  } else if(key === 'regional_docks'){
+    // Warehouse
+    g.fillStyle = '#9c6b43';
+    g.fillRect(-s*0.68, -s*0.52, s*0.52, s*0.42);
+    g.strokeRect(-s*0.68, -s*0.52, s*0.52, s*0.42);
+    // Wooden pier
+    g.fillStyle = '#b5895a';
+    g.fillRect(-s*0.20, -s*0.14, s*0.85, s*0.28);
+    g.strokeRect(-s*0.20, -s*0.14, s*0.85, s*0.28);
+    for(let px = -s*0.05; px <= s*0.55; px += s*0.20){
+      g.beginPath(); g.moveTo(px, -s*0.14); g.lineTo(px, s*0.14); g.stroke();
+    }
+    // Moored boats
+    for(const [bx, by] of [[s*0.18, s*0.38], [s*0.52, -s*0.36]]){
+      g.fillStyle = '#704828';
+      g.beginPath();
+      g.moveTo(bx - s*0.22, by);
+      g.quadraticCurveTo(bx, by - s*0.14, bx + s*0.22, by);
+      g.quadraticCurveTo(bx, by + s*0.14, bx - s*0.22, by);
+      g.fill(); g.stroke();
+    }
+  } else if(key === 'regional_landmark'){
+    // Stepped stone plinth
+    g.fillStyle = '#9c968d';
+    g.fillRect(-s*0.42, s*0.26, s*0.84, s*0.18); g.strokeRect(-s*0.42, s*0.26, s*0.84, s*0.18);
+    g.fillRect(-s*0.30, s*0.10, s*0.60, s*0.16); g.strokeRect(-s*0.30, s*0.10, s*0.60, s*0.16);
+    // Obelisk / Waystone
+    g.fillStyle = '#cfc9be';
+    g.beginPath();
+    g.moveTo(-s*0.16, s*0.10);
+    g.lineTo(-s*0.10, -s*0.56);
+    g.lineTo(0, -s*0.72);
+    g.lineTo(s*0.10, -s*0.56);
+    g.lineTo(s*0.16, s*0.10);
+    g.closePath(); g.fill(); g.stroke();
+    // Carved rune mark
+    g.strokeStyle = '#c8963e';
+    g.beginPath();
+    g.moveTo(0, -s*0.44); g.lineTo(0, -s*0.10);
+    g.moveTo(-s*0.07, -s*0.34); g.lineTo(s*0.07, -s*0.24);
+    g.stroke();
+  }
+  g.restore();
+}
+
 function drawStamp(g,id,x,y,size,rot,flip){
   g.save(); g.translate(x,y); g.rotate((rot||0)*Math.PI/180); if(flip)g.scale(-1,1);
+  if(typeof id==='string' && id.startsWith('regional_')){
+    drawRegionalStamp(g, id, size);
+    g.restore(); return;
+  }
   if(typeof id==='string' && id.startsWith('png:')){
     const key = id.slice(4);
+    if(key.startsWith('regional_')){
+      drawRegionalStamp(g, key, size);
+      g.restore(); return;
+    }
     // default stamp size is 80 px, so the threshold has to sit below that or the
     // big art is never requested. Above 64 px the 128 file starts to soften.
     // smallest available art that is still at least as big as the draw size

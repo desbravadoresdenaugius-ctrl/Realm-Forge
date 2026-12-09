@@ -554,8 +554,11 @@ function openEditor(style, seed){
        from this seed, so what opens is what was shown. generateWorld clears the
        object list and the canvases itself, so it goes before the first render. */
     S.history = []; S.hIndex = -1;
-    generateWorld(seed, { silent: true, _resetHistory: true });
-    if(typeof rfTitle === 'function') document.getElementById('mapName').value = rfTitle(seed);
+    setTimeout(() => {
+      if(typeof homeOnScreen === 'function' && homeOnScreen()) return;
+      generateWorld(seed, { silent: true, _resetHistory: true });
+      if(typeof rfTitle === 'function') document.getElementById('mapName').value = rfTitle(seed);
+    }, 1000);
   }
   requestAnimationFrame(()=>{ fitView(); render(); });
   if(S.history.length===0 && !(typeof worldPending === 'function' && worldPending())) pushHistory();

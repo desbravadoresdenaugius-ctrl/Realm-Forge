@@ -109,6 +109,8 @@
     <select id="editorLangSelect" class="lang-select editor-lang-select" aria-label="Language" title="Language"></select>
     <span class="top-actions" id="topActions">
       <button class="btn btn-sm" id="randomBtn">Randomize</button>
+      <button class="btn btn-sm" id="view3dBtn" data-i18n="editor.view3d">View in 3D</button>
+      <button class="btn btn-sm" id="regionalCropBtn" data-i18n="editor.regionalCrop">Regional Crop</button>
       <button class="btn btn-sm" id="saveBtn">Save</button>
       <button class="btn btn-sm" id="loadBtn">Load</button>
       <button class="btn btn-sm" id="clearBtn">Clear</button>
@@ -1061,6 +1063,64 @@
         </div>
         <p style="font-family:Georgia;font-size:var(--t-small);color:var(--muted)">Tip: draw the silhouette in dark, then fill with 2–3 shades.</p>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- 3D WebGL Map Explorer modal -->
+<div class="modal-back" id="explorer3dModal">
+  <div class="modal explorer3d-modal">
+    <div class="explorer3d-header">
+      <h3 data-i18n="explorer3d.title">3D Map Explorer</h3>
+      <div class="explorer3d-controls">
+        <label class="explorer3d-ctrl">
+          <span data-i18n="explorer3d.exag">Elevation</span>
+          <input type="range" id="explorer3dExag" min="0.2" max="4.0" step="0.1" value="1.2">
+          <span id="explorer3dExagVal">1.2×</span>
+        </label>
+        <label class="explorer3d-ctrl">
+          <input type="checkbox" id="explorer3dWater" checked>
+          <span data-i18n="explorer3d.water">Sea Level</span>
+        </label>
+        <button class="btn btn-sm" id="explorer3dReset" data-i18n="explorer3d.reset">Reset Camera</button>
+        <button class="btn btn-sm close" id="explorer3dClose">✕</button>
+      </div>
+    </div>
+    <div class="explorer3d-stage">
+      <canvas id="explorer3dCanvas"></canvas>
+      <div id="explorer3dError" class="explorer3d-error" style="display:none">WebGL is not available in this browser.</div>
+    </div>
+    <p class="explorer3d-hint" data-i18n="explorer3d.hint">Drag: orbit · Right-drag / Shift+drag: pan · Scroll: zoom</p>
+  </div>
+</div>
+
+<!-- Regional Sub-map Crop modal -->
+<div class="modal-back" id="regionalModal">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h3 data-i18n="regional.title" style="margin:0">Regional Sub-map Crop</h3>
+      <button class="btn btn-sm close" id="regCropClose">✕</button>
+    </div>
+    <p class="sub" data-i18n="regional.desc" style="margin-bottom:12px">Crop a region of the world map into a detailed local map.</p>
+    <div style="margin-bottom:12px">
+      <div style="font-size:12px;opacity:.8;margin-bottom:6px" data-i18n="regional.presets">Presets</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn btn-sm" data-reg-preset="center" data-i18n="regional.preset.center">Center (50%)</button>
+        <button class="btn btn-sm" data-reg-preset="tl" data-i18n="regional.preset.tl">Top-Left</button>
+        <button class="btn btn-sm" data-reg-preset="tr" data-i18n="regional.preset.tr">Top-Right</button>
+        <button class="btn btn-sm" data-reg-preset="bl" data-i18n="regional.preset.bl">Bottom-Left</button>
+        <button class="btn btn-sm" data-reg-preset="br" data-i18n="regional.preset.br">Bottom-Right</button>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
+      <label style="font-size:12px"><span data-i18n="regional.x">X</span> <input type="number" id="regCropX" min="0" value="400" style="width:100%"></label>
+      <label style="font-size:12px"><span data-i18n="regional.y">Y</span> <input type="number" id="regCropY" min="0" value="250" style="width:100%"></label>
+      <label style="font-size:12px"><span data-i18n="regional.w">Width</span> <input type="number" id="regCropW" min="10" value="800" style="width:100%"></label>
+      <label style="font-size:12px"><span data-i18n="regional.h">Height</span> <input type="number" id="regCropH" min="10" value="500" style="width:100%"></label>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px">
+      <button class="btn btn-sm" id="regCropCancelBtn" data-i18n="regional.cancel">Cancel</button>
+      <button class="btn btn-gold btn-sm" id="regCropApplyBtn" data-i18n="regional.apply">Crop to Region</button>
     </div>
   </div>
 </div>

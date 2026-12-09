@@ -254,7 +254,10 @@ function restore(snap){
   }
   if(d.scale && typeof d.scale === 'object'){
     S.showScale = !!d.scale.show;
-    if(Number(d.scale.width) >= 10) S.scaleWidth = Number(d.scale.width);
+    if(Number(d.scale.width) >= 10){
+      S.scaleWidth = Number(d.scale.width);
+      if(S.scale && typeof S.scale === 'object') S.scale.width = S.scaleWidth;
+    }
     if(['mi','km','leagues'].includes(d.scale.unit)) S.scaleUnit = d.scale.unit;
   }
   if(typeof d.mapName === 'string'){

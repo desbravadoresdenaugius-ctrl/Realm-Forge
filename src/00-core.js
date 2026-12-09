@@ -141,7 +141,11 @@ const STAMP_BANDS_BY_TYPE = {
   ruins:'stampDetail', windmill:'stampDetail', lighthouse:'stampDetail', gate:'stampDetail',
   obelisk:'stampDetail', bridge:'stampDetail', anchor:'stampDetail', well:'stampDetail',
   // overlay: never covered
-  dragon:'stampOverlay', seamonster:'stampOverlay', compass:'stampOverlay', banner:'stampOverlay'
+  dragon:'stampOverlay', seamonster:'stampOverlay', compass:'stampOverlay', banner:'stampOverlay',
+  // regional close-scale stamps
+  regional_crossroads:'stampGround', regional_farm:'stampProps',
+  regional_village:'stampProps', regional_docks:'stampProps',
+  regional_landmark:'stampDetail'
 };
 function defaultBandFor(type){
   const key=String(type||'').replace(/^png:/,'');
@@ -204,7 +208,7 @@ const S = {
   terrain:'grass', stamp:'png:mountain', style:'fantasy', customPalette:null, renderMode:'vivid', border:'none', mapScale:'continent',
   riverAutoFlow:false, fogEnabled:false, fogMode:'reveal', fogPlayerView:false, fogBrushSize:110, showPrintFold:false,
   showGrid:false, showCompass:true, showTitle:true, aged:true,
-  showScale:false, scaleWidth:1000, scaleUnit:'mi',
+  showScale:false, scaleWidth:1000, scaleUnit:'mi', scale:{width:1000,unit:'mi'},
   // E4b — where the compass sits, how big it is and which way it turns. It used
   // to be nailed to the top-right corner at a fixed radius, which measured 8.5%
   // of the sheet when the reference's is 20% — and then, when the rose was made
