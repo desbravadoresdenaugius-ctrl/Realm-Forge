@@ -140,6 +140,29 @@ function paneSetTab(name){
   if(typeof renderOverlay==='function') renderOverlay();
 }
 
+{
+  const tTab = document.getElementById('toolsDrawerTab');
+  const oTab = document.getElementById('optionsDrawerTab');
+  const tb = document.getElementById('toolbar');
+  const pn = document.getElementById('panel');
+  if(tTab && tb){
+    tTab.addEventListener('click', ()=>{
+      const collapsed = tb.classList.toggle('collapsed');
+      tTab.setAttribute('aria-expanded', String(!collapsed));
+      if(collapsed){
+        const fo = document.getElementById('toolFlyout');
+        if(fo) fo.hidden = true;
+      }
+    });
+  }
+  if(oTab && pn){
+    oTab.addEventListener('click', ()=>{
+      const collapsed = pn.classList.toggle('collapsed');
+      oTab.setAttribute('aria-expanded', String(!collapsed));
+    });
+  }
+}
+
 function paneFollowTool(tool){
   // a manual tab choice wins until the tool changes
   if(PaneUI.tab!=='tool') paneSetTab('tool');

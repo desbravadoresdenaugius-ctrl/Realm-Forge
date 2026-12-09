@@ -541,9 +541,10 @@
       items.sort((a, b) => b.p.depth - a.p.depth);
       for(let i = 0; i < items.length; i++){
         const { o, p } = items[i];
-        const scale = Math.max(0.28, Math.min(2.2, 1.45 / p.w));
-        const sz = (o.size || 32) * scale;
-        const drawY = p.y - sz * 0.35;
+        // Scale proportionally to 2D map width (W) and perspective depth (p.w)
+        const baseScreenW = cw * 0.92;
+        const sz = Math.max(8, Math.min(180, ((o.size || 32) / mapW) * baseScreenW * (1.45 / Math.max(0.35, p.w))));
+        const drawY = p.y - sz * 0.12;
         if(o.heraldry && typeof drawHeraldry === 'function'){
           drawHeraldry(octx, o.heraldry, p.x, drawY, sz);
         } else if(typeof drawStamp === 'function'){

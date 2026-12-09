@@ -1026,6 +1026,8 @@ Object.assign(UI_TEXT, {
   'Border':'Moldura',
   'Reset palette':'Restaurar paleta',
   'Help & Shortcuts':'Ajuda e atalhos',
+  'Toggle tools drawer':'Abrir/fechar gaveta de ferramentas',
+  'Toggle options drawer':'Abrir/fechar gaveta de opções',
   'Getting started:':'Para começar:',
   'Randomize for a ready-made world, or Land+ to sculpt. Paint terrain, place stamps/sprites, add labels, Export PNG.':'Use Sortear para um mundo pronto, ou Terra+ para esculpir. Pinte o terreno, posicione estampas, adicione rótulos e exporte em PNG.',
   'Sprite Pack: click a PNG sprite, then click the map to place it. Scroll over a placed stamp to resize it. Upload your own PNG or draw one in the Pixel Editor.':'Pacote de estampas: clique em uma estampa e depois no mapa para posicioná-la. Use a roda do mouse sobre uma estampa para redimensionar. Envie seu PNG ou desenhe no Editor de Pixels.',
