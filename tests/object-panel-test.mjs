@@ -37,7 +37,7 @@ const check = (name, ok, extra = '') => {
 
 await page.addInitScript(() => {
   try {
-    if (!sessionStorage.getItem('__rf_fresh')) { localStorage.clear(); sessionStorage.setItem('__rf_fresh', '1'); }
+    if (!sessionStorage.getItem('__rf_fresh')) { localStorage.clear(); localStorage.setItem('rf_drawers_v1','{"tools":true,"options":true}'); sessionStorage.setItem('__rf_fresh', '1'); }
   } catch (e) {}
 });
 await page.goto(BASE, { waitUntil: 'load', timeout: 120000 });

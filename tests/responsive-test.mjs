@@ -37,7 +37,7 @@ async function open(size, opts = {}) {
   // reload would lose the save if this ran again on every navigation.
   try {
     if (!sessionStorage.getItem('__rf_fresh')) {
-      localStorage.clear();
+      localStorage.clear(); localStorage.setItem('rf_drawers_v1','{"tools":true,"options":true}');
       sessionStorage.setItem('__rf_fresh', '1');
     }
   } catch (e) {}
@@ -151,7 +151,7 @@ console.log('\n— Touch: tap draws, drag pans, pinch zooms —');
   // reload would lose the save if this ran again on every navigation.
   try {
     if (!sessionStorage.getItem('__rf_fresh')) {
-      localStorage.clear();
+      localStorage.clear(); localStorage.setItem('rf_drawers_v1','{"tools":true,"options":true}');
       sessionStorage.setItem('__rf_fresh', '1');
     }
   } catch (e) {}
@@ -258,7 +258,7 @@ console.log('\n— Living World gets the same drawers —');
   // reload would lose the save if this ran again on every navigation.
   try {
     if (!sessionStorage.getItem('__rf_fresh')) {
-      localStorage.clear();
+      localStorage.clear(); localStorage.setItem('rf_drawers_v1','{"tools":true,"options":true}');
       sessionStorage.setItem('__rf_fresh', '1');
     }
   } catch (e) {}

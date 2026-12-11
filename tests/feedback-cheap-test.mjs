@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 const URL = process.argv[2] || 'http://127.0.0.1:8001/index.html';
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-await page.addInitScript(() => { try { if (!sessionStorage.getItem('__f')) { localStorage.clear(); sessionStorage.setItem('__f', '1'); } } catch (e) {} });
+await page.addInitScript(() => { try { if (!sessionStorage.getItem('__f')) { localStorage.clear(); localStorage.setItem('rf_drawers_v1','{"tools":true,"options":true}'); sessionStorage.setItem('__f', '1'); } } catch (e) {} });
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 let pass = 0, fail = 0;

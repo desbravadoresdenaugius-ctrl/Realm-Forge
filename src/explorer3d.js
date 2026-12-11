@@ -539,16 +539,23 @@
         items.push({ o, p });
       }
       items.sort((a, b) => b.p.depth - a.p.depth);
+      // Perspective focal length (fovy = PI/4, see mat4Perspective call in render)
+      const focal = 1.0 / Math.tan(Math.PI / 8);
       for(let i = 0; i < items.length; i++){
         const { o, p } = items[i];
-        // Scale proportionally to 2D map width (W) and perspective depth (p.w)
-        const baseScreenW = cw * 0.92;
-        const sz = Math.max(8, Math.min(180, ((o.size || 32) / mapW) * baseScreenW * (1.45 / Math.max(0.35, p.w))));
-        const drawY = p.y - sz * 0.12;
+        // World-locked size: the stamp's 2D footprint converted to world units and
+        // scaled by exact perspective (focal / clipW). This is the same math the GPU
+        // uses for the terrain, so the stamp keeps its proportion while orbiting.
+        const worldS = ((o.size || 32) / mapW) * (EX3D.halfX * 2);
+        const sz = Math.max(4, Math.min(260, worldS * focal * (ch * 0.5) / p.w));
+        // Snap to whole pixels to avoid sub-pixel jitter while the camera moves
+        const px = Math.round(p.x);
+        // drawStamp draws centred on (x, y): lift by ~half its height so the base sits on the ground
+        const drawY = Math.round(p.y - sz * 0.42);
         if(o.heraldry && typeof drawHeraldry === 'function'){
-          drawHeraldry(octx, o.heraldry, p.x, drawY, sz);
+          drawHeraldry(octx, o.heraldry, px, drawY, sz);
         } else if(typeof drawStamp === 'function'){
-          drawStamp(octx, o.type, p.x, drawY, sz, 0, o.flip);
+          drawStamp(octx, o.type, px, drawY, sz, 0, o.flip);
         }
       }
     }

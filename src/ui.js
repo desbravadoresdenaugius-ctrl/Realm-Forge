@@ -122,8 +122,10 @@ const PaneUI = { tab:'map' };
 
 function paneSetTab(name){
   if(name==='tool'){
+    // the tool's options slide out next to the tools drawer — never while it is closed
     const fl = document.getElementById('toolFlyout');
-    if(fl) fl.hidden = false;
+    const tb = document.getElementById('toolbar');
+    if(fl && !(tb && tb.classList.contains('collapsed'))) fl.hidden = false;
     return;
   }
   PaneUI.tab = name;
@@ -141,24 +143,43 @@ function paneSetTab(name){
 }
 
 {
+  // "Gavetas": tools slide out on the left, options on the right. Both start
+  // closed on a first visit and remember their state afterwards.
   const tTab = document.getElementById('toolsDrawerTab');
   const oTab = document.getElementById('optionsDrawerTab');
   const tb = document.getElementById('toolbar');
   const pn = document.getElementById('panel');
+  const KEY = 'rf_drawers_v1';
+  let saved = {};
+  try{ saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; }catch(e){ saved = {}; }
+  const save = ()=>{
+    try{ localStorage.setItem(KEY, JSON.stringify({
+      tools: tb && !tb.classList.contains('collapsed'),
+      options: pn && !pn.classList.contains('collapsed')
+    })); }catch(e){}
+  };
+  const refit = ()=>{ if(typeof fitView==='function') setTimeout(()=>{ try{ fitView(); }catch(e){} }, 190); };
+  const setDrawer = (panel, tab, open)=>{
+    panel.classList.toggle('collapsed', !open);
+    tab.setAttribute('aria-expanded', String(open));
+    tab.classList.toggle('is-open', open);
+    if(!open && panel === tb){
+      const fo = document.getElementById('toolFlyout');
+      if(fo) fo.hidden = true;
+    }
+  };
   if(tTab && tb){
+    setDrawer(tb, tTab, saved.tools === true);
     tTab.addEventListener('click', ()=>{
-      const collapsed = tb.classList.toggle('collapsed');
-      tTab.setAttribute('aria-expanded', String(!collapsed));
-      if(collapsed){
-        const fo = document.getElementById('toolFlyout');
-        if(fo) fo.hidden = true;
-      }
+      setDrawer(tb, tTab, tb.classList.contains('collapsed'));
+      save(); refit();
     });
   }
   if(oTab && pn){
+    setDrawer(pn, oTab, saved.options === true);
     oTab.addEventListener('click', ()=>{
-      const collapsed = pn.classList.toggle('collapsed');
-      oTab.setAttribute('aria-expanded', String(!collapsed));
+      setDrawer(pn, oTab, pn.classList.contains('collapsed'));
+      save(); refit();
     });
   }
 }

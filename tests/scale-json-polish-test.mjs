@@ -21,7 +21,7 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 await page.addInitScript(() => {
   try {
     if (!sessionStorage.getItem('__rf_fresh')) {
-      localStorage.clear();
+      localStorage.clear(); localStorage.setItem('rf_drawers_v1','{"tools":true,"options":true}');
       sessionStorage.setItem('__rf_fresh', '1');
     }
   } catch (e) {}

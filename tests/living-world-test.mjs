@@ -18,7 +18,7 @@ await page.addInitScript(() => {
   // reload would lose the save if this ran again on every navigation.
   try {
     if (!sessionStorage.getItem('__rf_fresh')) {
-      localStorage.clear();
+      localStorage.clear(); localStorage.setItem('rf_drawers_v1','{"tools":true,"options":true}');
       sessionStorage.setItem('__rf_fresh', '1');
     }
   } catch (e) {}
@@ -160,7 +160,7 @@ check('No page errors', errors.length===0, errors.slice(0,3).join(' | ')||'clean
 console.log('\n— The preview and its labels —');
 {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
-  await page.addInitScript(() => { try { if(!sessionStorage.getItem('__rf_fresh')){ localStorage.clear(); sessionStorage.setItem('__rf_fresh','1'); } } catch(e){} });
+  await page.addInitScript(() => { try { if(!sessionStorage.getItem('__rf_fresh')){ localStorage.clear(); localStorage.setItem('rf_drawers_v1','{"tools":true,"options":true}'); sessionStorage.setItem('__rf_fresh','1'); } } catch(e){} });
   await page.goto('http://127.0.0.1:8001/index.html', { waitUntil: 'load', timeout: 120000 });
   await page.waitForTimeout(2200);
   await page.evaluate(() => openLivingWorld());

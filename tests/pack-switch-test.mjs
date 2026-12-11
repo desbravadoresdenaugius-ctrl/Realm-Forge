@@ -29,7 +29,7 @@ page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/
 await page.addInitScript(() => {
   try {
     if (!sessionStorage.getItem('__rf_fresh')) {
-      localStorage.clear();
+      localStorage.clear(); localStorage.setItem('rf_drawers_v1','{"tools":true,"options":true}');
       sessionStorage.setItem('__rf_fresh', '1');
     }
   } catch (e) {}

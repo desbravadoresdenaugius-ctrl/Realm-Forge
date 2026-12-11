@@ -194,8 +194,11 @@ function fitBrushToFinger(){
 }
 
 /* ---------- start -------------------------------------------------------- */
+/* Desktop-only for now (product decision, Phase 3): the bottom-sheet + dock
+   layout stays in the code but is never switched on. Flip to false to restore. */
+const DESKTOP_ONLY = true;
 function applySmallUI(){
-  const on = smallMQ.matches;
+  const on = DESKTOP_ONLY ? false : smallMQ.matches;
   setSmallUI(on);
   // the canvas measures the wrapper, so it must be told the layout changed;
   // fitView() reads clientWidth/clientHeight and would otherwise keep the scale

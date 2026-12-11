@@ -30,7 +30,7 @@ page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.
 await page.addInitScript(() => {
   try {
     if (!sessionStorage.getItem('__rf_p2_fresh')) {
-      localStorage.clear();
+      localStorage.clear(); localStorage.setItem('rf_drawers_v1','{"tools":true,"options":true}');
       sessionStorage.setItem('__rf_p2_fresh', '1');
     }
   } catch (e) {}
