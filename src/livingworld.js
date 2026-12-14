@@ -138,7 +138,9 @@ function lwSetStage(id, state){
   if(state) row.classList.add(state);
 }
 function lwBuildStageList(){
-  const el=document.getElementById('lwStages'); el.innerHTML='';
+  const el=document.getElementById('lwStages');
+  if(!el) return;
+  el.innerHTML='';
   LW_STAGES.forEach(st=>{
     const d=document.createElement('div'); d.className='stage-row'+(st.id===LW.view?' active':'');
     d.dataset.stage=st.id;
@@ -148,9 +150,12 @@ function lwBuildStageList(){
     el.appendChild(d);
   });
 }
+const LW_CURATED_VIEWS=['height','climate','rivers','biomes','peoples','roads','final'];
 function lwBuildTabs(){
-  const el=document.getElementById('lwTabs'); el.innerHTML='';
-  LW_STAGES.forEach(st=>{
+  const el=document.getElementById('lwTabs');
+  if(!el) return;
+  el.innerHTML='';
+  LW_STAGES.filter(st=>LW_CURATED_VIEWS.includes(st.id)).forEach(st=>{
     const b=document.createElement('button'); b.className='lw-tab'+(st.id===LW.view?' active':'');
     b.textContent=t('lw.stage.'+st.id);
     b.onclick=()=>{ LW.view=st.id; lwBuildStageList(); lwBuildTabs(); lwRenderView(); };
@@ -415,28 +420,54 @@ async function lwGenerate(){
     // guaranteed oceanic straits so tectonic plates / noise never merge or invent extra continents.
     if(cfg.targetContinents > 0 && cfg.shape !== 'archipelago'){
       const K = Math.max(1, Math.min(6, cfg.targetContinents));
-      const presets = {
-        1: [[0.50,0.50]],
-        2: [[0.28,0.50],[0.72,0.50]],
-        3: [[0.26,0.34],[0.74,0.34],[0.50,0.72]],
-        4: [[0.26,0.31],[0.74,0.31],[0.26,0.70],[0.74,0.70]],
-        5: [[0.22,0.29],[0.78,0.29],[0.50,0.50],[0.22,0.73],[0.78,0.73]],
-        6: [[0.21,0.31],[0.50,0.31],[0.79,0.31],[0.21,0.71],[0.50,0.71],[0.79,0.71]]
-      };
-      const jit = K <= 2 ? 0.045 : (K <= 4 ? 0.035 : 0.022);
-      const centers = presets[K].map(([cx,cy]) => [cx + (r()-0.5)*2*jit, cy + (r()-0.5)*2*jit]);
+      const centers = [];
+      if(K === 1){
+        centers.push([0.50 + (r()-0.5)*0.16, 0.50 + (r()-0.5)*0.14]);
+      } else {
+        const minSep = K===2 ? 0.34 : K===3 ? 0.28 : K===4 ? 0.24 : K===5 ? 0.21 : 0.18;
+        for(let c=0;c<K;c++){
+          let placed = false;
+          for(let attempt=0;attempt<60;attempt++){
+            const cx = 0.16 + r()*0.68, cy = 0.18 + r()*0.64;
+            if(centers.every(([px,py]) => Math.hypot((cx-px)*1.3, cy-py) >= minSep)){
+              centers.push([cx, cy]); placed = true; break;
+            }
+          }
+          if(!placed){
+            const ang = (c / K) * Math.PI * 2 + r()*0.7;
+            const rad = 0.22 + r()*0.14;
+            centers.push([
+              Math.max(0.15, Math.min(0.85, 0.5 + Math.cos(ang)*rad)),
+              Math.max(0.17, Math.min(0.83, 0.5 + Math.sin(ang)*rad))
+            ]);
+          }
+        }
+      }
+      const contMeta = centers.map(([cx,cy]) => {
+        const ang = r() * Math.PI * 2;
+        return {
+          cx, cy,
+          cosA: Math.cos(ang), sinA: Math.sin(ang),
+          sx: 0.72 + r()*0.65, sy: 0.72 + r()*0.65,
+          rScale: 0.82 + r()*0.36
+        };
+      });
       const baseR = (K===1?0.42:K===2?0.30:K===3?0.26:K===4?0.23:K===5?0.20:0.185) * (0.85 + cfg.land*0.5);
       for(let y=0;y<GH;y++) for(let x=0;x<GW;x++){
         const i = lwIdx(x,y), u = x/(GW-1), v = y/(GH-1);
-        const wu = u + (fbm(x*0.025+7, y*0.025+13, 3)-0.5)*0.11;
-        const wv = v + (fbm(x*0.025+31, y*0.025+47, 3)-0.5)*0.11;
-        let d1=1e9, d2=1e9, c1=centers[0];
-        for(let c=0;c<centers.length;c++){
-          const dd = Math.hypot((wu-centers[c][0])*1.42, (wv-centers[c][1]));
-          if(dd < d1){ d2 = d1; d1 = dd; c1 = centers[c]; }
+        const wu = u + (fbm(x*0.022+7, y*0.022+13, 4)-0.5)*0.22 + (fbm(x*0.055+19, y*0.055+29, 3)-0.5)*0.08;
+        const wv = v + (fbm(x*0.022+31, y*0.022+47, 4)-0.5)*0.22 + (fbm(x*0.055+53, y*0.055+61, 3)-0.5)*0.08;
+        let d1=1e9, d2=1e9, c1=contMeta[0];
+        for(let c=0;c<contMeta.length;c++){
+          const m = contMeta[c];
+          const dx0 = (wu - m.cx)*1.42, dy0 = (wv - m.cy);
+          const rx = (dx0*m.cosA + dy0*m.sinA) / m.sx;
+          const ry = (-dx0*m.sinA + dy0*m.cosA) / m.sy;
+          const dd = Math.hypot(rx, ry) / m.rScale;
+          if(dd < d1){ d2 = d1; d1 = dd; c1 = m; }
           else if(dd < d2){ d2 = dd; }
         }
-        let dome = Math.max(0, 1 - Math.pow(d1 / baseR, 1.9));
+        let dome = Math.max(0, 1 - Math.pow(d1 / baseR, 1.75));
         // Guaranteed ocean strait along bisectors so continents never bridge
         let sep = 1;
         if(K > 1){
@@ -445,11 +476,11 @@ async function lwGenerate(){
         }
         // Optional C-shape or Ring carve on primary continent
         if(cfg.shape === 'cshape' && K === 1){
-          const dx = (wu - c1[0])*1.42, dy = (wv - c1[1]), dist = Math.hypot(dx, dy);
+          const dx = (wu - c1.cx)*1.42, dy = (wv - c1.cy), dist = Math.hypot(dx, dy);
           const ang = Math.atan2(dy, dx);
           if(dist < baseR*0.42 || (Math.abs(ang) < 0.62 && dx > 0)) dome *= 0.08;
         } else if(cfg.shape === 'ring' && K === 1){
-          const dist = Math.hypot((wu - c1[0])*1.42, (wv - c1[1]));
+          const dist = Math.hypot((wu - c1.cx)*1.42, (wv - c1.cy));
           if(dist < baseR*0.40) dome *= 0.08;
         }
         const ridge = fbm(x*0.022+11, y*0.022+5, 4) * (0.4 + 0.5*cfg.tect);
@@ -1500,7 +1531,7 @@ function lwExportHeightmap(){
   g.putImageData(img,0,0);
   const out=makeCanvas(1024,640), og=out.getContext('2d');
   og.imageSmoothingEnabled=true; og.drawImage(c,0,0,1024,640);
-  const a=document.createElement('a'); a.download='realmforge-heightmap.png'; a.href=out.toDataURL('image/png'); a.click();
+  downloadCanvas(out, 'realmforge-heightmap.png', 'image/png');
   toast(t('toast.k.heightmap_exported'));
 }
 
@@ -1771,33 +1802,66 @@ function lwExportStyledMap(viewOverride, opts){
     g.restore();
   }
 
-  const dataUrl = out.toDataURL('image/png');
   if(!(opts && opts.noDownload)){
     const slug = worldName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'living-world';
-    const a = document.createElement('a');
-    a.download = `${slug}-${view}.png`;
-    a.href = dataUrl;
-    a.click();
+    downloadCanvas(out, `${slug}-${view}.png`, 'image/png');
     toast(t('toast.k.lw_map_exported', { view: viewLabel }));
+    return null;
   }
-  return dataUrl;
+  return out.toDataURL('image/png');
 }
-function lwToEditor(){
-  if(!LW.settlements.length || LW.complete===false){ toast(t('toast.k.world_unfinished')); return; }
+function lwToEditor(viewOverride){
+  if(!LW.height || !LW.height.length){ toast(t('toast.k.world_unfinished')); return; }
+  const view = (typeof viewOverride === 'string' && viewOverride) ? viewOverride : (LW.view || 'final');
   // land mask from simulation
   const small=makeCanvas(GW,GH), sg=small.getContext('2d');
   const img=sg.createImageData(GW,GH);
   for(let i=0;i<GN;i++){
-    const land=LW.height[i]>LW.seaLevel&&!LW.lake[i];
+    const land=LW.height[i]>LW.seaLevel&&!(LW.lake&&LW.lake[i]);
     img.data[i*4]=land?255:0; img.data[i*4+1]=land?255:0; img.data[i*4+2]=land?255:0; img.data[i*4+3]=land?255:0;
   }
   sg.putImageData(img,0,0);
-  // terrain from biomes
+  // terrain from active view
   const tSmall=makeCanvas(GW,GH), tg=tSmall.getContext('2d');
   const tImg=tg.createImageData(GW,GH);
+  const hypso=[[0,[31,58,82]],[0.36,[58,102,126]],[0.38,[123,148,89]],[0.52,[164,168,98]],[0.68,[157,123,79]],[0.82,[124,103,86]],[0.94,[232,226,213]]];
+  const grad=(t,stops)=>{
+    t=Math.max(0,Math.min(1,t));
+    for(let s=1;s<stops.length;s++){
+      if(t<=stops[s][0]){
+        const [p0,c0]=stops[s-1],[p1,c1]=stops[s];
+        const k=(t-p0)/(p1-p0||1);
+        return [c0[0]+(c1[0]-c0[0])*k, c0[1]+(c1[1]-c0[1])*k, c0[2]+(c1[2]-c0[2])*k];
+      }
+    }
+    return stops[stops.length-1][1];
+  };
   for(let i=0;i<GN;i++){
-    const col=BIOMES[LW.biome[i]].color; const n=parseInt(col.slice(1),16);
-    tImg.data[i*4]=(n>>16)&255; tImg.data[i*4+1]=(n>>8)&255; tImg.data[i*4+2]=n&255; tImg.data[i*4+3]=255;
+    let r=122, g=138, b=90;
+    if(view==='peoples' && LW.cultures && LW.cultures.length && LW.culture && LW.culture[i]>=0){
+      const c=LW.cultures[LW.culture[i]];
+      const n=parseInt((c&&c.color?c.color:'#8c6d46').slice(1),16);
+      const h=(LW.habit&&LW.habit[i]!=null)?(0.65+0.35*LW.habit[i]):1;
+      r=Math.min(255,Math.round(((n>>16)&255)*h));
+      g=Math.min(255,Math.round(((n>>8)&255)*h));
+      b=Math.min(255,Math.round((n&255)*h));
+    } else if((view==='realms'||view==='history') && LW.realms && LW.realms.length && LW.realm && LW.realm[i]>=0){
+      const rl=LW.realms[LW.realm[i]];
+      const n=parseInt((rl&&rl.color?rl.color:'#8c6d46').slice(1),16);
+      r=(n>>16)&255; g=(n>>8)&255; b=n&255;
+    } else if(view==='height'||view==='relief'||view==='erosion'){
+      const [hr,hg,hb]=grad(LW.height[i], hypso);
+      r=Math.round(hr); g=Math.round(hg); b=Math.round(hb);
+    } else if(view==='climate' && LW.temp && LW.moist){
+      const tp=LW.temp[i], ms=LW.moist[i];
+      r=Math.round(60+tp*180*(1-ms*0.4));
+      g=Math.round(80+ms*140);
+      b=Math.round(180-tp*130+ms*40);
+    } else if(LW.biome && BIOMES[LW.biome[i]]){
+      const col=BIOMES[LW.biome[i]].color; const n=parseInt(col.slice(1),16);
+      r=(n>>16)&255; g=(n>>8)&255; b=n&255;
+    }
+    tImg.data[i*4]=r; tImg.data[i*4+1]=g; tImg.data[i*4+2]=b; tImg.data[i*4+3]=255;
   }
   tg.putImageData(tImg,0,0);
   const name=document.getElementById('lwName').value||'Living World';
@@ -2645,14 +2709,15 @@ function lwParseDescription(rawText){
   const spec = { source: 'rules', chips: [] };
   if(!s) return spec;
 
-  // Target continents (1..6)
-  const mCont = s.match(/\b([1-6])\s*(continentes?|continents?|massas?)\b/);
+  // Target continents (1..6) — digits or PT/EN number words
+  const wordNumMap = { um:1, uma:1, one:1, dois:2, duas:2, two:2, tres:3, three:3, quatro:4, four:4, cinco:5, five:5, seis:6, six:6 };
+  const mCont = s.match(/\b([1-6]|um|uma|one|dois|duas|two|tres|three|quatro|four|cinco|five|seis|six)\s*(continentes?|continents?|massas?)\b/);
   if(mCont){
-    spec.targetContinents = +mCont[1];
+    spec.targetContinents = wordNumMap[mCont[1]] || +mCont[1];
     spec.scale = spec.targetContinents >= 3 ? 'world' : 'continent';
-  } else if(/\b(unico continente|um continente|um grande continente|single continent|pangea|pangeia)\b/.test(s)){
+  } else if(/\b(unico continente|um grande continente|single continent|pangea|pangeia)\b/.test(s)){
     spec.targetContinents = 1; spec.shape = 'continent'; spec.scale = 'continent';
-  } else if(/\b(dois continentes|continentes gemeos|two continents|twin continents)\b/.test(s)){
+  } else if(/\b(continentes gemeos|twin continents)\b/.test(s)){
     spec.targetContinents = 2; spec.shape = 'twin'; spec.scale = 'world';
   }
 
@@ -2671,33 +2736,31 @@ function lwParseDescription(rawText){
   if(/\b(muito mar|oceanico|pouca terra|mostly ocean|water world)\b/.test(s)) spec.land = 22;
   else if(/\b(muita terra|pouco mar|continental|mostly land)\b/.test(s)) spec.land = 46;
 
-  // Relief & directional mountains
-  const hasMtn = /\b(montanh\w*|cordilheir\w*|serra\w*|mountain\w*|alpine|peaks)\b/.test(s);
-  const hasFlat = /\b(plano|planicie|flat|plains)\b/.test(s);
-  if(hasMtn){
-    spec.tect = 88;
-    if(/\b(norte|north)\b/.test(s)) spec.reliefDir = 'north';
-    else if(/\b(sul|south)\b/.test(s)) spec.reliefDir = 'south';
-    else if(/\b(leste|east)\b/.test(s)) spec.reliefDir = 'east';
-    else if(/\b(oeste|west)\b/.test(s)) spec.reliefDir = 'west';
-    else if(/\b(centro|central|center|meio)\b/.test(s)) spec.reliefDir = 'center';
-  } else if(hasFlat){
-    spec.tect = 25;
-  }
+  // Relief & directional elevation (decoupled from hasMtn)
+  const hasMtn = /\b(montanh\w*|cordilheir\w*|serra\w*|pico\w*|planalt\w*|altiplano\w*|elevad\w*|colina\w*|mountain\w*|alpine|peaks?|highlands?|hills?|ridges?)\b/.test(s);
+  const hasFlat = /\b(plano|planicie\w*|suave|baixo|estepe|flat|plains?|lowlands?|steppe|gentle)\b/.test(s);
+  if(hasMtn) spec.tect = 88;
+  else if(hasFlat) spec.tect = 25;
+
+  if(/\b(norte|north|setentrional)\b/.test(s)) spec.reliefDir = 'north';
+  else if(/\b(sul|south|meridional)\b/.test(s)) spec.reliefDir = 'south';
+  else if(/\b(leste|east|oriental)\b/.test(s)) spec.reliefDir = 'east';
+  else if(/\b(oeste|west|ocidental)\b/.test(s)) spec.reliefDir = 'west';
+  else if(/\b(centro|central|center|meio)\b/.test(s)) spec.reliefDir = 'center';
 
   // Climate & directional desert/ice
-  const hasDesert = /\b(deserto|arido|seco|desert|arid|dry)\b/.test(s);
-  const hasCold = /\b(frio|gelo|gelado|artico|neve|tundra|cold|ice|arctic|frozen|snow)\b/.test(s);
-  const hasLush = /\b(floresta|selva|umido|tropical|verde|forest|jungle|lush|rainforest)\b/.test(s);
+  const hasDesert = /\b(deserto|arido|seco|escaldante|quente|savana|desert|arid|dry|scorching|savanna|wasteland|badlands)\b/.test(s);
+  const hasCold = /\b(frio|gelo|gelado|gelido|artico|neve|tundra|glaciar|polar|inverno|cold|ice|icy|arctic|frozen|snow|glacier|frost|winter)\b/.test(s);
+  const hasLush = /\b(floresta|selva|umido|tropical|verde|fertil|pantano|temperado|forest|jungle|lush|rainforest|fertile|swamp|marsh|woodland|temperate)\b/.test(s);
   if(hasDesert){
     spec.clim = 76;
-    if(/\b(sul|south)\b/.test(s)) spec.climDir = 'south_dry';
-    else if(/\b(norte|north)\b/.test(s)) spec.climDir = 'north_dry';
+    if(/\b(sul|south|meridional)\b/.test(s)) spec.climDir = 'south_dry';
+    else if(/\b(norte|north|setentrional)\b/.test(s)) spec.climDir = 'north_dry';
     else spec.climDir = 'arid';
   } else if(hasCold){
     spec.clim = 22;
-    if(/\b(norte|north)\b/.test(s)) spec.climDir = 'north_cold';
-    else if(/\b(sul|south)\b/.test(s)) spec.climDir = 'south_cold';
+    if(/\b(norte|north|setentrional)\b/.test(s)) spec.climDir = 'north_cold';
+    else if(/\b(sul|south|meridional)\b/.test(s)) spec.climDir = 'south_cold';
   } else if(hasLush){
     spec.clim = 62; spec.climDir = 'lush';
   }

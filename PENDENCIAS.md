@@ -9,8 +9,7 @@
 
 | ID | Fase | Item | Resumo | Esforço | Dependências / Pendências |
 |---|---|---|---|---|---|
-| **F3a** | Fase 3 | **Explorador 3D do Mapa (WebGL)** | Botão *"Ver em 3D"* erguendo `LW_WORLD.height` + textura do mapa + mar em cena orbitável no navegador | G | WebGL / Three.js leve sem quebrar modo offline |
-| **F3b** | Fase 3 | **Sub-mapa regional (recorte)** | Recortar uma região do mapa-múndi em um mapa detalhado local/regional | G | **Exige novas estampas dedicadas** em escala aproximada (vilas detalhadas, fazendas, entroncamentos, docas ampliadas e marcos locais) |
+| *(nenhuma pendência crítica aberta)* | — | — | Itens da Fase 3 e correções do Living World / Exportação PNG concluídos | — | — |
 
 ---
 

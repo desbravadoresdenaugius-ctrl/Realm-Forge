@@ -18,14 +18,10 @@ aplicação. `index.html` é o produto inteiro.
 
 ---
 
-## Um aviso sobre os dois arquivos
+## Arquivo único
 
-O app é **um arquivo, `index.html`**, com uma exceção: `realmforge-plates.js`, um
-worker que desenha as placas da home fora da thread principal (sem ele a home
-trava 5 s ao abrir). **Os dois viajam juntos.** Se só o `index.html` for copiado,
-tudo funciona — o worker é recusado, o app detecta e volta a gerar as placas no
-caminho antigo, mais lento e igualmente correto. Os dois são gerados por
-`python3 tools/build.py`.
+O app inteiro é **um único arquivo: `index.html`**, gerado por `python3 tools/build.py`.
+Não há arquivos auxiliares obrigatórios em runtime — basta abrir `index.html` no navegador.
 
 ## O que ele faz
 

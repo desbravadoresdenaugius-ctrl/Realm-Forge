@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-12-14
+
+### Fase 3 — Explorador 3D, Sub-mapa Regional & Refinos do Living World / Exportação
+- **Continentes orgânicos (`src/livingworld.js`):** substituídos os presets simétricos de `targetContinents` por posicionamento assimétrico com separação mínima, rotação e escala anisotrópica por continente e *domain warping* multi-oitava.
+- **Gerador por descrição (`src/livingworld.js`):** expandido o vocabulário PT/EN (incluindo numerais por extenso) e desacoplado `reliefDir` de `hasMtn` para aplicar orientações geográficas mesmo sem palavras-chave de montanha.
+- **Interface simplificada do Living World (`src/template.html`, `src/livingworld.js`):** removida a lista redundante *"Etapas de geração"* (`#lwStages`) e curadas as abas de visão parcial (`height`, `climate`, `rivers`, `biomes`, `peoples`, `roads`, `final`), ocultando `plates`, `erosion`, `realms` e `history`.
+- **Exportação PNG confiável (`src/ui.js`, `src/livingworld.js`):** criado helper compartilhado `downloadCanvas()` usando `canvas.toBlob()` + `URL.createObjectURL()` com `<a>` anexado ao `document.body` em `exportImage()`, `lwExportHeightmap()` e `lwExportStyledMap()`.
+- **Abrir no Editor para visões específicas (`src/livingworld.js`):** `lwToEditor(viewOverride)` agora lê `LW.view` (`peoples`, `realms`, `height`, `climate`, `biomes`, `final`) e pinta o terreno correspondente mesmo antes de `LW.settlements` ser populado.
+- **Explorador 3D WebGL & Sub-mapa Regional (`src/explorer3d.js`, `src/regional.js`):** cena 3D orbitável com relevo e estampas proporcionais, gavetas retráteis desktop-first e recorte regional; Névoa de Guerra removida no commit `8b1804e`.
+
+---
+
 ## 2026-12-08
 
 ### Fase 2 (Rios que seguem o relevo, Névoa de Guerra & Estúdio de Impressão 300 DPI)

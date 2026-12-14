@@ -838,15 +838,34 @@ function loadProject(){
   document.getElementById('mapName').value=d.name||'Untitled Realm';
   restore(d.snap); pushHistory(); toast(t('toast.k.loaded_saved_map'));
 }
+function downloadCanvas(canvas, filename, mimeType, quality){
+  const trigger = (href, revoke) => {
+    const a = document.createElement('a');
+    a.download = filename;
+    a.href = href;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    if(revoke) setTimeout(() => URL.revokeObjectURL(href), 1500);
+  };
+  if(canvas.toBlob){
+    canvas.toBlob(blob => {
+      if(blob) trigger(URL.createObjectURL(blob), true);
+      else trigger(canvas.toDataURL(mimeType || 'image/png', quality), false);
+    }, mimeType || 'image/png', quality);
+  } else {
+    trigger(canvas.toDataURL(mimeType || 'image/png', quality), false);
+  }
+}
 function exportImage(type, size){
   size = size || +document.getElementById('exportSize').value || 2048;
   const outH = Math.round(size * H / W);
   if(size*outH > 64e6){ toast(t('toast.k.export_size_too_large')); return; }
   const out=makeCanvas(size,outH), g=out.getContext('2d');
   render(g,size,outH);
-  const a=document.createElement('a');
-  a.download=(document.getElementById('mapName').value||'realm-map').replace(/\s+/g,'-').toLowerCase()+'-'+size+'px.'+(type==='jpeg'?'jpg':'png');
-  a.href=out.toDataURL('image/'+type,.92); a.click();
+  const filename=(document.getElementById('mapName').value||'realm-map').replace(/\s+/g,'-').toLowerCase()+'-'+size+'px.'+(type==='jpeg'?'jpg':'png');
+  downloadCanvas(out, filename, 'image/'+type, .92);
   toast(t('toast.k.exported_size', {size, height: outH, type: type.toUpperCase()}));
 }
 document.getElementById('statusbarHelp').onclick=()=>showHelp();
