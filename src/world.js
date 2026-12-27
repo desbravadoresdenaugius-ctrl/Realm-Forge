@@ -601,9 +601,9 @@ function runSelfTest(){
     return ['mapCanvas','mapName','styleSelect','spriteGrid','terrainSwatches','layersList','pixelCanvas'].every(id=>ids.includes(id));
   });
   t('Water painted', ()=>waterCtx.getImageData(10,10,1,1).data[3]>0);
-  t('Terrain textures generate', ()=>Object.keys(TERRAINS).every(k=>getTexCanvas(k).width===160));
+  t('Terrain textures generate', ()=>Object.keys(TERRAINS).every(k=>getTexCanvas(k).width===1024));
   t('Render modes defined (5)', ()=>Object.keys(RENDER_MODES).length===5);
-  t(`Sprite pack files referenced (${SPRITE_IDS.length})`, ()=>SPRITE_IDS.length===52);
+  t(`Sprite pack files referenced (${SPRITE_IDS.length})`, ()=>SPRITE_IDS.length>=52 && SPRITE_IDS.length===Object.keys(SPRITE_META).filter(id=>SPRITE_IDS.includes(id)).length);
   t('Sprites loaded', ()=>Object.keys(spriteImages).length>0);
   t('Random world generates objects', ()=>{ generateWorld(999,{silent:true}); return S.objects.length>10; });
   t('Render to offscreen (export path)', ()=>{ const c=makeCanvas(320,200); render(c.getContext('2d'),320,200); return c.getContext('2d').getImageData(160,100,1,1).data[3]>0; });

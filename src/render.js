@@ -119,6 +119,9 @@ function drawLayers(g){
       g.restore();
     }
   }
+  if(S.subtheme === 'cityTopdown' && typeof drawCityAtmosphere === 'function'){
+    drawCityAtmosphere(g, W, H, { fog: 0.10, vignette: 0.11, grain: 0.22 });
+  }
   drawRenderModeOverlay(g, rMode);
   if(rMode === 'ink'){
     g.save();
@@ -184,15 +187,17 @@ function drawPathSelection(g){
 function drawRiversPass(g){
   const WL = layerById('water');
   if(!WL || !WL.visible) return;
-  if(!S.paths.some(p=>p.kind!=='road')) return;
+  const isRiver = p => p && p.kind !== 'road' && p.kind !== 'rail' && p.kind !== 'cliff';
+  if(!S.paths.some(isRiver)) return;
   g.save();
   g.globalAlpha *= Math.max(0, Math.min(1, WL.opacity));
   g.lineCap='round'; g.lineJoin='round';
   S.paths.forEach(p=>{
-    if(p.kind==='road' || !p.points || p.points.length < 2) return;
+    if(!isRiver(p) || !p.points || p.points.length < 2) return;
     g.save();
-    g.globalAlpha *= 0.85;
+    g.globalAlpha *= (p.alpha != null ? p.alpha : 0.85);
     g.strokeStyle=p.color;
+    if(Array.isArray(p.dash)) g.setLineDash(p.dash);
     if(p.tapered && p.points.length >= 4){
       const n = p.points.length - 1;
       for(let i = 0; i < n; i++){
@@ -205,7 +210,18 @@ function drawRiversPass(g){
       }
     } else {
       g.lineWidth=p.width;
-      g.beginPath(); p.points.forEach((pt,i)=> i?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1]));
+      g.beginPath();
+      if(p.smooth && p.points.length >= 3){
+        g.moveTo(p.points[0][0], p.points[0][1]);
+        for(let i=1;i<p.points.length-1;i++){
+          const mx=(p.points[i][0]+p.points[i+1][0])*0.5;
+          const my=(p.points[i][1]+p.points[i+1][1])*0.5;
+          g.quadraticCurveTo(p.points[i][0], p.points[i][1], mx, my);
+        }
+        g.lineTo(p.points[p.points.length-1][0], p.points[p.points.length-1][1]);
+      } else {
+        p.points.forEach((pt,i)=> i?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1]));
+      }
       g.stroke();
     }
     g.restore();
@@ -263,6 +279,45 @@ function drawLayerKind(g, kind, layerId){
   }
   if(kind==='paths'){
     S.lines.forEach(l=>{
+      if(!l || !l.points || l.points.length < 2) return;
+      if(l.cityKind === 'wall' || l.cityKind === 'aqueduct'){
+        const w = Math.max(3, l.width || 8);
+        const trace = (ox, oy) => {
+          g.beginPath();
+          l.points.forEach((pt,i)=> i ? g.lineTo(pt[0]+ox, pt[1]+oy) : g.moveTo(pt[0]+ox, pt[1]+oy));
+        };
+        g.save();
+        g.lineCap = 'butt'; g.lineJoin = 'miter';
+        // NW->SE cast wall shadow
+        g.strokeStyle = 'rgba(6,8,16,0.44)'; g.lineWidth = w + 3.2;
+        trace(w*0.55, w*0.68); g.stroke();
+        // Outer ink casing
+        g.strokeStyle = '#0c0d13'; g.lineWidth = w + 2.4;
+        trace(0, 0); g.stroke();
+        // Stone parapet body
+        g.strokeStyle = l.color || '#6a6258'; g.lineWidth = w;
+        trace(0, 0); g.stroke();
+        if(l.cityKind === 'aqueduct'){
+          // Top narrow stone water channel
+          g.strokeStyle = '#34415b'; g.lineWidth = Math.max(1.5, w*0.42);
+          trace(0, 0); g.stroke();
+          g.strokeStyle = 'rgba(159,152,143,0.45)'; g.lineWidth = Math.max(0.8, w*0.14);
+          trace(-w*0.26, -w*0.26); g.stroke();
+          // Arch buttress ticks
+          g.strokeStyle = '#0c0d13'; g.lineWidth = Math.max(1.2, w*0.22);
+          g.setLineDash([Math.max(2, w*0.45), Math.max(7, w*1.55)]);
+          trace(0, 0); g.stroke();
+        } else {
+          // Sunlit NW walkway rim + crenellation merlons
+          g.strokeStyle = 'rgba(165,156,142,0.52)'; g.lineWidth = Math.max(1.2, w*0.36);
+          trace(-w*0.12, -w*0.12); g.stroke();
+          g.strokeStyle = '#27201c'; g.lineWidth = Math.max(1.2, w*0.26);
+          g.setLineDash([Math.max(3, w*0.55), Math.max(3, w*0.55)]);
+          trace(w*0.24, w*0.24); g.stroke();
+        }
+        g.restore();
+        return;
+      }
       g.save(); g.strokeStyle=l.color; g.lineWidth=l.width; g.lineCap='round'; g.lineJoin='round';
       if(l.stroke==='dashed') g.setLineDash([14,8]);
       else if(l.stroke==='dotted') g.setLineDash([2,7]);
@@ -272,6 +327,22 @@ function drawLayerKind(g, kind, layerId){
     });
     S.shapes.forEach(s=>{
       if(!s.points||s.points.length<3) return;
+      if(s.cityKind==='field' && typeof drawCityPlowedField==='function'){
+        drawCityPlowedField(g, s.points, s.angle, { spacing:s.spacing, seed:s.seed, fence:s.fence });
+        if(S.selectedShape===S.shapes.indexOf(s)){
+          g.save(); g.strokeStyle='#ffd75a'; g.setLineDash([6,4]); g.lineWidth=2;
+          g.beginPath(); s.points.forEach((pt,i)=> i?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1])); g.closePath(); g.stroke(); g.restore();
+        }
+        return;
+      }
+      if(s.cityKind==='orchard' && typeof drawCityOrchard==='function'){
+        drawCityOrchard(g, s.points, { spacing:s.spacing, treeRadius:s.treeRadius, angle:s.angle, seed:s.seed, fence:s.fence });
+        if(S.selectedShape===S.shapes.indexOf(s)){
+          g.save(); g.strokeStyle='#ffd75a'; g.setLineDash([6,4]); g.lineWidth=2;
+          g.beginPath(); s.points.forEach((pt,i)=> i?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1])); g.closePath(); g.stroke(); g.restore();
+        }
+        return;
+      }
       g.save(); g.globalAlpha*=Math.max(0,Math.min(1,(s.fillOp??0.45)));
       if(s.fill==='texture'){
         const pat=patternFor(g,s.tex||'grass');
@@ -302,7 +373,22 @@ function drawLayerKind(g, kind, layerId){
       g.restore();
     });
     S.paths.forEach(p=>{
+      if(!p || !p.points || p.points.length < 2) return;
+      if(p.kind==='cliff' && typeof drawCityCliffBand==='function'){
+        drawCityCliffBand(g, p.points, { width:p.width||28, tiers:p.tiers||3, side:p.side||1, seed:p.seed });
+        return;
+      }
+      if((p.kind==='rail' || p.roadClass==='rail') && typeof drawCityDirtRoad==='function'){
+        drawCityDirtRoad(g, p.points, p.width||10, { surface:'rail', seed:p.seed });
+        return;
+      }
       if(p.kind!=='road') return;             // rivers are painted by drawRiversPass
+      if((S.subtheme==='cityTopdown' || p.surface || p.cityStyle) && typeof drawCityDirtRoad==='function'){
+        const era = (S.cityMeta && S.cityMeta.era) || 'frontier';
+        const defaultSurf = (era==='modern' || era==='contemporary') ? 'asphalt' : ((era==='classical' || era==='medieval' || era==='renaissance') ? 'cobble' : 'dirt');
+        drawCityDirtRoad(g, p.points, p.width||10, { surface:p.surface || defaultSurf, seed:p.seed });
+        return;
+      }
       g.save(); g.lineCap='round'; g.lineJoin='round';
       const cls = ROAD_CLASSES[p.roadClass]||ROAD_CLASSES.road;
 
@@ -378,7 +464,7 @@ function drawLayerKind(g, kind, layerId){
       if(o.type==='heraldry' && o.heraldry){
         drawHeraldry(g, o.heraldry, o.x, o.y, o.size||34);
       } else {
-        drawStamp(g,o.type,o.x,o.y,o.size,o.rot,o.flip);
+        drawStamp(g,o.type,o.x,o.y,o.size,o.rot,o.flip,o.meta);
       }
       if(S.selected===i){
         // The ring is the hit area, so it has to be drawn from the same constant
@@ -420,7 +506,7 @@ function drawLayerKind(g, kind, layerId){
       g.save();
       g.font = `700 ${t.size}px ${t.font}`;
       g.textAlign='center'; g.textBaseline='middle';
-      g.lineWidth=Math.max(3,t.size/7); g.strokeStyle='rgba(239,227,194,.85)';
+      g.lineWidth=Math.max(3,t.size/7); g.strokeStyle=t.halo||'rgba(239,227,194,.85)';
       g.strokeText(t.text,t.x,t.y);
       g.fillStyle=t.color; g.fillText(t.text,t.x,t.y);
       if(S.selectedText===i){ g.strokeStyle='#ffd75a'; g.setLineDash([6,4]); g.lineWidth=2; const w=g.measureText(t.text).width; g.strokeRect(t.x-w/2-8,t.y-t.size/2-6,w+16,t.size+12); }

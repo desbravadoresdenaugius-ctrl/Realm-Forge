@@ -2,17 +2,26 @@
    Transforms a selected region of the world map into a detailed local sub-map.
    Spliced into index.html by tools/build.py; do not edit the built file. */
 
+let _regTmpCanvas = null;
+
 function _resampleCanvasRegion(canvas, rx, ry, rw, rh) {
   if (!canvas || !canvas.width || !canvas.height) return;
   const cw = canvas.width, ch = canvas.height;
-  const tmp = document.createElement('canvas');
-  tmp.width = cw;
-  tmp.height = ch;
-  const tctx = tmp.getContext('2d');
+  if (!_regTmpCanvas) {
+    _regTmpCanvas = document.createElement('canvas');
+  }
+  if (_regTmpCanvas.width !== cw || _regTmpCanvas.height !== ch) {
+    _regTmpCanvas.width = cw;
+    _regTmpCanvas.height = ch;
+  }
+  const tctx = _regTmpCanvas.getContext('2d');
+  tctx.clearRect(0, 0, cw, ch);
+  tctx.imageSmoothingEnabled = true;
+  if ('imageSmoothingQuality' in tctx) tctx.imageSmoothingQuality = 'high';
   tctx.drawImage(canvas, rx, ry, rw, rh, 0, 0, cw, ch);
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, cw, ch);
-  ctx.drawImage(tmp, 0, 0);
+  ctx.drawImage(_regTmpCanvas, 0, 0);
 }
 
 function _resampleHeightfield(rx, ry, rw, rh) {
@@ -46,8 +55,50 @@ function _resampleHeightfield(rx, ry, rw, rh) {
   LW_WORLD.height = dst;
 }
 
+function _ptXY(pt) {
+  if (Array.isArray(pt) && pt.length >= 2) return [Number(pt[0]), Number(pt[1])];
+  if (pt && typeof pt === 'object' && typeof pt.x === 'number' && typeof pt.y === 'number') {
+    return [pt.x, pt.y];
+  }
+  return null;
+}
+
+function _ptsOverlapBox(pts, rx, ry, rw, rh) {
+  if (!Array.isArray(pts) || !pts.length) return false;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  let anyValid = false;
+  for (let i = 0; i < pts.length; i++) {
+    const xy = _ptXY(pts[i]);
+    if (!xy || !Number.isFinite(xy[0]) || !Number.isFinite(xy[1])) continue;
+    anyValid = true;
+    const x = xy[0], y = xy[1];
+    if (x >= rx && x <= rx + rw && y >= ry && y <= ry + rh) return true;
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  if (!anyValid) return false;
+  return maxX >= rx && minX <= rx + rw && maxY >= ry && minY <= ry + rh;
+}
+
+function _transformPt(pt, tx, ty, sAvg) {
+  if (Array.isArray(pt) && pt.length >= 2) {
+    const out = pt.slice();
+    out[0] = tx(Number(pt[0]));
+    out[1] = ty(Number(pt[1]));
+    return out;
+  }
+  if (pt && typeof pt === 'object' && typeof pt.x === 'number' && typeof pt.y === 'number') {
+    const out = { ...pt, x: tx(pt.x), y: ty(pt.y) };
+    if (typeof pt.w === 'number') out.w = pt.w * sAvg;
+    if (typeof pt.r === 'number') out.r = pt.r * sAvg;
+    return out;
+  }
+  return pt;
+}
+
 function cropToRegion(rx, ry, rw, rh) {
-  if (typeof pushHistory === 'function') pushHistory();
   rx = Math.max(0, Math.min(W - 10, Number(rx) || 0));
   ry = Math.max(0, Math.min(H - 10, Number(ry) || 0));
   rw = Math.max(10, Math.min(W - rx, Number(rw) || W * 0.5));
@@ -69,6 +120,11 @@ function cropToRegion(rx, ry, rw, rh) {
   for (const c of layerCanvases) {
     if (c) _resampleCanvasRegion(c, rx, ry, rw, rh);
   }
+  if (typeof landDataCache !== 'undefined') landDataCache = null;
+  if (typeof refreshLandCache === 'function') refreshLandCache();
+  if (typeof markPixelsDirty === 'function') markPixelsDirty('all');
+  if (typeof paintWater === 'function') paintWater();
+  if (typeof paintShelf === 'function') paintShelf();
 
   // 2. Bilinearly resample LW_WORLD.height
   _resampleHeightfield(rx, ry, rw, rh);
@@ -79,57 +135,99 @@ function cropToRegion(rx, ry, rw, rh) {
       S.objects = S.objects.filter(o => {
         const pad = (o.size || 60) * 0.6;
         return o.x >= rx - pad && o.x <= rx + rw + pad && o.y >= ry - pad && o.y <= ry + rh + pad;
-      }).map(o => ({
-        ...o,
-        x: tx(o.x),
-        y: ty(o.y),
-        size: Math.max(8, (o.size || 60) * sAvg)
-      }));
+      }).map(o => {
+        const out = {
+          ...o,
+          x: tx(o.x),
+          y: ty(o.y),
+          size: Math.max(8, (o.size || 60) * sAvg)
+        };
+        if (o.meta && typeof o.meta === 'object') {
+          const m = { ...o.meta };
+          if (typeof m.w === 'number') m.w = m.w * sAvg;
+          if (typeof m.d === 'number') m.d = m.d * sAvg;
+          if (typeof m.height === 'number') m.height = m.height * sAvg;
+          out.meta = m;
+        }
+        return out;
+      });
     }
     if (Array.isArray(S.texts)) {
       S.texts = S.texts.filter(t => t.x >= rx - 40 && t.x <= rx + rw + 40 && t.y >= ry - 40 && t.y <= ry + rh + 40)
         .map(t => ({ ...t, x: tx(t.x), y: ty(t.y), size: t.size ? Math.max(8, t.size * sAvg) : t.size }));
     }
     if (Array.isArray(S.paths)) {
-      S.paths = S.paths.filter(p => {
-        const pts = p.pts || p.points || [];
-        return pts.some(pt => pt.x >= rx && pt.x <= rx + rw && pt.y >= ry && pt.y <= ry + rh);
-      }).map(p => {
-        const key = p.pts ? 'pts' : 'points';
-        return {
-          ...p,
-          [key]: (p[key] || []).map(pt => ({ ...pt, x: tx(pt.x), y: ty(pt.y), w: pt.w ? pt.w * sAvg : pt.w }))
-        };
-      });
+      S.paths = S.paths.filter(p => _ptsOverlapBox(Array.isArray(p.points) ? p.points : p.pts, rx, ry, rw, rh))
+        .map(p => {
+          const key = Array.isArray(p.points) ? 'points' : 'pts';
+          const out = {
+            ...p,
+            [key]: (p[key] || []).map(pt => _transformPt(pt, tx, ty, sAvg))
+          };
+          if (typeof p.width === 'number') out.width = p.width * sAvg;
+          return out;
+        });
     }
     if (Array.isArray(S.lines)) {
       S.lines = S.lines.filter(l => {
-        if (Array.isArray(l.pts)) return l.pts.some(pt => pt.x >= rx && pt.x <= rx + rw && pt.y >= ry && pt.y <= ry + rh);
+        const pts = Array.isArray(l.points) ? l.points : (Array.isArray(l.pts) ? l.pts : null);
+        if (pts) return _ptsOverlapBox(pts, rx, ry, rw, rh);
         return (l.x1 >= rx && l.x1 <= rx + rw && l.y1 >= ry && l.y1 <= ry + rh) ||
-               (l.x2 >= rx && l.x2 <= rx + rw && l.y2 >= ry && l.y2 <= ry + rh);
+               (l.x2 >= rx && l.x2 <= rx + rw && l.y2 >= ry && l.y2 <= ry + rh) ||
+               (Math.max(l.x1, l.x2) >= rx && Math.min(l.x1, l.x2) <= rx + rw &&
+                Math.max(l.y1, l.y2) >= ry && Math.min(l.y1, l.y2) <= ry + rh);
       }).map(l => {
-        if (Array.isArray(l.pts)) return { ...l, pts: l.pts.map(pt => ({ ...pt, x: tx(pt.x), y: ty(pt.y) })) };
-        return { ...l, x1: tx(l.x1), y1: ty(l.y1), x2: tx(l.x2), y2: ty(l.y2) };
+        let out;
+        if (Array.isArray(l.points)) {
+          out = { ...l, points: l.points.map(pt => _transformPt(pt, tx, ty, sAvg)) };
+        } else if (Array.isArray(l.pts)) {
+          out = { ...l, pts: l.pts.map(pt => _transformPt(pt, tx, ty, sAvg)) };
+        } else {
+          out = { ...l, x1: tx(l.x1), y1: ty(l.y1), x2: tx(l.x2), y2: ty(l.y2) };
+        }
+        if (typeof out.width === 'number') out.width = out.width * sAvg;
+        return out;
       });
     }
     if (Array.isArray(S.shapes)) {
-      S.shapes = S.shapes.filter(sh => sh.x + (sh.w || 0) >= rx && sh.x <= rx + rw && sh.y + (sh.h || 0) >= ry && sh.y <= ry + rh)
-        .map(sh => ({
-          ...sh,
-          x: tx(sh.x),
-          y: ty(sh.y),
-          w: typeof sh.w === 'number' ? sh.w * sx : sh.w,
-          h: typeof sh.h === 'number' ? sh.h * sy : sh.h,
-          r: typeof sh.r === 'number' ? sh.r * sAvg : sh.r
-        }));
+      S.shapes = S.shapes.filter(sh => {
+        const pts = Array.isArray(sh.points) ? sh.points : (Array.isArray(sh.pts) ? sh.pts : null);
+        if (pts) return _ptsOverlapBox(pts, rx, ry, rw, rh);
+        const r = sh.r || 0;
+        return sh.x + (sh.w || r) >= rx && sh.x - r <= rx + rw && sh.y + (sh.h || r) >= ry && sh.y - r <= ry + rh;
+      }).map(sh => {
+        let out;
+        if (Array.isArray(sh.points)) {
+          out = { ...sh, points: sh.points.map(pt => _transformPt(pt, tx, ty, sAvg)) };
+        } else if (Array.isArray(sh.pts)) {
+          out = { ...sh, pts: sh.pts.map(pt => _transformPt(pt, tx, ty, sAvg)) };
+        } else {
+          out = {
+            ...sh,
+            x: tx(sh.x),
+            y: ty(sh.y),
+            w: typeof sh.w === 'number' ? sh.w * sx : sh.w,
+            h: typeof sh.h === 'number' ? sh.h * sy : sh.h,
+            r: typeof sh.r === 'number' ? sh.r * sAvg : sh.r
+          };
+        }
+        if (typeof out.spacing === 'number') out.spacing = out.spacing * sAvg;
+        if (typeof out.treeRadius === 'number') out.treeRadius = out.treeRadius * sAvg;
+        return out;
+      });
     }
     if (Array.isArray(S.lore)) {
       S.lore = S.lore.filter(lp => lp.x >= rx && lp.x <= rx + rw && lp.y >= ry && lp.y <= ry + rh)
         .map(lp => ({ ...lp, x: tx(lp.x), y: ty(lp.y) }));
     }
     if (Array.isArray(S.routes)) {
-      S.routes = S.routes.filter(r => Array.isArray(r.pts) && r.pts.some(pt => pt.x >= rx && pt.x <= rx + rw && pt.y >= ry && pt.y <= ry + rh))
-        .map(r => ({ ...r, pts: r.pts.map(pt => ({ ...pt, x: tx(pt.x), y: ty(pt.y) })) }));
+      S.routes = S.routes.filter(r => {
+        const pts = Array.isArray(r.points) ? r.points : r.pts;
+        return _ptsOverlapBox(pts, rx, ry, rw, rh);
+      }).map(r => {
+        const key = Array.isArray(r.points) ? 'points' : 'pts';
+        return { ...r, [key]: (r[key] || []).map(pt => _transformPt(pt, tx, ty, sAvg)) };
+      });
     }
     if (typeof S.scaleWidth === 'number') {
       S.scaleWidth = Math.max(1, Math.round(S.scaleWidth * (rw / W) * 10) / 10);
@@ -139,7 +237,6 @@ function cropToRegion(rx, ry, rw, rh) {
     }
   }
 
-  if (typeof buildRelief === 'function') buildRelief();
   if (typeof pushHistory === 'function') pushHistory();
   if (typeof render === 'function') render();
   if (typeof toast === 'function') {

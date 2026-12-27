@@ -135,6 +135,7 @@ const T = {
   'explorer3d.title':       { en: '3D Map Explorer', pt: 'Explorador 3D do Mapa' },
   'explorer3d.exag':        { en: 'Elevation',      pt: 'Elevação' },
   'explorer3d.water':       { en: 'Sea Level',      pt: 'Nível do Mar' },
+  'explorer3d.objects':     { en: '3D Objects',     pt: 'Objetos 3D' },
   'explorer3d.reset':       { en: 'Reset Camera',   pt: 'Resetar Câmera' },
   'explorer3d.hint':        { en: 'Drag: orbit · Right-drag / Shift+drag: pan · Scroll: zoom', pt: 'Arrastar: orbitar · Botão direito / Shift+arrastar: mover · Roda: zoom' },
 
@@ -864,11 +865,14 @@ const UI_TEXT = {
   'Light type':'Tipo de luz','Warm glow — firelight, windows':'Brilho quente — fogo, janelas','Cold glow — moonlight, magic':'Brilho frio — luar, magia','Shade — darken an area':'Sombra — escurecer uma área','Paint':'Pintar','Light strength:':'Intensidade da luz:',
   'Light sits on its own layer above the map. Use Paint to add a glow or a shade, and Erase to remove either one. Stack several to build a night map or a lit harbour.':'A luz fica numa camada própria acima do mapa. Use Pintar para adicionar brilho ou sombra e Apagar para remover. Sobreponha várias marcas para criar um mapa noturno ou um porto iluminado.',
   'Stamp history':'Histórico de estampas','Place a stamp and it lands here, newest first, with its layer and how many times you used it. Click one to see every placement, each at its own size.':'Ao posicionar uma estampa, ela aparece aqui, da mais recente à mais antiga, com sua camada e quantidade de usos. Clique para ver cada ocorrência e seu tamanho.',
-  'Find a stamp':'Encontrar uma estampa','All':'Todas','Camps':'Acampamentos','Flora':'Flora','Landforms':'Formas do relevo','Landmarks':'Marcos','Mythic':'Míticos','Settlements':'Assentamentos','Travel':'Viagem',
+  'Find a stamp':'Encontrar uma estampa','All':'Todas','Camps':'Acampamentos','City Top-Down':'Cidade (Topo)','Flora':'Flora','Landforms':'Formas do relevo','Landmarks':'Marcos','Mythic':'Míticos','Regional':'Regional','Settlements':'Assentamentos','Travel':'Viagem',
   'Size':'Tamanho','Placement':'Posicionamento','Place: many':'Posicionar: vários','Tilt':'Inclinação','Depth':'Profundidade','Stamp depth layer':'Camada de profundidade da estampa',
   'Ground — under everything':'Solo — abaixo de tudo','Props — the standing objects':'Elementos — objetos em pé','Detail — small marks on top':'Detalhes — pequenas marcas por cima','Overlay — never covered':'Sobreposição — nunca coberta',
   'Place trees, rocks, buildings and ships — the things standing on the ground.':'Posicione árvores, rochas, construções e navios — elementos sobre o solo.',
   'Mountain':'Montanha','Snow Peak':'Pico nevado','Volcano':'Vulcão','Pine':'Pinheiro','Tree':'Árvore','Castle':'Castelo','City':'Cidade','Tower':'Torre','Bridge':'Ponte','Ship':'Navio','Dragon':'Dragão','Ruins':'Ruínas','Tent':'Tenda','Lighthouse':'Farol','Windmill':'Moinho de vento','Anchor':'Âncora','Village':'Vila','Town':'Povoado','Hamlet':'Aldeia','Gate':'Portão','Walls':'Muralhas','Obelisk':'Obelisco','Hills':'Colinas','Dunes':'Dunas','Mesa':'Meseta','Canyon':'Cânion','Cliffs':'Falésias','Glacier':'Geleira',
+  'Detailed Village':'Vila Detalhada','Farmstead':'Fazenda','Crossroads':'Entroncamento','Enlarged Docks':'Docas Ampliadas','Local Landmark':'Marco Local',
+  'Gable House':'Casa de Duas Águas','Thatch Cottage':'Cabana de Palha','L-Shaped House':'Casa em L','Sawmill':'Serraria','Warehouse':'Armazém','Timber Barn':'Celeiro de Madeira','Stone Watchtower':'Torre de Vigia','Atrium Villa':'Villa com Átrio','Classical Temple':'Templo Clássico','Bastion Fort':'Forte Bastião','Industrial Factory':'Fábrica Industrial','Rail Station':'Estação Ferroviária','High-Rise Tower':'Arranha-céu','Suburban House':'Casa Suburbana','Market Stalls':'Barracas de Mercado','Town Windmill':'Moinho de Vento (Topo)','Log Pile':'Pilha de Toras','Lumber Stack':'Tábuas Empilhadas','Log Raft':'Jangada de Toras','Timber Crane':'Guindaste de Madeira','Wooden Pier':'Píer de Madeira','River Barge':'Barcaça Fluvial','River Skiff':'Barco Fluvial','Freight Cart':'Carroça de Carga','Timber Bridge':'Ponte de Madeira','Stone Bridge':'Ponte de Pedra','Steel Truss Bridge':'Ponte Metálica','Plowed Field':'Campo Arado','Orchard Grove':'Pomar em Grade','Pine Cluster':'Bosque de Pinheiros','Tree Cluster':'Bosque de Árvores','Cliff Outcrop':'Afloramento de Falésia','Boulder Cluster':'Pedregulhos','Stone Well':'Poço de Pedra','Plaza Fountain':'Fonte de Praça','Chimney Smoke':'Fumaça de Chaminé',
+  'Map subtheme':'Subtema do mapa','Standard — fantasy & world':'Padrão — fantasia e mundo','City Top-Down — hand-inked region':'Cidade (Topo) — região a nanquim','Choose City Top-Down to use slate water, worn dirt roads, soft ridge mist and matching vector stamps.':'Escolha Cidade (Topo) para usar água ardósia, estradas de terra com sulcos, névoa suave e estampas vetoriais correspondentes.',
   'Watercolour stamp pack — hand-painted, 256/128 px, in':'Pacote de estampas em aquarela — pintadas à mão, 256/128 px, em','Switching packs redraws the map with the other art; nothing you placed is lost.':'Trocar o pacote redesenha o mapa com a outra arte; nada do que você posicionou será perdido.',
   'Arrow keys walk the catalogue, Enter places the focused stamp and starts the Stamp tool.':'As setas percorrem o catálogo; Enter posiciona a estampa em foco e ativa a ferramenta Estampa.',
   'Upload Sprite':'Enviar estampa','Pixel Editor':'Editor de pixels','Selected stamp':'Estampa selecionada','Lock':'Travar','Duplicate':'Duplicar','Flip':'Inverter','Delete':'Excluir','Scale':'Escala','Rotation':'Rotação','Move selected stamp to depth layer':'Mover a estampa selecionada para a camada de profundidade',
@@ -877,7 +881,7 @@ const UI_TEXT = {
   'Drag on the map to draw a road. Each class has its own width, colour and surface, so a highway can be told from a farm track at a glance.':'Arraste no mapa para desenhar uma estrada. Cada classe tem largura, cor e superfície próprias, para distinguir uma rodovia de uma trilha de carroça.',
   'Road class':'Classe da estrada','Cart track':'Trilha de carroça','Light, winding':'Leve, sinuosa','Paved, dashed':'Pavimentada, tracejada','Highway':'Rodovia','Wide, solid':'Larga, contínua','Width:':'Largura:','Let roads wander':'Deixar as estradas sinuosas','A long road wanders more than a short one. Turn this off for a surveyed, straight road.':'Estradas longas ficam mais sinuosas que as curtas. Desative para traçar uma estrada reta e planejada.',
   'Drag on the map to draw. Lines take their colour and dash from below.':'Arraste no mapa para desenhar. As linhas usam a cor e o padrão definidos abaixo.','Line style':'Estilo da linha','Solid colour':'Cor sólida','Dashed':'Tracejada','Dotted':'Pontilhada','Line colour':'Cor da linha','Outline style':'Estilo do contorno','Outline colour':'Cor do contorno','Fill (shapes)':'Preenchimento (formas)','No fill':'Sem preenchimento','Terrain texture':'Textura do terreno','Forest Floor':'Chão de floresta','Parchment Land':'Terra de pergaminho','Fill opacity':'Opacidade do preenchimento','Texture scale':'Escala da textura',
-  'Shape: click and drag to outline a region. Line: drag to draw. Shift+click an edge to add a point.':'Forma: clique e arraste para contornar uma região. Linha: arraste para desenhar. Shift+clique numa borda para adicionar um ponto.','Delete selected shape':'Excluir forma selecionada','Click and drag to outline a region. Shift+click an edge to add a point.':'Clique e arraste para contornar uma região. Shift+clique numa borda para adicionar um ponto.',
+  'Shape: click and drag to outline a region. Line: drag to draw. Shift+click an edge to add a point.':'Forma: clique e arraste para contornar uma região. Linha: arraste para desenhar. Shift+clique numa borda para adicionar um ponto.','Delete selected shape':'Excluir forma selecionada','Click and drag to outline a region. Shift+click an edge to add a point.':'Clique e arraste para contornar uma região. Shift+click an edge to add a point.',
   'Show grid':'Exibir grade','Grid shape':'Formato da grade','Square':'Quadrado','Diamond (45° rhombus)':'Losango (45°)','Hexagon':'Hexágono','Bubble (round)':'Bolhas (redondas)','Grid size':'Tamanho da grade','The grid is a guide, not ink: it never exports. Turn on Show grid, pick the cell shape and drag the size to fit the scale of your world.':'A grade é uma guia, não tinta: nunca aparece na exportação. Ative Exibir grade, escolha o formato das células e ajuste o tamanho à escala do mundo.',
   'Pan moves the view. Drag anywhere on the map to slide it, scroll to zoom at the pointer, and double-click to fit the whole sheet back in the window.':'Mover desloca a visualização. Arraste o mapa para movê-lo, role para aproximar no ponteiro e dê dois cliques para ajustar a folha à janela.','Fit to window':'Ajustar à janela','Reset zoom':'Redefinir zoom','Shortcuts':'Atalhos','Scroll':'Rolar','Zoom at pointer':'Zoom no ponteiro','Dbl-click':'Dois cliques',
   'Select moves what is already on the map. Click a stamp or a label to pick it up, drag to move it, and the arrows nudge it one pixel at a time.':'Selecionar move o que já está no mapa. Clique numa estampa ou num rótulo para selecioná-lo; arraste para mover ou use as setas para deslocar um pixel.',
@@ -893,8 +897,8 @@ const UI_TEXT = {
 function _uiTextPt(s){
   s = String(s).replace(/\s+/g,' ').trim();
   if(UI_TEXT[s]) return UI_TEXT[s];
-  let m = s.match(/^(All|Camps|Flora|Landforms|Landmarks|Mythic|Settlements|Travel) \((\d+)\)$/);
-  if(m){ const names={All:'Todas',Camps:'Acampamentos',Flora:'Flora',Landforms:'Relevo',Landmarks:'Marcos',Mythic:'Míticos',Settlements:'Assentamentos',Travel:'Viagem'}; return names[m[1]]+' ('+m[2]+')'; }
+  let m = s.match(/^(All|Camps|City Top-Down|Flora|Landforms|Landmarks|Mythic|Regional|Settlements|Travel) \((\d+)\)$/);
+  if(m){ const names={All:'Todas',Camps:'Acampamentos','City Top-Down':'Cidade (Topo)',Flora:'Flora',Landforms:'Relevo',Landmarks:'Marcos',Mythic:'Míticos',Regional:'Regional',Settlements:'Assentamentos',Travel:'Viagem'}; return names[m[1]]+' ('+m[2]+')'; }
   m = s.match(/^seed (\d+)$/i);
   if(m) return 'semente '+m[1];
   if(s==='first roll') return 'primeiro sorteio';
@@ -1336,5 +1340,54 @@ Object.assign(T, {
   'lw.sum.history':            { en:'History: {events} events over {years} years', pt:'História: {events} eventos em {years} anos' },
   'lw.events.none':            { en:'No events.', pt:'Nenhum evento.' }
 });
+
+// Multi-Era Top-Down City Generator (M3)
+Object.assign(T, {
+  'editor.cityGen':              { en:'City Generator', pt:'Gerador de Cidade' },
+  'citygen.title':               { en:'Top-Down City Generator', pt:'Gerador de Cidade (Topo)' },
+  'citygen.desc':                { en:'Build a deterministic city map with roads, bridges, docks, fields, forests, and era architecture.', pt:'Gere um mapa de cidade determinístico com estradas, pontes, docas, campos, florestas e arquitetura da era.' },
+  'citygen.era':                 { en:'Era', pt:'Era' },
+  'citygen.era.frontier':        { en:'Frontier (Lumber)', pt:'Fronteira Madeireira' },
+  'citygen.era.medieval':        { en:'Medieval', pt:'Medieval' },
+  'citygen.era.classical':       { en:'Classical (Roman)', pt:'Clássica (Romana)' },
+  'citygen.era.renaissance':     { en:'Renaissance / Colonial', pt:'Renascentista / Colonial' },
+  'citygen.era.modern':          { en:'Modern (Industrial / Rail)', pt:'Moderna (Industrial / Ferroviária)' },
+  'citygen.era.contemporary':    { en:'Contemporary', pt:'Contemporânea' },
+  'citygen.archetype':           { en:'Terrain archetype', pt:'Arquétipo de terreno' },
+  'citygen.arch.river_bend':     { en:'River bend', pt:'Curva de rio' },
+  'citygen.arch.gorge_crossing': { en:'Gorge crossing', pt:'Travessia de desfiladeiro' },
+  'citygen.arch.coastal_bay':    { en:'Coastal bay', pt:'Baía costeira' },
+  'citygen.arch.hilltop_valley': { en:'Hilltop valley', pt:'Vale com colina central' },
+  'citygen.arch.flat_plain':     { en:'Flat plain', pt:'Planície' },
+  'citygen.arch.twin_rivers':    { en:'Twin rivers', pt:'Confluência de rios' },
+  'citygen.density':             { en:'Density / size', pt:'Densidade / tamanho' },
+  'citygen.density.compact':     { en:'Compact', pt:'Compacta' },
+  'citygen.density.medium':      { en:'Medium', pt:'Média' },
+  'citygen.density.large':       { en:'Large', pt:'Grande' },
+  'citygen.seed':                { en:'Seed', pt:'Semente' },
+  'citygen.roll':                { en:'Roll', pt:'Sortear' },
+  'citygen.applySubtheme':       { en:'Apply City Top-Down subtheme', pt:'Aplicar subtema Cidade (Topo)' },
+  'citygen.hint':                { en:'Every building, road, field, and tree stays editable and supports Undo and 3D view.', pt:'Cada edifício, estrada, campo e árvore continua editável, com Desfazer e visão 3D.' },
+  'citygen.useTerrain':          { en:'Use current terrain', pt:'Usar recorte atual' },
+  'citygen.close':               { en:'Close', pt:'Fechar' },
+  'citygen.generate':            { en:'Generate City', pt:'Gerar Cidade' },
+  'citygen.toast.done':          { en:'Generated {name} ({count} objects)', pt:'Cidade gerada: {name} ({count} objetos)' }
+});
+Object.assign(UI_TEXT, {
+  'City Generator': 'Gerador de Cidade',
+  'Close city generator': 'Fechar gerador de cidade',
+  'City era': 'Era da cidade',
+  'Terrain archetype': 'Arquétipo de terreno',
+  'City density': 'Densidade da cidade',
+  'City seed': 'Semente da cidade',
+  'Roll random seed': 'Sortear semente aleatória',
+  'Apply City Top-Down subtheme': 'Aplicar subtema Cidade (Topo)',
+  'Use current terrain': 'Usar recorte atual',
+  'Generate City': 'Gerar Cidade',
+  'Close': 'Fechar',
+  'Roll': 'Sortear',
+  'Top-Down City Generator': 'Gerador de Cidade (Topo)'
+});
+
 
 

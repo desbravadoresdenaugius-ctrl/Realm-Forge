@@ -161,6 +161,8 @@ function renderBookPrintCanvas(presetKey, bwInterior){
       }
       mg.putImageData(img, 0, 0);
     }
+    g.imageSmoothingEnabled = true;
+    if('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'high';
     g.drawImage(mapCv, dx, dy);
     // Subtle crop/spine fold ticks on outer margin for double-page book spreads
     if(pr.spread){
@@ -183,10 +185,15 @@ function exportBookPrint(){
   const bw = !!document.getElementById('printBwCheck')?.checked;
   const res = renderBookPrintCanvas(presetKey, bw);
   const slug = ((document.getElementById('mapName')?.value || 'realmforge').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'realmforge');
-  const a = document.createElement('a');
-  a.download = `${slug}-print-${res.key}-300dpi.png`;
-  a.href = res.canvas.toDataURL('image/png');
-  a.click();
+  const filename = `${slug}-print-${res.key}-300dpi.png`;
+  if(typeof downloadCanvas === 'function'){
+    downloadCanvas(res.canvas, filename, 'image/png');
+  } else {
+    const a = document.createElement('a');
+    a.download = filename;
+    a.href = res.canvas.toDataURL('image/png');
+    a.click();
+  }
   toast(t('toast.k.print_exported', { w: res.preset.w, h: res.preset.h }));
   return res;
 }

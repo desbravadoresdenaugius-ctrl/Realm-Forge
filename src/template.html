@@ -111,6 +111,7 @@
       <button class="btn btn-sm" id="randomBtn">Randomize</button>
       <button class="btn btn-sm" id="view3dBtn" data-i18n="editor.view3d">View in 3D</button>
       <button class="btn btn-sm" id="regionalCropBtn" data-i18n="editor.regionalCrop">Regional Crop</button>
+      <button class="btn btn-sm" id="cityGenBtn" data-i18n="editor.cityGen" aria-label="City Generator">City Generator</button>
       <button class="btn btn-sm" id="saveBtn">Save</button>
       <button class="btn btn-sm" id="loadBtn">Load</button>
       <button class="btn btn-sm" id="clearBtn">Clear</button>
@@ -636,6 +637,12 @@
         <option value="desert">Desert World, warm seas</option>
         <option value="forest">Elven Forest, deep green seas</option>
       </select>
+      <label for="subthemeSelect">Map subtheme</label>
+      <select id="subthemeSelect" aria-label="Map subtheme">
+        <option value="">Standard — fantasy &amp; world</option>
+        <option value="cityTopdown">City Top-Down — hand-inked region</option>
+      </select>
+      <p class="pane-note" style="margin-top:2px">Choose City Top-Down to use slate water, worn dirt roads, soft ridge mist and matching vector stamps.</p>
       <label for="renderModeSelect">Map look</label>
       <select id="renderModeSelect" aria-label="Map visual render mode">
         <option value="vivid">Vivid — full colour watercolour</option>
@@ -1060,8 +1067,12 @@
           <span id="explorer3dExagVal">1.0×</span>
         </label>
         <label class="explorer3d-ctrl">
-          <input type="checkbox" id="explorer3dWater" checked>
+          <input type="checkbox" id="explorer3dWater" checked aria-label="Sea Level">
           <span data-i18n="explorer3d.water">Sea Level</span>
+        </label>
+        <label class="explorer3d-ctrl">
+          <input type="checkbox" id="explorer3dObjects" checked aria-label="3D Objects">
+          <span data-i18n="explorer3d.objects">3D Objects</span>
         </label>
         <button class="btn btn-sm" id="explorer3dReset" data-i18n="explorer3d.reset">Reset Camera</button>
         <button class="btn btn-sm close" id="explorer3dClose">✕</button>
@@ -1085,7 +1096,7 @@
     </div>
     <p class="sub" data-i18n="regional.desc" style="margin-bottom:12px">Crop a region of the world map into a detailed local map.</p>
     <div style="margin-bottom:12px">
-      <div style="font-size:12px;opacity:.8;margin-bottom:6px" data-i18n="regional.presets">Presets</div>
+      <div style="font-size:var(--t-small);opacity:.8;margin-bottom:6px" data-i18n="regional.presets">Presets</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn btn-sm" data-reg-preset="center" data-i18n="regional.preset.center">Center (50%)</button>
         <button class="btn btn-sm" data-reg-preset="tl" data-i18n="regional.preset.tl">Top-Left</button>
@@ -1095,14 +1106,74 @@
       </div>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
-      <label style="font-size:12px"><span data-i18n="regional.x">X</span> <input type="number" id="regCropX" min="0" value="400" style="width:100%"></label>
-      <label style="font-size:12px"><span data-i18n="regional.y">Y</span> <input type="number" id="regCropY" min="0" value="250" style="width:100%"></label>
-      <label style="font-size:12px"><span data-i18n="regional.w">Width</span> <input type="number" id="regCropW" min="10" value="800" style="width:100%"></label>
-      <label style="font-size:12px"><span data-i18n="regional.h">Height</span> <input type="number" id="regCropH" min="10" value="500" style="width:100%"></label>
+      <label style="font-size:var(--t-body)"><span data-i18n="regional.x">X</span> <input type="number" id="regCropX" min="0" value="400" style="width:100%"></label>
+      <label style="font-size:var(--t-body)"><span data-i18n="regional.y">Y</span> <input type="number" id="regCropY" min="0" value="250" style="width:100%"></label>
+      <label style="font-size:var(--t-body)"><span data-i18n="regional.w">Width</span> <input type="number" id="regCropW" min="10" value="800" style="width:100%"></label>
+      <label style="font-size:var(--t-body)"><span data-i18n="regional.h">Height</span> <input type="number" id="regCropH" min="10" value="500" style="width:100%"></label>
     </div>
     <div style="display:flex;justify-content:flex-end;gap:8px">
       <button class="btn btn-sm" id="regCropCancelBtn" data-i18n="regional.cancel">Cancel</button>
       <button class="btn btn-gold btn-sm" id="regCropApplyBtn" data-i18n="regional.apply">Crop to Region</button>
+    </div>
+  </div>
+</div>
+
+<!-- Multi-Era Top-Down City Generator modal -->
+<div class="modal-back" id="cityGenModal" role="dialog" aria-modal="true" aria-labelledby="cityGenTitle">
+  <div class="modal citygen-modal">
+    <div class="citygen-head">
+      <h3 id="cityGenTitle" data-i18n="citygen.title">Top-Down City Generator</h3>
+      <button class="btn btn-sm close" id="cgCloseX" type="button" aria-label="Close city generator">✕</button>
+    </div>
+    <p class="citygen-desc" data-i18n="citygen.desc">Build a deterministic city map with roads, bridges, docks, fields, forests, and era architecture.</p>
+    <div class="citygen-grid">
+      <label class="citygen-field" for="cgEra">
+        <span data-i18n="citygen.era">Era</span>
+        <select id="cgEra" aria-label="City era">
+          <option value="frontier" data-i18n="citygen.era.frontier">Frontier (Lumber)</option>
+          <option value="medieval" data-i18n="citygen.era.medieval">Medieval</option>
+          <option value="classical" data-i18n="citygen.era.classical">Classical (Roman)</option>
+          <option value="renaissance" data-i18n="citygen.era.renaissance">Renaissance / Colonial</option>
+          <option value="modern" data-i18n="citygen.era.modern">Modern (Industrial / Rail)</option>
+          <option value="contemporary" data-i18n="citygen.era.contemporary">Contemporary</option>
+        </select>
+      </label>
+      <label class="citygen-field" for="cgArchetype">
+        <span data-i18n="citygen.archetype">Terrain archetype</span>
+        <select id="cgArchetype" aria-label="Terrain archetype">
+          <option value="river_bend" data-i18n="citygen.arch.river_bend">River bend</option>
+          <option value="gorge_crossing" data-i18n="citygen.arch.gorge_crossing">Gorge crossing</option>
+          <option value="coastal_bay" data-i18n="citygen.arch.coastal_bay">Coastal bay</option>
+          <option value="hilltop_valley" data-i18n="citygen.arch.hilltop_valley">Hilltop valley</option>
+          <option value="flat_plain" data-i18n="citygen.arch.flat_plain">Flat plain</option>
+          <option value="twin_rivers" data-i18n="citygen.arch.twin_rivers">Twin rivers</option>
+        </select>
+      </label>
+      <label class="citygen-field" for="cgDensity">
+        <span data-i18n="citygen.density">Density / size</span>
+        <select id="cgDensity" aria-label="City density">
+          <option value="compact" data-i18n="citygen.density.compact">Compact</option>
+          <option value="medium" selected data-i18n="citygen.density.medium">Medium</option>
+          <option value="large" data-i18n="citygen.density.large">Large</option>
+        </select>
+      </label>
+      <label class="citygen-field" for="cgSeed">
+        <span data-i18n="citygen.seed">Seed</span>
+        <div class="citygen-seed-row">
+          <input type="number" id="cgSeed" value="42197" min="1" max="99999999" aria-label="City seed">
+          <button class="btn btn-sm" id="cgRandSeed" type="button" aria-label="Roll random seed" data-i18n="citygen.roll">Roll</button>
+        </div>
+      </label>
+    </div>
+    <label class="citygen-check" for="cgApplySubtheme">
+      <input type="checkbox" id="cgApplySubtheme" checked aria-label="Apply City Top-Down subtheme">
+      <span data-i18n="citygen.applySubtheme">Apply City Top-Down subtheme</span>
+    </label>
+    <p class="citygen-hint" data-i18n="citygen.hint">Every building, road, field, and tree stays editable and supports Undo and 3D view.</p>
+    <div class="citygen-acts">
+      <button class="btn btn-sm" id="cgUseCurrentTerrain" type="button" data-i18n="citygen.useTerrain" aria-label="Use current terrain">Use current terrain</button>
+      <button class="btn btn-sm" id="cgCloseBtn" type="button" data-i18n="citygen.close" aria-label="Close">Close</button>
+      <button class="btn btn-gold btn-sm" id="cgGenerateBtn" type="button" data-i18n="citygen.generate" aria-label="Generate City">Generate City</button>
     </div>
   </div>
 </div>

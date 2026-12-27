@@ -77,6 +77,10 @@ function paintShelf(){
   };
   const c = makeCanvas(nx, ny), g = c.getContext('2d');
   const img = g.createImageData(nx, ny);
+  const deepHex = (st.waterDeep || '#1b3a4b').replace('#', '');
+  const deepR = parseInt(deepHex.slice(0, 2), 16) || 0;
+  const deepG = parseInt(deepHex.slice(2, 4), 16) || 0;
+  const deepB = parseInt(deepHex.slice(4, 6), 16) || 0;
   for(let gy=0;gy<ny;gy++) for(let gx=0;gx<nx;gx++){
     const i = gy*nx+gx, d = D[i]*STEP;              // back to pixels
     if(d<=0 || d>90) continue;
@@ -86,14 +90,15 @@ function paintShelf(){
     // strongest at the shore, fading out: a solid disc of colour, not a
     // gradient to transparent (a gradient to rgba(0,0,0,0) fades through black)
     const a = Math.round(255 * (1-t) * 0.20);
-    img.data[i*4]   = parseInt(st.waterDeep.slice(1,3),16);
-    img.data[i*4+1] = parseInt(st.waterDeep.slice(3,5),16);
-    img.data[i*4+2] = parseInt(st.waterDeep.slice(5,7),16);
+    img.data[i*4]   = deepR;
+    img.data[i*4+1] = deepG;
+    img.data[i*4+2] = deepB;
     img.data[i*4+3] = a;
   }
   g.putImageData(img,0,0);
   waterCtx.save();
   waterCtx.imageSmoothingEnabled = true;
+  if('imageSmoothingQuality' in waterCtx) waterCtx.imageSmoothingQuality = 'high';
   waterCtx.globalAlpha = 0.60;
   waterCtx.drawImage(c, 0, 0, W, H);
   waterCtx.restore();

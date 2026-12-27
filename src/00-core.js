@@ -146,7 +146,21 @@ const STAMP_BANDS_BY_TYPE = {
   // regional close-scale stamps
   regional_crossroads:'stampGround', regional_farm:'stampProps',
   regional_village:'stampProps', regional_docks:'stampProps',
-  regional_landmark:'stampDetail'
+  regional_landmark:'stampDetail',
+  // top-down city subtheme procedural stamps (M2)
+  td_field_plowed:'stampGround', td_orchard:'stampGround', td_cliff_outcrop:'stampGround',
+  td_boulder:'stampGround', td_pier_dock:'stampGround', td_log_raft:'stampGround',
+  td_house_gable:'stampProps', td_house_thatch:'stampProps', td_house_lshape:'stampProps',
+  td_sawmill:'stampProps', td_warehouse:'stampProps', td_barn:'stampProps',
+  td_watchtower:'stampProps', td_villa_atrium:'stampProps', td_temple:'stampProps',
+  td_fort_bastion:'stampProps', td_factory:'stampProps', td_station:'stampProps',
+  td_skyscraper:'stampProps', td_suburb_house:'stampProps', td_windmill:'stampProps',
+  td_log_pile:'stampProps', td_crane:'stampProps', td_barge:'stampProps',
+  td_boat:'stampProps', td_bridge_wood:'stampProps', td_bridge_stone:'stampProps',
+  td_bridge_steel:'stampProps', td_pine_cluster:'stampProps', td_tree_cluster:'stampProps',
+  td_market_stall:'stampDetail', td_lumber_stack:'stampDetail', td_cart:'stampDetail',
+  td_well:'stampDetail', td_fountain:'stampDetail',
+  td_smoke_wisp:'stampOverlay'
 };
 function defaultBandFor(type){
   const key=String(type||'').replace(/^png:/,'');
@@ -206,7 +220,7 @@ const S = {
   // default has to be one too — with the bare id the very first click on the map
   // placed the legacy vector mountain no matter which stamp was picked, because
   // nothing in the UI had written S.stamp yet.
-  terrain:'grass', stamp:'png:mountain', style:'fantasy', customPalette:null, renderMode:'vivid', border:'none', mapScale:'continent',
+  terrain:'grass', stamp:'png:mountain', style:'fantasy', subtheme:null, cityMeta:null, customPalette:null, renderMode:'vivid', border:'none', mapScale:'continent',
   riverAutoFlow:false, showPrintFold:false,
   showGrid:false, showCompass:true, showTitle:false, aged:true,
   showScale:false, scaleWidth:1000, scaleUnit:'mi', scale:{width:1000,unit:'mi'},
@@ -499,10 +513,54 @@ const STYLES = {
   desert:{waterTop:'#7ab5c4', waterBot:'#4a8a9e', waterDeep:'#35707f', border:'#a87a3a', name:'Desert World'},
   forest:{waterTop:'#2e6b5a', waterBot:'#1a4a3d', waterDeep:'#0f332a', border:'#c9a86a', name:'Elven Forest'}
 };
+/* Measured palette from the top-down hand-inked city reference (mean sat ~0.23,
+   cool slate-indigo shadows vs warm ochre-parchment lit faces, NW->SE light/wind). */
+const CITY_TOPDOWN_PALETTE = {
+  ink: '#0c0d13', inkDeep: '#060810', inkWarm: '#27201c',
+  shadowDeep: '#161a24', shadowMid: '#242730', shadowSoft: '#30333c',
+  waterDeep: '#1b2134', waterMid: '#34415b', waterShallow: '#485367', waterFoam: '#515a68', waterBank: '#3f4b62',
+  cliffShadow: '#161a24', cliffMid: '#2a2e38', cliffRock: '#3c4047', cliffLight: '#494e59', cliffHi: '#635d63',
+  grassShadow: '#302c2a', grassMid: '#57594f', grassWarm: '#676052', grassLight: '#747155', grassHi: '#868167',
+  dirtShadow: '#322b2a', dirtMid: '#4a4846', dirtWarm: '#675d4c', dirtLight: '#786f60', dirtHi: '#888168',
+  woodShadow: '#3b3630', woodMid: '#58504f', woodWarm: '#746c55', woodLight: '#786e58', woodHi: '#827a64',
+  roofShadow: '#262120', roofSlateDark: '#36343d', roofMid: '#595049', roofWarm: '#5f5851', roofLight: '#8a8071', roofHi: '#9f988f',
+  fieldShadow: '#232429', fieldMid: '#414245', fieldWarm: '#5c5948', fieldLight: '#696767', fieldHi: '#7a7559',
+  orchardShadow: '#272f27', orchardMid: '#454d43', orchardWarm: '#655d4e', orchardLight: '#656d5d', orchardHi: '#756e5c',
+  pineShadow: '#181e27', pineMid: '#2c333a', pineLight: '#414a54',
+  smokeDark: '#4b4d4e', smokeMid: '#5f5a52', smokeLight: '#9f988f', smokeHi: '#aaa199',
+  // Subtle era accents (all restrained to harmonize with the base ink/slate look)
+  eras: {
+    frontier:     { roofA:'#595049', roofB:'#8a8071', roofAlt:'#5f5851', wall:'#746c55', wallLit:'#8a8071', road:'dirt',    trim:'#3b3630' },
+    medieval:     { roofA:'#4a4341', roofB:'#766b5d', roofAlt:'#36343d', wall:'#6a6258', wallLit:'#877d6d', road:'cobble',  trim:'#27201c' },
+    classical:    { roofA:'#744c3c', roofB:'#9c6c56', roofAlt:'#86604d', wall:'#8c8475', wallLit:'#aba191', road:'cobble',  trim:'#4a4037' },
+    renaissance:  { roofA:'#784d3f', roofB:'#9e6e58', roofAlt:'#4a4d57', wall:'#8b806e', wallLit:'#a99d8a', road:'cobble',  trim:'#3b322b' },
+    modern:       { roofA:'#3c3e45', roofB:'#5c5f68', roofAlt:'#6a453c', wall:'#6a5c53', wallLit:'#84766c', road:'asphalt', trim:'#262830' },
+    contemporary: { roofA:'#394352', roofB:'#667385', roofAlt:'#5a626b', wall:'#666c75', wallLit:'#8f97a3', road:'asphalt', trim:'#20252e' }
+  }
+};
+const SUBTHEMES = {
+  cityTopdown: {
+    id: 'cityTopdown',
+    name: 'City Top-Down',
+    waterTop: CITY_TOPDOWN_PALETTE.waterFoam,
+    waterBot: CITY_TOPDOWN_PALETTE.waterMid,
+    waterDeep: CITY_TOPDOWN_PALETTE.waterDeep,
+    border: CITY_TOPDOWN_PALETTE.smokeMid,
+    paper: CITY_TOPDOWN_PALETTE.shadowMid,
+    ink: CITY_TOPDOWN_PALETTE.ink,
+    vignette: 0.11,
+    fog: 0.10
+  }
+};
 function activeStyle(){
   const base = STYLES[S.style] || STYLES.fantasy;
-  if(!S.customPalette || typeof S.customPalette !== 'object') return base;
-  return Object.assign({}, base, S.customPalette);
+  const sub = (S.subtheme && SUBTHEMES[S.subtheme]) ? SUBTHEMES[S.subtheme] : null;
+  const merged = sub ? Object.assign({}, base, {
+    waterTop: sub.waterTop, waterBot: sub.waterBot, waterDeep: sub.waterDeep,
+    border: sub.border, subtheme: sub.id
+  }) : base;
+  if(!S.customPalette || typeof S.customPalette !== 'object') return merged;
+  return Object.assign({}, merged, S.customPalette);
 }
 
 const TERRAINS = {

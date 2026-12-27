@@ -5,7 +5,12 @@
 /* ---------- PNG sprite pack ---------- */
 const SPRITE_IDS = ['mountain','snowpeak','volcano','pine','tree','forest','castle','city','tower','bridge','ship','dragon','ruins','tent','lighthouse','windmill','anchor','compass',
   'village','town','hamlet','gate','walls','obelisk','hills','dunes','mesa','canyon','cliffs','glacier','swamp','oasis','mine','fields','shrine','stones','runestone','crater','fire','docks','whirlpool','seamonster','waterfall','fort','watchtower','campfire','banner','cemetery','mangrove','cactus','jungle','camp',
-  'regional_village','regional_farm','regional_crossroads','regional_docks','regional_landmark'];
+  'regional_village','regional_farm','regional_crossroads','regional_docks','regional_landmark',
+  'td_house_gable','td_house_thatch','td_house_lshape','td_sawmill','td_warehouse','td_barn','td_watchtower','td_villa_atrium',
+  'td_temple','td_fort_bastion','td_factory','td_station','td_skyscraper','td_suburb_house','td_market_stall','td_windmill',
+  'td_log_pile','td_lumber_stack','td_log_raft','td_crane','td_pier_dock','td_barge','td_boat','td_cart',
+  'td_bridge_wood','td_bridge_stone','td_bridge_steel',
+  'td_field_plowed','td_orchard','td_pine_cluster','td_tree_cluster','td_cliff_outcrop','td_boulder','td_well','td_fountain','td_smoke_wisp'];
 /* names, categories, and search tags. The tags exist because a name is a poor
    index: someone looking for something cold types "winter", not "Snow Peak".
    Lowercase single words, the words a person would actually type. The name is
@@ -33,7 +38,44 @@ const SPRITE_META = {
   regional_farm:{name:'Farmstead',cat:'Regional',tags:'farm barn fields fences crops local regional'},
   regional_crossroads:{name:'Crossroads',cat:'Regional',tags:'road junction signpost milestone cobbles local regional'},
   regional_docks:{name:'Enlarged Docks',cat:'Regional',tags:'docks pier boats warehouse crane harbour local regional'},
-  regional_landmark:{name:'Local Landmark',cat:'Regional',tags:'shrine obelisk waystone watchtower local regional'}
+  regional_landmark:{name:'Local Landmark',cat:'Regional',tags:'shrine obelisk waystone watchtower local regional'},
+  // Top-Down City procedural vector stamps (M2)
+  td_house_gable:{name:'Gable House',cat:'City Top-Down',tags:'city topdown roof house timber village cottage'},
+  td_house_thatch:{name:'Thatch Cottage',cat:'City Top-Down',tags:'city topdown roof straw house rural cottage'},
+  td_house_lshape:{name:'L-Shaped House',cat:'City Top-Down',tags:'city topdown manor inn house roof courtyard'},
+  td_sawmill:{name:'Sawmill',cat:'City Top-Down',tags:'city topdown mill lumber wood river industry frontier'},
+  td_warehouse:{name:'Warehouse',cat:'City Top-Down',tags:'city topdown storehouse harbour cargo dock roof'},
+  td_barn:{name:'Timber Barn',cat:'City Top-Down',tags:'city topdown farm barn roof rural wood'},
+  td_watchtower:{name:'Stone Watchtower',cat:'City Top-Down',tags:'city topdown tower fort lookout hill stone'},
+  td_villa_atrium:{name:'Atrium Villa',cat:'City Top-Down',tags:'city topdown villa classical courtyard roman pool'},
+  td_temple:{name:'Classical Temple',cat:'City Top-Down',tags:'city topdown temple civic monument podium columns'},
+  td_fort_bastion:{name:'Bastion Fort',cat:'City Top-Down',tags:'city topdown fort bastion wall citadel defense'},
+  td_factory:{name:'Industrial Factory',cat:'City Top-Down',tags:'city topdown factory modern sawtooth smokestack'},
+  td_station:{name:'Rail Station',cat:'City Top-Down',tags:'city topdown train station rail platform modern'},
+  td_skyscraper:{name:'High-Rise Tower',cat:'City Top-Down',tags:'city topdown skyscraper contemporary tower glass office'},
+  td_suburb_house:{name:'Suburban House',cat:'City Top-Down',tags:'city topdown suburb contemporary yard garage house'},
+  td_market_stall:{name:'Market Stalls',cat:'City Top-Down',tags:'city topdown market bazaar awning stalls plaza'},
+  td_windmill:{name:'Town Windmill',cat:'City Top-Down',tags:'city topdown windmill sails grain farm medieval'},
+  td_log_pile:{name:'Log Pile',cat:'City Top-Down',tags:'city topdown logs timber wood sawmill heap'},
+  td_lumber_stack:{name:'Lumber Stack',cat:'City Top-Down',tags:'city topdown lumber planks boards wood yard'},
+  td_log_raft:{name:'Log Raft',cat:'City Top-Down',tags:'city topdown raft river floating timber logs'},
+  td_crane:{name:'Timber Crane',cat:'City Top-Down',tags:'city topdown crane derrick dock harbour cargo'},
+  td_pier_dock:{name:'Wooden Pier',cat:'City Top-Down',tags:'city topdown pier dock jetty harbour river'},
+  td_barge:{name:'River Barge',cat:'City Top-Down',tags:'city topdown barge boat cargo river wake'},
+  td_boat:{name:'River Skiff',cat:'City Top-Down',tags:'city topdown boat skiff rowboat river water'},
+  td_cart:{name:'Freight Cart',cat:'City Top-Down',tags:'city topdown cart wagon road cargo transport'},
+  td_bridge_wood:{name:'Timber Bridge',cat:'City Top-Down',tags:'city topdown bridge wood river crossing trestle'},
+  td_bridge_stone:{name:'Stone Bridge',cat:'City Top-Down',tags:'city topdown bridge stone arch river crossing'},
+  td_bridge_steel:{name:'Steel Truss Bridge',cat:'City Top-Down',tags:'city topdown bridge steel modern rail river'},
+  td_field_plowed:{name:'Plowed Field',cat:'City Top-Down',tags:'city topdown field farm furrows fence crop'},
+  td_orchard:{name:'Orchard Grove',cat:'City Top-Down',tags:'city topdown orchard trees grid farm olive'},
+  td_pine_cluster:{name:'Pine Cluster',cat:'City Top-Down',tags:'city topdown pine conifer forest trees slope'},
+  td_tree_cluster:{name:'Tree Cluster',cat:'City Top-Down',tags:'city topdown tree canopy grove olive deciduous'},
+  td_cliff_outcrop:{name:'Cliff Outcrop',cat:'City Top-Down',tags:'city topdown cliff rock stepped bluff ridge'},
+  td_boulder:{name:'Boulder Cluster',cat:'City Top-Down',tags:'city topdown boulder rocks stone bank slope'},
+  td_well:{name:'Stone Well',cat:'City Top-Down',tags:'city topdown well plaza water village stone'},
+  td_fountain:{name:'Plaza Fountain',cat:'City Top-Down',tags:'city topdown fountain plaza water civic basin'},
+  td_smoke_wisp:{name:'Chimney Smoke',cat:'City Top-Down',tags:'city topdown smoke plume wind fx atmosphere'}
 };
 const spriteImages = {};
 const customSprites = {};   // id -> { id, name, cat, tags, dataUrl }
@@ -88,7 +130,12 @@ function spriteUrl(id, hi){
 // outline that makes a small stamp readable (measured: 8.5% of its pixels ended
 // up as a translucent rim, against 4.9% when the shrink is done offline with a
 // sharpen pass). tools/make_small_sprites.py bakes the 64 px files.
-const SMALL_MAX = 72;          // at or below this, the 64 px file is the sharp one
+const SMALL_MAX = 64;          // at or below this, the 64 px file is the sharp one
+function isVectorStamp(id){
+  if(typeof id !== 'string') return false;
+  const key = id.startsWith('png:') ? id.slice(4) : id;
+  return key.startsWith('regional_') || key.startsWith('td_');
+}
 const smallSprites = {};       // id -> Image, loaded on first small placement
 const smallWanted = {};        // id -> true once a request is in flight
 const hiWanted = {};           // id -> true once the 256 request is in flight
@@ -200,7 +247,7 @@ function loadSprites(why){
   // and the dashboard builds its thumbnails behind that event. Take the first
   // few at once so the panel is usable immediately, then let the rest arrive in
   // the background.
-  const ids=SPRITE_IDS.filter(id=>!id.startsWith('regional_'));
+  const ids=SPRITE_IDS.filter(id=>!isVectorStamp(id));
   const head=ids.splice(0,10);
   head.forEach(id=> loadOneSprite(id, ART_PACK!=='ai'));
   let k=0;
@@ -405,10 +452,14 @@ function drawRegionalStamp(g, key, size){
   g.restore();
 }
 
-function drawStamp(g,id,x,y,size,rot,flip){
+function drawStamp(g,id,x,y,size,rot,flip,meta){
   g.save(); g.translate(x,y); g.rotate((rot||0)*Math.PI/180); if(flip)g.scale(-1,1);
   if(typeof id==='string' && id.startsWith('regional_')){
     drawRegionalStamp(g, id, size);
+    g.restore(); return;
+  }
+  if(typeof id==='string' && id.startsWith('td_')){
+    if(typeof drawCityStamp==='function') drawCityStamp(g, id, size, meta);
     g.restore(); return;
   }
   if(typeof id==='string' && id.startsWith('png:')){
@@ -417,29 +468,41 @@ function drawStamp(g,id,x,y,size,rot,flip){
       drawRegionalStamp(g, key, size);
       g.restore(); return;
     }
+    if(key.startsWith('td_')){
+      if(typeof drawCityStamp==='function') drawCityStamp(g, key, size, meta);
+      g.restore(); return;
+    }
     // default stamp size is 80 px, so the threshold has to sit below that or the
     // big art is never requested. Above 64 px the 128 file starts to soften.
     // smallest available art that is still at least as big as the draw size
-    const img = (size > 64) ? hiResFor(key)
-              : (size <= SMALL_MAX ? smallFor(key) : spriteImages[key]);
+    const img = (size > SMALL_MAX) ? hiResFor(key) : smallFor(key);
     // Below the size of the art itself, bilinear blur costs more legibility than
     // the aliasing it hides. Measured on the 64 px file drawn at 24 px: smooth
     // 10.1% of pixels become a translucent rim, crisp 1.7%. The threshold is the
     // size of the smallest baked file, so above it we are scaling up and the
     // smoothing helps.
     const prevSmooth = g.imageSmoothingEnabled;
+    const prevQuality = ('imageSmoothingQuality' in g) ? g.imageSmoothingQuality : undefined;
     const usingSmallArt = (size <= SMALL_MAX);
-    if(usingSmallArt) g.imageSmoothingEnabled = false;
+    if(usingSmallArt) {
+      g.imageSmoothingEnabled = false;
+    } else if('imageSmoothingQuality' in g) {
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = 'high';
+    }
 
     if(img){
       g.shadowColor='rgba(0,0,0,.35)'; g.shadowBlur=4; g.shadowOffsetY=2;
       g.drawImage(img,-size/2,-size/2,size,size);
       g.imageSmoothingEnabled = prevSmooth;
+      if(prevQuality !== undefined) g.imageSmoothingQuality = prevQuality;
       g.restore(); return;
     }
     /* Never fall back to legacy procedural vector placers for PNG stamps:
        if the watercolour bitmap is still loading or unavailable, skip drawing
        this frame and repaint cleanly when the sprite image arrives. */
+    g.imageSmoothingEnabled = prevSmooth;
+    if(prevQuality !== undefined) g.imageSmoothingQuality = prevQuality;
     g.restore();
     return;
   }

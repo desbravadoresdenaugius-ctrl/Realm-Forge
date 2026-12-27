@@ -26,8 +26,9 @@ function check(label, ok, detail = '') {
   else { fail++; console.log(`FAIL  ${label}${detail ? ' — ' + detail : ''}`); }
 }
 
+// Keep real WebGL1 on SwiftShader while preventing Chromium from routing 2D Canvas through software ANGLE.
 const browser = await chromium.launch({
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist']
+  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--disable-accelerated-2d-canvas']
 });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
@@ -45,7 +46,9 @@ await page.addInitScript(() => {
 
 await page.goto(URL + '?lang=en', { waitUntil: 'load', timeout: 60000 });
 await page.waitForTimeout(500);
-await page.click('#styleCards .card:first-child');
+// Initial random-world bake + SwiftShader WebGL compile exceeds Playwright's 30s default
+// (~8.4s on card click + ~40.3s on #view3dBtn measured on unmodified baseline phase3).
+await page.click('#styleCards .card:first-child', { timeout: 60000 });
 await page.waitForTimeout(900);
 
 // ============================================================================
@@ -56,7 +59,7 @@ const view3dExists = (await view3dBtn.count()) > 0 && await view3dBtn.isVisible(
 check('F3a: "View in 3D" button (#view3dBtn) exists and is visible', view3dExists);
 
 if (view3dExists) {
-  await view3dBtn.click();
+  await view3dBtn.click({ timeout: 60000 });
   await page.waitForTimeout(600);
 
   const modal3dInfo = await page.evaluate(() => {
@@ -204,7 +207,7 @@ check('F3b: Close-scale regional stamps registered in SPRITE_IDS',
 // ============================================================================
 await page.goto(URL + '?lang=pt', { waitUntil: 'load', timeout: 60000 });
 await page.waitForTimeout(500);
-await page.click('#styleCards .card:first-child');
+await page.click('#styleCards .card:first-child', { timeout: 60000 });
 await page.waitForTimeout(700);
 
 const ptInfo = await page.evaluate(() => {

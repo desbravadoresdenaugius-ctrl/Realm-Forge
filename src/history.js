@@ -8,21 +8,66 @@
 // frame edits. Track a monotonic version per pixel buffer and cache its PNG URL
 // by version so non-pixel actions push & undo/redo in <2 ms synchronously.
 var _pixVer = { land: 1, terrain: 1, light: 1, shade: 1 };
+var _pixSeq = { land: 1, terrain: 1, light: 1, shade: 1 };
+var _landMaskAppliedVer = 1;
 var _pixCache = { land: new Map(), terrain: new Map(), light: new Map(), shade: new Map() };
 var _pixStats = { encodes: 0, hits: 0, fastRestores: 0, pixelRestores: 0 };
 var _restoreSeq = 0;
+var _lastHeightSrc = null;
+var _lastHeightRev = -1;
+var _lastHeightSnap = null;
+
+function _heightSnapshot(){
+  if(typeof LW_WORLD === 'undefined' || !LW_WORLD) return null;
+  const h = LW_WORLD.height;
+  if(!h || !h.length){
+    _lastHeightSrc = null; _lastHeightRev = -1; _lastHeightSnap = null;
+    return { height: null, heightW: 0, heightH: 0, seaLevel: LW_WORLD.seaLevel };
+  }
+  const rev = (typeof h.__rfRev === 'number') ? h.__rfRev : 0;
+  const hw = LW_WORLD.heightW || 0;
+  const hh = LW_WORLD.heightH || 0;
+  const sea = LW_WORLD.seaLevel;
+  if(_lastHeightSnap && _lastHeightSrc === h && _lastHeightRev === rev &&
+     _lastHeightSnap.heightW === hw && _lastHeightSnap.heightH === hh &&
+     _lastHeightSnap.seaLevel === sea){
+    return _lastHeightSnap;
+  }
+  const copy = new Float32Array(h);
+  _lastHeightSrc = h;
+  _lastHeightRev = rev;
+  _lastHeightSnap = { height: copy, heightW: hw, heightH: hh, seaLevel: sea };
+  return _lastHeightSnap;
+}
 
 function markPixelsDirty(which){
   if(!_pixVer) return;
   if(!which || which === 'all'){
-    _pixVer.land++; _pixVer.terrain++; _pixVer.light++; _pixVer.shade++;
+    _pixVer.land = ++_pixSeq.land;
+    _pixVer.terrain = ++_pixSeq.terrain;
+    _pixVer.light = ++_pixSeq.light;
+    _pixVer.shade = ++_pixSeq.shade;
+    _landMaskAppliedVer++;
+    if(typeof invalidateRelief === 'function') invalidateRelief();
     return;
   }
   if(Array.isArray(which)){
-    which.forEach(k => { if(_pixVer[k] !== undefined) _pixVer[k]++; });
+    let landDirty = false;
+    which.forEach(k => {
+      if(_pixVer[k] !== undefined) _pixVer[k] = ++_pixSeq[k];
+      if(k === 'land') landDirty = true;
+    });
+    if(landDirty){
+      _landMaskAppliedVer++;
+      if(typeof invalidateRelief === 'function') invalidateRelief(true);
+    }
     return;
   }
-  if(_pixVer[which] !== undefined) _pixVer[which]++;
+  if(_pixVer[which] !== undefined) _pixVer[which] = ++_pixSeq[which];
+  if(which === 'land'){
+    _landMaskAppliedVer++;
+    if(typeof invalidateRelief === 'function') invalidateRelief(true);
+  }
 }
 function _pixelUrl(key, cv){
   if(!cv) return null;
@@ -50,14 +95,17 @@ function historyStats(){
     hits: _pixStats.hits,
     fastRestores: _pixStats.fastRestores,
     pixelRestores: _pixStats.pixelRestores,
-    ver: { ..._pixVer }
+    ver: { ..._pixVer },
+    seq: { ..._pixSeq }
   };
 }
 function _statePayload(){
   return {
     objects: S.objects, texts: S.texts, paths: S.paths, lines: S.lines, shapes: S.shapes,
     lore: S.lore || [], routes: S.routes || [],
-    style: S.style, renderMode: S.renderMode || 'vivid',
+    style: S.style, subtheme: S.subtheme || null,
+    cityMeta: S.cityMeta ? Object.assign({}, S.cityMeta) : null,
+    renderMode: S.renderMode || 'vivid',
     customPalette: S.customPalette ? Object.assign({}, S.customPalette) : null,
     // The colour in the hand. It was never saved: reopening a map put the brush
     // back on grass even if you had been painting lava. With a custom colour it
@@ -100,6 +148,7 @@ function _historyEntry(){
       light: _pixelUrl('light', lightC),
       shade: _pixelUrl('shade', shadeC)
     },
+    worldHeight: _heightSnapshot(),
     state: JSON.parse(JSON.stringify(_statePayload()))
   };
 }
@@ -138,6 +187,7 @@ function pushHistoryReplace(){
   pushHistory();
 }
 function restore(snap){
+  if(typeof cancelScheduledRender === 'function') cancelScheduledRender();
   const isHist = !!(snap && typeof snap === 'object' && snap.__rfHist);
   const d = isHist ? JSON.parse(JSON.stringify(snap.state)) : JSON.parse(snap);
   const pix = isHist ? snap.pixels : { land: d.land, terrain: d.terrain, light: d.light, shade: d.shade };
@@ -150,10 +200,18 @@ function restore(snap){
 
   let pending = 0;
   let landChanged = false;
+  const repaintWaterAndShelf = () => {
+    if(typeof paintWater === 'function') paintWater();
+    if(typeof paintShelf === 'function') paintShelf();
+  };
   const onLayerDone = () => {
     pending--;
     if(pending <= 0 && seq === _restoreSeq){
-      if(landChanged){ landDataCache = null; refreshLandCache(); }
+      if(landChanged){
+        landDataCache = null;
+        refreshLandCache();
+        repaintWaterAndShelf();
+      }
       render();
     }
   };
@@ -163,12 +221,16 @@ function restore(snap){
       _pixVer[key] = snap.ver[key];
       if(url) _pixCache[key].set(_pixVer[key], url);
     } else {
-      _pixVer[key]++;
+      _pixVer[key] = ++_pixSeq[key];
       if(url) _pixCache[key].set(_pixVer[key], url);
     }
     if(!url){
       targetCtx.clearRect(0, 0, W, H);
-      if(isLandLayer) landChanged = true;
+      if(isLandLayer){
+        landChanged = true;
+        _landMaskAppliedVer++;
+        if(typeof invalidateRelief === 'function') invalidateRelief(true);
+      }
       return;
     }
     pending++;
@@ -178,6 +240,10 @@ function restore(snap){
       if(seq !== _restoreSeq) return;
       targetCtx.clearRect(0, 0, W, H);
       targetCtx.drawImage(im, 0, 0);
+      if(isLandLayer){
+        _landMaskAppliedVer++;
+        if(typeof invalidateRelief === 'function') invalidateRelief(true);
+      }
       onLayerDone();
     };
     im.onerror = () => { if(seq === _restoreSeq) onLayerDone(); };
@@ -189,7 +255,40 @@ function restore(snap){
   if(needLight) loadLayer('light', lightCtx, pix.light, false);
   if(needShade) loadLayer('shade', shadeCtx, pix.shade, false);
 
+  if(isHist && snap.worldHeight && typeof LW_WORLD !== 'undefined' && LW_WORLD){
+    const wh = snap.worldHeight;
+    const hChanged = (wh !== _lastHeightSnap) ||
+      (wh.height && LW_WORLD.height !== _lastHeightSrc) ||
+      (!!wh.height !== !!(LW_WORLD.height && LW_WORLD.height.length)) ||
+      (wh.heightW !== (LW_WORLD.heightW || 0)) ||
+      (wh.heightH !== (LW_WORLD.heightH || 0)) ||
+      (wh.seaLevel !== undefined && wh.seaLevel !== LW_WORLD.seaLevel);
+    if(hChanged){
+      if(wh.height && wh.height.length){
+        LW_WORLD.height = new Float32Array(wh.height);
+        LW_WORLD.heightW = wh.heightW;
+        LW_WORLD.heightH = wh.heightH;
+        if(wh.seaLevel !== undefined) LW_WORLD.seaLevel = wh.seaLevel;
+        _lastHeightSrc = LW_WORLD.height;
+        _lastHeightRev = 0;
+        _lastHeightSnap = wh;
+      } else {
+        LW_WORLD.height = null;
+        LW_WORLD.heightW = 0;
+        LW_WORLD.heightH = 0;
+        if(wh.seaLevel !== undefined) LW_WORLD.seaLevel = wh.seaLevel;
+        _lastHeightSrc = null; _lastHeightRev = -1; _lastHeightSnap = null;
+      }
+      if(typeof invalidateRelief === 'function') invalidateRelief();
+    }
+  }
+
+  const prevStyle = S.style;
+  const prevSubtheme = S.subtheme || null;
+  const prevPaletteKey = S.customPalette ? JSON.stringify(S.customPalette) : '';
   S.objects = d.objects; S.texts = d.texts; S.paths = d.paths; S.lines = d.lines || []; S.shapes = d.shapes || []; S.style = d.style;
+  S.subtheme = (typeof d.subtheme === 'string' && typeof SUBTHEMES !== 'undefined' && SUBTHEMES[d.subtheme]) ? d.subtheme : null;
+  S.cityMeta = (d.cityMeta && typeof d.cityMeta === 'object') ? Object.assign({}, d.cityMeta) : null;
   S.lore = Array.isArray(d.lore) ? d.lore : [];
   S.routes = Array.isArray(d.routes) ? d.routes : [];
   S.renderMode = (typeof d.renderMode === 'string' && typeof RENDER_MODES !== 'undefined' && RENDER_MODES[d.renderMode]) ? d.renderMode : 'vivid';
@@ -198,6 +297,8 @@ function restore(snap){
   if(S.selectedLore && !S.lore.some(e => e.id === S.selectedLore)) S.selectedLore = S.lore[0] ? S.lore[0].id : null;
   if(typeof buildLorePanel === 'function') buildLorePanel();
   S.customPalette = (d.customPalette && typeof d.customPalette === 'object') ? Object.assign({}, d.customPalette) : null;
+  const nextPaletteKey = S.customPalette ? JSON.stringify(S.customPalette) : '';
+  const waterStyleChanged = prevStyle !== S.style || prevSubtheme !== S.subtheme || prevPaletteKey !== nextPaletteKey;
   if(Array.isArray(d.customSprites) && d.customSprites.length && typeof registerCustomSprite === 'function'){
     Promise.all(d.customSprites.map(cs => registerCustomSprite(cs))).then(() => {
       if(typeof buildSpriteCatSelect === 'function') buildSpriteCatSelect(true);
@@ -258,11 +359,22 @@ function restore(snap){
   if(typeof syncFrameUI === 'function') syncFrameUI();
   if(typeof syncSelectionUI === 'function') syncSelectionUI();
   if(typeof d.activeLayer === 'number') S.activeLayer = Math.min(d.activeLayer, S.layers.length - 1);
-  document.getElementById('styleSelect').value = d.style; paintWater(); buildLayers();
+  document.getElementById('styleSelect').value = d.style;
+  const subEl = document.getElementById('subthemeSelect');
+  if(subEl) subEl.value = S.subtheme || '';
+  const waterNeedsPaint = waterStyleChanged || !waterC || waterC.width !== W || waterC.height !== H ||
+    (typeof waterCtx !== 'undefined' && waterCtx && waterCtx.getImageData(0, 0, 1, 1).data[3] === 0);
+  if(waterNeedsPaint && pending === 0 && !landChanged) repaintWaterAndShelf();
+  else if(waterNeedsPaint && pending > 0) landChanged = true;
+  buildLayers();
   if(typeof buildObjectList === 'function') buildObjectList();
   if(pending === 0){
     _pixStats.fastRestores++;
-    if(landChanged){ landDataCache = null; refreshLandCache(); }
+    if(landChanged){
+      landDataCache = null;
+      refreshLandCache();
+      repaintWaterAndShelf();
+    }
     render();
   } else {
     _pixStats.pixelRestores++;

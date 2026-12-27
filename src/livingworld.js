@@ -2141,10 +2141,11 @@ function lwToEditor(viewOverride){
   // World draws from the same catalogue into the same S.objects, so a ship
   // generated here can be selected and deleted exactly like a hand-placed one.
   {
+    const shipPr = mulberry32(((cfg.seed||42) ^ 0x9e3779b9) >>> 0);
     const ships=[];
-    const want=3+Math.floor(Math.random()*3);
+    const want=3+Math.floor(shipPr()*3);
     for(let i=0;i<GN && ships.length<want;i++){
-      const cell=Math.floor(Math.random()*GN);
+      const cell=Math.floor(shipPr()*GN);
       if(LW.height[cell]>LW.seaLevel) continue;             // must be water
       const sd=LW.seaDist[cell];
       if(sd<3 || sd>40) continue;                            // at sea, not in a puddle
@@ -2159,8 +2160,8 @@ function lwToEditor(viewOverride){
        first one. The object-id suite missed it because it builds its stamps
        with newObj by hand and never runs the generator. */
     for(const s of ships) S.objects.push(newObj({
-      type:'png:ship', x:s.x/GW*W, y:s.y/GH*H, size:Math.max(32, Math.round((48+Math.random()*16)*sm)),
-      rot:(Math.random()-.5)*20, flip:Math.random()<.5, band: defaultBandFor('ship')
+      type:'png:ship', x:s.x/GW*W, y:s.y/GH*H, size:Math.max(32, Math.round((48+shipPr()*16)*sm)),
+      rot:(shipPr()-.5)*20, flip:shipPr()<.5, band: defaultBandFor('ship')
     }));
   }
   // North-to-South Y-sorting so overlapping relief ranges and forest canopies read with real 3D depth
@@ -2169,6 +2170,7 @@ function lwToEditor(viewOverride){
   // Roads from the simulation. They arrive as grid-cell paths and are drawn with
   // the same three classes as the hand-drawn Road tool, so a highway generated
   // here looks exactly like one drawn by hand.
+  const roadPr = mulberry32(((cfg.seed||42) ^ 0x85ebca6b) >>> 0);
   const roadPaths = (LW.roads||[]).map(rd=>{
     const pts=[];
     for(let i=0;i<rd.points.length;i++){
@@ -2181,7 +2183,7 @@ function lwToEditor(viewOverride){
       pts.push([x/GW*W,y/GH*H]);
     }
     const cls = ROAD_CLASSES[rd.roadClass||'road'];
-    return {points:pts, kind:'road', roadClass:rd.roadClass||'road', seed:Math.random()*6.28,
+    return {points:pts, kind:'road', roadClass:rd.roadClass||'road', seed:roadPr()*6.28,
       wobble:cls.wobble, color:cls.color, width:cls.width, dash:cls.dash};
   });
 
