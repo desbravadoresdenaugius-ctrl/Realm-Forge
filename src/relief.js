@@ -26,7 +26,21 @@
    once. render() then draws from the cache, which is one drawImage.
 */
 
-let reliefCanvas = null, reliefKey = null, reliefSerial = 0;
+let reliefCanvas = null, reliefKey = null, reliefSerial = 0, reliefRev = 0;
+let reliefBufCanvas = null, reliefBufKey = null;
+
+/* Explicitly invalidate cached relief shading.
+   Contract: any code that mutates LW_WORLD.height in-place (e.g. flattening a
+   plateau or carving a river valley) MUST call invalidateRelief() or assign a
+   fresh Float32Array. Pass maskOnly=true when only landMask changed so the
+   clipped reliefBufCanvas rebuilds without recomputing slopes. */
+function invalidateRelief(maskOnly){
+  if (!maskOnly) {
+    reliefRev++;
+    reliefKey = null;
+  }
+  reliefBufKey = null;
+}
 
 /* Height field -> a shading canvas at map size, cached.
    Grey 128 is flat ground, so the canvas can be drawn with `multiply`: it
@@ -37,8 +51,9 @@ function reliefFor(world){
   if (!world || !world.height || !world.heightW) return null;
   const w = world.heightW, h = world.heightH, field = world.height;
   if (!field.__rfId) field.__rfId = ++reliefSerial;
-  const key = world.heightW + 'x' + world.heightH + ':' + field.__rfId +
-              ':' + world.seaLevel + ':' + W + 'x' + H + ':' + RELIEF_STRENGTH + ':' + RELIEF_SHADOW;
+  const fieldRev = field.__rfRev | 0;
+  const key = world.heightW + 'x' + world.heightH + ':' + field.__rfId + ':r' + fieldRev + ':g' + reliefRev +
+              ':' + world.seaLevel + ':' + W + 'x' + H + ':' + RELIEF_STRENGTH + ':' + RELIEF_SHADOW + ':' + RELIEF_CONTRAST;
   if (reliefKey === key && reliefCanvas) return reliefCanvas;
 
   // Shading is computed on a grid at most RELIEF_MAX wide and then drawn scaled.
@@ -114,7 +129,7 @@ function reliefFor(world){
     }
   }
   g.putImageData(img, 0, 0);
-  reliefCanvas = c; reliefKey = key;
+  reliefCanvas = c; reliefKey = key; reliefBufKey = null;
   return c;
 }
 
@@ -122,10 +137,16 @@ function reliefFor(world){
    `tmpLand` holds the raw shading (neutral 128, amplitude ~6 levels after the
    smoothing). This maps it to a multiply mask whose neutral value is
    RELIEF_BASE*255, so a flat pixel returns the terrain unchanged and only the
-   slopes move it. Returns a canvas the same size, drawn into the scratch buffer
-   the caller already owns. */
-function reliefBuffer(src, ctx2){
-  const c = makeCanvas(W, H), g = c.getContext('2d', READ_FAST);
+   slopes move it. Reuses a cached canvas so render() stays allocation-free. */
+function reliefBuffer(src, ctx2, cacheKey){
+  if (cacheKey && reliefBufKey === cacheKey && reliefBufCanvas && reliefBufCanvas.width === W && reliefBufCanvas.height === H) {
+    return reliefBufCanvas;
+  }
+  if (!reliefBufCanvas || reliefBufCanvas.width !== W || reliefBufCanvas.height !== H) {
+    reliefBufCanvas = makeCanvas(W, H);
+  }
+  const c = reliefBufCanvas, g = c.getContext('2d', READ_FAST);
+  g.clearRect(0, 0, W, H);
   g.drawImage(src, 0, 0, W, H);
   const img = g.getImageData(0, 0, W, H), d = img.data;
   const base = RELIEF_BASE, gain = RELIEF_GAIN;
@@ -153,6 +174,7 @@ function reliefBuffer(src, ctx2){
     d[i] = d[i+1] = d[i+2] = m;
   }
   g.putImageData(img, 0, 0);
+  reliefBufKey = cacheKey || null;
   return c;
 }
 
@@ -160,6 +182,17 @@ function reliefBuffer(src, ctx2){
 function drawRelief(g){
   const src = reliefFor(LW_WORLD);
   if (!src) return;
+  const landVer = (typeof _landMaskAppliedVer !== 'undefined') ? _landMaskAppliedVer
+                : ((typeof _pixVer !== 'undefined' && _pixVer) ? _pixVer.land : 0);
+  const bufKey = reliefKey + '|L' + landVer + '|B' + RELIEF_BASE + '|G' + RELIEF_GAIN + '|RL' + RELIEF_LIGHT;
+  if (reliefBufKey === bufKey && reliefBufCanvas && reliefBufCanvas.width === W && reliefBufCanvas.height === H) {
+    g.save();
+    g.globalCompositeOperation = 'multiply';
+    g.globalAlpha = 1;
+    g.drawImage(reliefBufCanvas, 0, 0);
+    g.restore();
+    return;
+  }
   tmpCtx.clearRect(0, 0, W, H);
   tmpCtx.globalCompositeOperation = 'source-over';
   // Smoothing on the way up. The shading grid is 640x400 and the map is 1600x1000,
@@ -197,8 +230,8 @@ function drawRelief(g){
   //
   // The centred pass is a multiply against a mask that is RELIEF_BASE at the
   // neutral line: mask = 255 * BASE * (relief / 128)^gamma would need per-pixel
-  // maths, so the buffer is re-normalised once, here, in a scratch canvas.
-  const buf = reliefBuffer(tmpLand, tmpCtx);
+  // maths, so the buffer is re-normalised once, here, in a cached canvas.
+  const buf = reliefBuffer(tmpLand, tmpCtx, bufKey);
   g.save();
   g.globalCompositeOperation = 'multiply';
   g.globalAlpha = 1;

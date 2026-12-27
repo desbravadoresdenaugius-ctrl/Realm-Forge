@@ -3,6 +3,8 @@
   "00-core",
   "fonts",
   "sprites",
+  "citystamps",
+  "citygen",
   "terrain",
   "land",
   "render",
@@ -21,6 +23,7 @@
   "world",
   "livingworld",
   "responsive",
+  "explorer3d-meshes",
   "explorer3d",
   "regional"
 ]

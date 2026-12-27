@@ -775,7 +775,7 @@ canvas.addEventListener('pointermove', e=>{
         moved = true;
       }
     }
-    render();
+    scheduleRender();
     return;
   }
   // A pending marquee: past a 6 px dead zone it becomes one; on release it
@@ -784,7 +784,7 @@ canvas.addEventListener('pointermove', e=>{
     const m = S.marquee;
     m.x1 = p.x; m.y1 = p.y;
     if(!m.active && (Math.abs(m.x1-m.x0) > 6 || Math.abs(m.y1-m.y0) > 6)) m.active = true;
-    if(m.active){ render(); return; }
+    if(m.active){ scheduleRender(); return; }
     return;
   }
   if(dragCompass){
@@ -794,10 +794,10 @@ canvas.addEventListener('pointermove', e=>{
     // short of the edge by a whole `need` instead of reaching it.
     const d = S._compassDrag || {dx:0,dy:0};
     S.compass = Object.assign(compassState(), { x: (p.x + d.dx) / W, y: (p.y + d.dy) / H });
-    moved = true; render(); return;
+    moved = true; scheduleRender(); return;
   }
-  if(dragObj>=0){ const o=S.objects[dragObj]; o.x=p.x; o.y=p.y; moved=true; render(); return; }
-  if(dragText>=0){ const t=S.texts[dragText]; t.x=p.x; t.y=p.y; moved=true; render(); return; }
+  if(dragObj>=0){ const o=S.objects[dragObj]; o.x=p.x; o.y=p.y; moved=true; scheduleRender(); return; }
+  if(dragText>=0){ const t=S.texts[dragText]; t.x=p.x; t.y=p.y; moved=true; scheduleRender(); return; }
   /* Place: many. Stamping never set S.drawing (a stamp is placed at pointerdown
      and that is the whole gesture), so this branch has to come BEFORE the
      `if(!S.drawing) return;` guard — otherwise a drag lays exactly one stamp,
@@ -815,7 +815,7 @@ canvas.addEventListener('pointermove', e=>{
         flip:false, band,
       }));
       pushHistoryReplace();     // one step for the whole run; see history.js
-      moved = true; render();
+      moved = true; scheduleRender();
     }
     return;
   }
@@ -840,7 +840,7 @@ canvas.addEventListener('pointermove', e=>{
     }
     return;
   }
-  if(S.currentLine){ S.currentLine.points[1]=[p.x,p.y]; render(); return; }
+  if(S.currentLine){ S.currentLine.points[1]=[p.x,p.y]; scheduleRender(); return; }
   if(S.currentShape){
     const pts=S.currentShape.points;
     // collect corners as you drag: add a point when you have moved far enough
@@ -848,9 +848,9 @@ canvas.addEventListener('pointermove', e=>{
     if(Math.hypot(p.x-last[0],p.y-last[1])>55 && pts.length<40) pts.push([p.x,p.y]);
     // preview: shape with a translucent leading edge to the cursor
     S.currentShape.__lead=[p.x,p.y];
-    render(); return;
+    scheduleRender(); return;
   }
-  if(S.currentPath){ S.currentPath.points.push([p.x,p.y]); render(); return; }
+  if(S.currentPath){ S.currentPath.points.push([p.x,p.y]); scheduleRender(); return; }
   if(S.lastPt){
     const dx=p.x-S.lastPt.x, dy=p.y-S.lastPt.y, dist=Math.hypot(dx,dy);
     // Sampling the stroke at a fixed interval lays down a ribbon of even width.
@@ -875,9 +875,33 @@ canvas.addEventListener('pointermove', e=>{
       for(let i=1;i<=steps;i++) applyBrush({x:S.lastPt.x+dx*i/steps, y:S.lastPt.y+dy*i/steps});
     }
   } else applyBrush(p);
-  S.lastPt=p; render();
+  S.lastPt=p; scheduleRender();
 });
+let _renderRaf = 0;
+function scheduleRender(){
+  if(_renderRaf) return;
+  _renderRaf = requestAnimationFrame(()=>{
+    _renderRaf = 0;
+    render();
+  });
+}
+function cancelScheduledRender(){
+  if(_renderRaf){
+    cancelAnimationFrame(_renderRaf);
+    _renderRaf = 0;
+  }
+}
+function flushScheduledRender(){
+  if(_renderRaf){
+    cancelAnimationFrame(_renderRaf);
+    _renderRaf = 0;
+    render();
+  }
+}
 function endPointer(e){
+  const willRender = !S.panStart && !dragGizmo && (S.marquee || S.currentShape || S.currentLine);
+  if(willRender) cancelScheduledRender();
+  else flushScheduledRender();
   if(e && e.pointerId != null){ livePointers.delete(e.pointerId); touchPos.delete(e.pointerId); }
   if(pinchStart && liveTouchCount() < 2){ pinchStart = null; }
   // The pointer that started a touch gesture is not always the one that moves:
@@ -949,6 +973,7 @@ function endPointer(e){
   dragObj=-1; dragText=-1; moved=false; dragCompass=false;
 }
 canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
 canvas.addEventListener('pointerleave', e=>{
   document.getElementById('brushCursor').style.display='none';
   S._hoverPt = null; S._hoverGizmo = null;

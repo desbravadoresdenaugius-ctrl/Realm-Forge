@@ -437,7 +437,21 @@ function syncLandOpts(){
   if(lo) lo.style.display=(S.tool==='light'||S.tool==='lightErase')?'block':'none';
 }
 document.getElementById('fontSize').addEventListener('input',e=>document.getElementById('fontSizeVal').textContent=e.target.value);
-document.getElementById('styleSelect').addEventListener('change',e=>{S.style=e.target.value;S.customPalette=null;paintWater();if(typeof paintShelf==='function')paintShelf();render();pushHistory()});
+document.getElementById('styleSelect').addEventListener('change',e=>{S.style=e.target.value;S.customPalette=null;paintWater();if(typeof paintShelf==='function')paintShelf();if(typeof buildSpriteGrid==='function')buildSpriteGrid();render();pushHistory()});
+const _subSel = document.getElementById('subthemeSelect');
+if(_subSel){
+  _subSel.value = S.subtheme || '';
+  _subSel.addEventListener('change', e=>{
+    const v = e.target.value;
+    S.subtheme = (v && typeof SUBTHEMES !== 'undefined' && SUBTHEMES[v]) ? v : null;
+    S.customPalette = null;
+    paintWater();
+    if(typeof paintShelf==='function') paintShelf();
+    if(typeof buildSpriteGrid==='function') buildSpriteGrid();
+    render();
+    pushHistory();
+  });
+}
 // E4b — frame style is a named model, not a line weight. The old select had three
 // values that only changed the stroke; these four change the margin, the paper,
 // the rules and the corners together. `S.border` is kept in step because the
@@ -863,6 +877,8 @@ function exportImage(type, size){
   const outH = Math.round(size * H / W);
   if(size*outH > 64e6){ toast(t('toast.k.export_size_too_large')); return; }
   const out=makeCanvas(size,outH), g=out.getContext('2d');
+  g.imageSmoothingEnabled = true;
+  if('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'high';
   render(g,size,outH);
   const filename=(document.getElementById('mapName').value||'realm-map').replace(/\s+/g,'-').toLowerCase()+'-'+size+'px.'+(type==='jpeg'?'jpg':'png');
   downloadCanvas(out, filename, 'image/'+type, .92);
@@ -1068,6 +1084,9 @@ function extractExternalMapLand(opts){
   }
   landCtx.clearRect(0, 0, W, H);
   landCtx.putImageData(out, 0, 0);
+  landDataCache = null;
+  if(typeof refreshLandCache === 'function') refreshLandCache();
+  if(typeof markPixelsDirty === 'function') markPixelsDirty('land');
   terrainCtx.clearRect(0, 0, W, H);
   terrainCtx.save();
   terrainCtx.fillStyle = (typeof TERRAINS !== 'undefined' && TERRAINS.grass ? TERRAINS.grass.base : '#b3b473');
@@ -1075,7 +1094,9 @@ function extractExternalMapLand(opts){
   terrainCtx.globalCompositeOperation = 'destination-in';
   terrainCtx.drawImage(landCtx.canvas, 0, 0);
   terrainCtx.restore();
+  if(typeof markPixelsDirty === 'function') markPixelsDirty('terrain');
   if(typeof paintWater === 'function') paintWater();
+  if(typeof paintShelf === 'function') paintShelf();
   render();
   pushHistory();
   toast(t('toast.k.extmap_extracted'));
@@ -1729,6 +1750,7 @@ function buildSpriteCatSelect(force){
     sj.addEventListener('change', e => { S.stampJitter = e.target.checked ? 7 : 0; });
   }
 }
+const _vecThumbCache = {};
 function buildSpriteGrid(){
   const el=document.getElementById('spriteGrid'); if(!el) return; el.innerHTML='';
   buildSpriteCatSelect();
@@ -1737,9 +1759,11 @@ function buildSpriteGrid(){
   const ids=[...SPRITE_IDS, ...Object.keys(spriteImages).filter(k=>!SPRITE_IDS.includes(k))];
   let shown=0;
   ids.forEach(id=>{
-    const img=spriteImages[id];
-    const isMissing = !img && spriteSource[id]==='missing';
-    if(!img && !isMissing) return;
+    const isVec = (typeof isVectorStamp === 'function') ? isVectorStamp(id) : (typeof id === 'string' && (id.startsWith('regional_') || id.startsWith('td_')));
+    const img = spriteImages[id];
+    const isMissing = !isVec && !img && spriteSource[id]==='missing';
+    if(!img && !isMissing && !isVec) return;
+    if(isVec && !spriteSource[id]) spriteSource[id] = 'vector';
     const meta=SPRITE_META[id]||{name:id.charAt(0).toUpperCase()+id.slice(1),cat:'Custom'};
     if(cat!=='All'&&meta.cat!==cat) return;
     // tags go last, in the same lowercase haystack: a name or category match
@@ -1759,8 +1783,20 @@ function buildSpriteGrid(){
     d.setAttribute('aria-selected',('png:'+id)===S.stamp ? 'true' : 'false');
     d.setAttribute('aria-label', meta.name + ' stamp, ' + meta.cat + ' category, id ' + 'png:'+id);
     const im=document.createElement('img');
-    if(img){
+    if(img && !isVec){
       im.src=img.src;
+    } else if(isVec){
+      const cityEra = (S.cityMeta && S.cityMeta.era) || 'frontier';
+      const thumbKey = (S.style || 'fantasy') + '|' + (S.subtheme || '') + '|' + cityEra + '|' + id;
+      if(!_vecThumbCache[thumbKey]){
+        const tc=document.createElement('canvas'); tc.width=96; tc.height=96;
+        const tg=tc.getContext('2d');
+        tg.imageSmoothingEnabled=true;
+        if('imageSmoothingQuality' in tg) tg.imageSmoothingQuality='high';
+        if(typeof drawStamp==='function') drawStamp(tg, id, 48, 48, 72, 0, false, id.startsWith('td_') ? { era: cityEra } : undefined);
+        _vecThumbCache[thumbKey]=tc.toDataURL('image/png');
+      }
+      im.src=_vecThumbCache[thumbKey];
     } else {
       const tc=document.createElement('canvas'); tc.width=48; tc.height=48;
       if(typeof drawStamp==='function') drawStamp(tc.getContext('2d'), id, 24, 24, 34, 0, false);

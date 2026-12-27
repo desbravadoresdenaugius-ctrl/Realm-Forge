@@ -17,8 +17,10 @@ function drawGrid(g){
   g.strokeStyle = 'rgba(255,255,255,.16)';
   g.lineWidth = 1;
   if(shape === 'square'){
-    for(let x=0;x<=W;x+=step){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,H); g.stroke(); }
-    for(let y=0;y<=H;y+=step){ g.beginPath(); g.moveTo(0,y); g.lineTo(W,y); g.stroke(); }
+    g.beginPath();
+    for(let x=0;x<=W;x+=step){ g.moveTo(x,0); g.lineTo(x,H); }
+    for(let y=0;y<=H;y+=step){ g.moveTo(0,y); g.lineTo(W,y); }
+    g.stroke();
   } else if(shape === 'diamond'){
     // A square lattice rotated 45°: two families of parallel lines at ±45°,
     // clipped to the sheet so no stroke wanders off the paper.
@@ -31,10 +33,12 @@ function drawGrid(g){
     // Each family starts at x = -H and runs to x = W + H: that is exactly the
     // span of offsets whose line still crosses the sheet. One loop, both
     // directions, no separate counts to get wrong.
+    g.beginPath();
     for(let x=-H; x<=W+H; x+=d){
-      g.beginPath(); g.moveTo(x,0); g.lineTo(x+H,H); g.stroke();   // ↘
-      g.beginPath(); g.moveTo(x,0); g.lineTo(x-H,H); g.stroke();   // ↙
+      g.moveTo(x,0); g.lineTo(x+H,H);   // ↘
+      g.moveTo(x,0); g.lineTo(x-H,H);   // ↙
     }
+    g.stroke();
     g.restore();
   } else if(shape === 'hex'){
     // pointy-top hexes: a full honeycomb, offset by half a row each line
@@ -43,19 +47,20 @@ function drawGrid(g){
     const vh  = rad * 1.5;                    // vertical centre distance
     const rows = Math.ceil(H / vh) + 2;
     const cols = Math.ceil(W / hw) + 2;
+    g.beginPath();
     for(let r=-1;r<rows;r++){
       for(let c=-1;c<cols;c++){
         const cx = c*hw + (r&1 ? hw/2 : 0);
         const cy = r*vh;
-        g.beginPath();
         for(let k=0;k<6;k++){
           const a = -Math.PI/2 + k*Math.PI/3;
           const px = cx + Math.cos(a)*rad, py = cy + Math.sin(a)*rad;
           k ? g.lineTo(px,py) : g.moveTo(px,py);
         }
-        g.closePath(); g.stroke();
+        g.closePath();
       }
     }
+    g.stroke();
   }
   g.restore();
 }
@@ -146,6 +151,8 @@ function render(targetCtx, tw, th){
   if(targetCtx){
     // export / thumbnail: scaled render with proper clear
     targetCtx.save();
+    targetCtx.imageSmoothingEnabled = true;
+    if('imageSmoothingQuality' in targetCtx) targetCtx.imageSmoothingQuality = 'high';
     targetCtx.setTransform(1,0,0,1,0,0);
     targetCtx.clearRect(0,0,tw,th);
     targetCtx.setTransform(tw/W,0,0,th/H,0,0);
@@ -153,6 +160,8 @@ function render(targetCtx, tw, th){
     targetCtx.restore();
     return;
   }
+  ctx.imageSmoothingEnabled = true;
+  if('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
   ctx.setTransform(1,0,0,1,0,0);
   ctx.clearRect(0,0,W,H);
   drawWorld(ctx);
