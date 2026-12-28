@@ -707,7 +707,7 @@ function runSelfTest(){
   const el=document.getElementById('testResults');
   const rows=[];
   const t=(name,fn)=>{ try{ const r=fn(); rows.push([name,!!r]); }catch(e){ rows.push([name,false,e.message]); } };
-  t('Canvas exists & sized', ()=>canvas.width===W && canvas.height===H);
+  t('Canvas exists & sized', ()=>canvas.width>=W && canvas.height>=H && Math.abs(canvas.width/canvas.height - W/H) < 0.02);
   t('All getElementById targets exist', ()=>{
     const ids=[...document.querySelectorAll('[id]')].map(e=>e.id);
     return ['mapCanvas','mapName','styleSelect','spriteGrid','terrainSwatches','layersList','pixelCanvas'].every(id=>ids.includes(id));

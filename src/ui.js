@@ -2027,6 +2027,14 @@ function buildSpriteCatSelect(force){
     sj.checked = (S.stampJitter ?? 7) > 0;
     sj.addEventListener('change', e => { S.stampJitter = e.target.checked ? 7 : 0; });
   }
+  const sf = document.getElementById('stampFlip');
+  if(sf){
+    sf.checked = !!S.stampFlip;
+    sf.addEventListener('change', e => {
+      S.stampFlip = e.target.checked;
+      if(typeof renderOverlay === 'function') renderOverlay();
+    });
+  }
 }
 const _vecThumbCache = {};
 function buildSpriteGrid(){
@@ -2060,8 +2068,8 @@ function buildSpriteGrid(){
     const isCityPx = typeof id === 'string' && id.startsWith('td_');
     const isRelief = typeof id === 'string' && id.startsWith('rl_');
     const isReg = typeof id === 'string' && id.startsWith('regional_');
-    const isPxThumb = isCityPx || isRelief || isReg;
-    d.className='stamp-item'+((isCityPx||isReg)?' is-pixel':'')+(isRelief?' is-relief':'')+(('png:'+id)===S.stamp?' active':'');
+    const isWatercolourExtra = isRelief || isReg;
+    d.className='stamp-item'+(isCityPx?' is-pixel':'')+(isRelief?' is-relief':'')+(('png:'+id)===S.stamp?' active':'');
     d.dataset.stampId='png:'+id;
     d.setAttribute('role','option');
     d.tabIndex=-1;
@@ -2073,20 +2081,26 @@ function buildSpriteGrid(){
       im.src=img.src;
     } else if(!isVec && !isMissing && started){
       im.src=spriteUrl(id);
+    } else if(isWatercolourExtra){
+      if(gridHidden){
+        im.dataset.deferThumb = id;
+      } else {
+        im.src = `sprites/ai/${id}-128.png`;
+      }
     } else if(isVec){
-      // Lazy thumbnail generation: only renders stamps visible in active scope/filter.
+      // Lazy thumbnail generation: only renders city stamps visible in active scope/filter.
       const cityEra = (S.cityMeta && S.cityMeta.era) || 'frontier';
       const atlasPreset = S.atlasPreset || '';
-      const thumbKey = (isPxThumb ? 'px2|' : '') + (S.style || 'fantasy') + '|' + atlasPreset + '|' + (S.subtheme || '') + '|' + cityEra + '|' + id;
+      const thumbKey = (isCityPx ? 'px2|' : '') + (S.style || 'fantasy') + '|' + atlasPreset + '|' + (S.subtheme || '') + '|' + cityEra + '|' + id;
       if(!_vecThumbCache[thumbKey]){
-        if(isVec && gridHidden){
+        if(gridHidden){
           im.dataset.deferThumb = id;
         } else {
-          const tc=document.createElement('canvas'); tc.width=isPxThumb ? 128 : 96; tc.height=isPxThumb ? 128 : 96;
+          const tc=document.createElement('canvas'); tc.width=isCityPx ? 128 : 96; tc.height=isCityPx ? 128 : 96;
           const tg=tc.getContext('2d');
-          tg.imageSmoothingEnabled=!isPxThumb;
-          if(!isPxThumb && 'imageSmoothingQuality' in tg) tg.imageSmoothingQuality='high';
-          if(typeof drawStamp==='function') drawStamp(tg, id, tc.width/2, tc.height/2, isCityPx ? tc.width : (isPxThumb ? 112 : 72), 0, false, isCityPx ? { era: cityEra } : undefined);
+          tg.imageSmoothingEnabled=!isCityPx;
+          if(!isCityPx && 'imageSmoothingQuality' in tg) tg.imageSmoothingQuality='high';
+          if(typeof drawStamp==='function') drawStamp(tg, id, tc.width/2, tc.height/2, isCityPx ? tc.width : 72, 0, false, isCityPx ? { era: cityEra } : undefined);
           _vecThumbCache[thumbKey]=tc.toDataURL('image/png');
         }
       }

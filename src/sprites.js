@@ -5,7 +5,7 @@
 /* ---------- PNG sprite pack ---------- */
 const SPRITE_IDS = ['mountain','snowpeak','volcano','pine','tree','forest','castle','city','tower','bridge','ship','dragon','ruins','tent','lighthouse','windmill','anchor','compass',
   'village','town','hamlet','gate','walls','obelisk','hills','dunes','mesa','canyon','cliffs','glacier','swamp','oasis','mine','fields','shrine','stones','runestone','crater','fire','docks','whirlpool','seamonster','waterfall','fort','watchtower','campfire','banner','cemetery','mangrove','cactus','jungle','camp',
-  'regional_village','regional_farm','regional_crossroads','regional_docks','regional_landmark',
+  'regional_village','regional_farm','regional_docks','regional_landmark',
   'td_house_gable','td_house_thatch','td_house_lshape','td_sawmill','td_warehouse','td_barn','td_watchtower','td_villa_atrium',
   'td_temple','td_fort_bastion','td_factory','td_station','td_skyscraper','td_suburb_house','td_market_stall','td_windmill',
   'td_log_pile','td_lumber_stack','td_log_raft','td_crane','td_pier_dock','td_barge','td_boat','td_cart',
@@ -15,7 +15,7 @@ const SPRITE_IDS = ['mountain','snowpeak','volcano','pine','tree','forest','cast
   'rl_snowpeak_horn','rl_snowpeak_twin','rl_snowpeak_ridge','rl_snowpeak_broad','rl_snowpeak_arrete',
   'rl_hill_dome','rl_hill_twin','rl_hill_ridge','rl_hill_cluster','rl_hill_wooded',
   'rl_spur_rocky','rl_spur_slope','rl_spur_knoll','rl_spur_saddle','rl_spur_scree',
-  'rl_valley_pass','rl_canyon_gorge','rl_plateau_mesa','rl_basin_hollow','rl_cliff_escarpment'];
+  'rl_canyon_gorge','rl_plateau_mesa','rl_basin_hollow','rl_cliff_escarpment'];
 /* names, categories, and search tags. The tags exist because a name is a poor
    index: someone looking for something cold types "winter", not "Snow Peak".
    Lowercase single words, the words a person would actually type. The name is
@@ -41,7 +41,6 @@ const SPRITE_META = {
   camp:{name:'Camp',cat:'Camps',tags:'tent rest sleep outdoors'},
   regional_village:{name:'Detailed Village',cat:'Regional',tags:'village cottages plaza well houses local regional'},
   regional_farm:{name:'Farmstead',cat:'Regional',tags:'farm barn fields fences crops local regional'},
-  regional_crossroads:{name:'Crossroads',cat:'Regional',tags:'road junction signpost milestone cobbles local regional'},
   regional_docks:{name:'Enlarged Docks',cat:'Regional',tags:'docks pier boats warehouse crane harbour local regional'},
   regional_landmark:{name:'Local Landmark',cat:'Regional',tags:'shrine obelisk waystone watchtower local regional'},
   // Top-Down City procedural vector stamps (M2)
@@ -102,7 +101,6 @@ const SPRITE_META = {
   rl_spur_knoll:{name:'Rocky Knoll',cat:'Landforms',tags:'spur foothill knoll tor crag upland'},
   rl_spur_saddle:{name:'Mountain Saddle',cat:'Landforms',tags:'spur foothill saddle bridge col mountain gap'},
   rl_spur_scree:{name:'Scree Apron',cat:'Landforms',tags:'spur foothill scree talus fan gravel slope'},
-  rl_valley_pass:{name:'Mountain Pass',cat:'Landforms',tags:'valley pass col road crossing gap gorge mountain'},
   rl_canyon_gorge:{name:'Canyon Gorge',cat:'Landforms',tags:'canyon gorge ravine valley depression carved'},
   rl_plateau_mesa:{name:'High Plateau',cat:'Landforms',tags:'plateau mesa tableland flat cliff bluff'},
   rl_basin_hollow:{name:'Basin Hollow',cat:'Landforms',tags:'basin hollow depression bowl crater sunken valley'},
@@ -328,7 +326,7 @@ const GENERATOR_STAMPS = ['snowpeak','mountain','pine','forest','tree','hills',
    file that does not exist in the pack is not). Never rejects: a missing pack
    should degrade to vector art, not to a dead Generate button. */
 function ensureGeneratorStamps(){
-  return Promise.all(GENERATOR_STAMPS.map(id => new Promise(resolve => {
+  const base = Promise.all(GENERATOR_STAMPS.map(id => new Promise(resolve => {
     if (id in spriteImages) return resolve();              // loaded, or known vector
     const want = ART_PACK !== 'ai';
     const url = want ? `sprites/${id}.png` : spriteUrl(id);
@@ -345,6 +343,8 @@ function ensureGeneratorStamps(){
     const check = () => (id in spriteImages) ? resolve() : setTimeout(check, 30);
     check();
   })));
+  const relief = (typeof ensureReliefStamps === 'function') ? ensureReliefStamps() : Promise.resolve();
+  return Promise.all([base, relief]);
 }
 
 /* setArtPack switches art, and a switch is a request to SEE the other pack:
@@ -354,318 +354,43 @@ function reloadSpritesNow(){
   spritesStarted = false;
   loadSprites('setArtPack');
 }
-const _regionalPixelCache = new Map();
-function _buildRegionalPixelCanvas(key){
-  const N = 96;
-  const cv = (typeof document !== 'undefined' && document.createElement)
-    ? document.createElement('canvas')
-    : (typeof makeCanvas === 'function' ? makeCanvas(N, N) : null);
-  if(!cv) return null;
-  cv.width = N; cv.height = N;
-  const g = cv.getContext('2d');
-  if(!g) return null;
-  const img = g.createImageData(N, N);
-  const d = img.data;
-  const BAYER = [0,8,2,10, 12,4,14,6, 3,11,1,9, 15,7,13,5];
-  const occ = new Uint8Array(N * N);
-  const hash = (x, y, s) => {
-    let n = Math.imul(x|0, 374761393) + Math.imul(y|0, 668265263) + Math.imul(s|0, 1442695041);
-    n = (n ^ (n >>> 13)) | 0;
-    n = Math.imul(n, 1274126177);
-    return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
-  };
-  const px = (x, y, c, a = 255, mark = 1) => {
-    const ix = Math.round(x), iy = Math.round(y);
-    if(ix < 0 || iy < 0 || ix >= N || iy >= N) return;
-    const i = (iy * N + ix) * 4;
-    if(a >= 255 || d[i+3] === 0){
-      d[i] = c[0]; d[i+1] = c[1]; d[i+2] = c[2]; d[i+3] = a;
-    } else {
-      const sa = a / 255, da = d[i+3] / 255, oa = sa + da * (1 - sa);
-      d[i] = Math.round((c[0]*sa + d[i]*da*(1-sa)) / oa);
-      d[i+1] = Math.round((c[1]*sa + d[i+1]*da*(1-sa)) / oa);
-      d[i+2] = Math.round((c[2]*sa + d[i+2]*da*(1-sa)) / oa);
-      d[i+3] = Math.round(oa * 255);
-    }
-    if(mark && a > 180) occ[iy * N + ix] = mark;
-  };
-  const mix = (a, b, t) => [
-    Math.round(a[0] + (b[0] - a[0]) * t),
-    Math.round(a[1] + (b[1] - a[1]) * t),
-    Math.round(a[2] + (b[2] - a[2]) * t)
-  ];
-  const dither = (x, y, ramp, v) => {
-    const t = Math.max(0, Math.min(ramp.length - 1.001, v * (ramp.length - 1)));
-    const i0 = Math.floor(t), f = t - i0;
-    const th = (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
-    return ramp[f > th ? i0 + 1 : i0];
-  };
-  const fillEllipse = (cx, cy, rx, ry, fn, mark = 1) => {
-    const x0 = Math.floor(cx - rx - 1), x1 = Math.ceil(cx + rx + 1);
-    const y0 = Math.floor(cy - ry - 1), y1 = Math.ceil(cy + ry + 1);
-    for(let y = y0; y <= y1; y++){
-      for(let x = x0; x <= x1; x++){
-        const dx = (x - cx) / rx, dy = (y - cy) / ry;
-        if(dx*dx + dy*dy <= 1){
-          const col = fn(x, y, dx, dy);
-          if(col) px(x, y, col[0], col[1] === undefined ? 255 : col[1], mark);
-        }
-      }
-    }
-  };
-  const fillRect = (x0, y0, w, h, fn, mark = 1) => {
-    for(let y = y0; y < y0 + h; y++){
-      for(let x = x0; x < x0 + w; x++){
-        const col = fn(x, y, x - x0, y - y0);
-        if(col) px(x, y, col[0], col[1] === undefined ? 255 : col[1], mark);
-      }
-    }
-  };
-  const drawOutline = (ink, targetMark) => {
-    const pts = [];
-    for(let y = 1; y < N - 1; y++){
-      for(let x = 1; x < N - 1; x++){
-        const idx = y * N + x;
-        if(occ[idx] !== 0) continue;
-        const n = occ[idx - N], s = occ[idx + N], w = occ[idx - 1], e = occ[idx + 1];
-        if((n && (!targetMark || n === targetMark)) ||
-           (s && (!targetMark || s === targetMark)) ||
-           (w && (!targetMark || w === targetMark)) ||
-           (e && (!targetMark || e === targetMark))){
-          pts.push([x, y]);
-        }
-      }
-    }
-    for(let i = 0; i < pts.length; i++){
-      px(pts[i][0], pts[i][1], ink, 240, 0);
-    }
-  };
-  const drawTree = (cx, cy, r, seed) => {
-    const foliage = [[30,44,24],[45,67,34],[64,92,44],[88,118,54],[116,144,68]];
-    // SE cast shadow
-    fillEllipse(cx + 2, cy + r * 0.45, r * 0.95, r * 0.55, () => [[18,16,16], 105], 0);
-    // trunk
-    fillRect(cx - 1, cy + 1, 2, Math.max(2, Math.round(r * 0.55)), () => [[76,52,32]], 2);
-    // leafy canopy cluster
-    fillEllipse(cx, cy - 1, r, r * 0.85, (x, y, dx, dy) => {
-      const n = hash(x, y, seed);
-      const l = 0.52 - dx * 0.34 - dy * 0.32 + (n - 0.5) * 0.22;
-      return [dither(x, y, foliage, l)];
-    }, 2);
-  };
-  const drawCottage = (cx, cy, w, h, roofRamp, seed) => {
-    const x0 = Math.round(cx - w / 2), y0 = Math.round(cy - h / 2);
-    const wall = [[142,126,104],[182,166,138],[214,200,174],[232,222,198]];
-    const timber = [76,52,34];
-    const ridgeH = Math.round(h * 0.55);
-    // SE cast shadow
-    fillRect(x0 + 3, y0 + 3, w, h + ridgeH - 1, () => [[20,18,18], 96], 0);
-    // Plaster walls with timber beams & door/windows
-    fillRect(x0, y0 + ridgeH - 2, w, h, (x, y, lx, ly) => {
-      if(lx === 0 || lx === w - 1 || ly === h - 1 || (ly === 0)) return [timber];
-      if(lx === Math.floor(w / 2) && ly >= h - 4) return [[64,42,26]]; // door
-      if((lx === 2 || lx === w - 3) && ly >= 2 && ly <= 4) return [[226,190,104]]; // lit window
-      if(ly === 1) return [wall[0]]; // eave shadow
-      return [dither(x, y, wall, 0.72 - (lx / w) * 0.25 + (hash(x, y, seed) - 0.5) * 0.14)];
-    }, 2);
-    // Pitched pixel tiled roof
-    for(let ry = 0; ry < ridgeH; ry++){
-      const t = ry / Math.max(1, ridgeH - 1);
-      const half = Math.ceil((w * 0.58) * (0.28 + t * 0.78));
-      const y = y0 + ry;
-      for(let x = Math.round(cx - half); x <= Math.round(cx + half); x++){
-        const relX = (x - cx) / Math.max(1, half);
-        const lit = 0.72 - relX * 0.34 - (ry % 2 === 0 ? 0.08 : 0) + (hash(x, y, seed + 7) - 0.5) * 0.12;
-        const tileLine = (ry % 3 === 2) || ((x + (ry >> 1) * 2) % 4 === 0);
-        const col = tileLine ? mix(dither(x, y, roofRamp, lit), [34,26,22], 0.28) : dither(x, y, roofRamp, lit);
-        px(x, y, col, 255, 2);
-      }
-    }
-    // Stone chimney
-    fillRect(x0 + w - 4, y0 - 1, 3, 4, (x, y, lx) => [lx === 0 ? [156,148,136] : [92,84,78]], 2);
-    px(x0 + w - 3, y0 - 1, [38,32,28], 255, 2);
-  };
-
-  const INK = [26,20,16];
-  const terra = [[92,42,30],[134,62,42],[168,84,56],[196,112,76]];
-  const thatch = [[102,78,42],[138,108,58],[172,140,78],[204,174,106]];
-  const slate = [[44,48,58],[66,72,86],[94,102,118],[128,138,154]];
-  const cobble = [[98,90,80],[132,122,108],[166,154,136],[196,184,162]];
-  const grass = [[54,72,42],[76,98,54],[102,124,68],[126,148,84]];
-  const stone = [[76,74,72],[112,108,102],[148,142,132],[188,180,166],[218,210,194]];
-  const soil = [[78,56,36],[112,82,52],[144,108,68],[172,134,88]];
-  const wood = [[62,42,26],[96,66,40],[132,94,58],[166,124,78],[194,152,98]];
-  const water = [[28,54,78],[44,82,112],[68,116,148],[118,162,188]];
-
-  if(key === 'regional_village'){
-    // Subtle grassy verge
-    fillEllipse(48, 52, 41, 32, (x, y, dx, dy) => {
-      const e = 1 - Math.hypot(dx, dy);
-      if(e < 0.16 && (BAYER[(y&3)*4+(x&3)] / 16) > e * 6) return null;
-      return [dither(x, y, grass, 0.52 - dx*0.2 - dy*0.18 + (hash(x,y,11)-0.5)*0.22), 215];
-    }, 0);
-    // Cobblestone plaza
-    fillEllipse(48, 52, 22, 15, (x, y, dx, dy) => {
-      const brick = ((x + (Math.floor(y/3)%2)*2) % 5 === 0) || (y % 3 === 0);
-      const l = 0.62 - dx*0.2 - dy*0.18 + (hash(x,y,17)-0.5)*0.18 - (brick ? 0.24 : 0);
-      return [dither(x, y, cobble, l)];
-    }, 1);
-    // Stone well in center
-    fillEllipse(48, 52, 6, 5, (x, y, dx, dy) => {
-      const r2 = dx*dx + dy*dy;
-      if(r2 < 0.45) return [dither(x, y, water, 0.55 - dx*0.3 - dy*0.3)];
-      return [dither(x, y, stone, 0.62 - dx*0.35 - dy*0.35)];
-    }, 2);
-    px(46, 51, [190,224,236], 255, 2);
-    // 4 pixel cottages around plaza
-    drawCottage(28, 34, 16, 10, terra, 101);
-    drawCottage(67, 32, 15, 10, thatch, 102);
-    drawCottage(25, 62, 15, 10, slate, 103);
-    drawCottage(68, 61, 17, 11, terra, 104);
-    drawTree(48, 22, 6, 201);
-    drawTree(80, 48, 5, 202);
-    drawTree(15, 48, 5, 203);
-    drawOutline(INK);
-  } else if(key === 'regional_farm'){
-    fillEllipse(48, 50, 42, 34, (x, y, dx, dy) => {
-      const e = 1 - Math.hypot(dx, dy);
-      if(e < 0.16 && (BAYER[(y&3)*4+(x&3)] / 16) > e * 6) return null;
-      return [dither(x, y, grass, 0.52 - dx*0.2 - dy*0.18 + (hash(x,y,21)-0.5)*0.2), 215];
-    }, 0);
-    // Plowed crop field (lower-left)
-    fillRect(14, 46, 38, 28, (x, y, lx, ly) => {
-      if(lx === 0 || lx === 37 || ly === 0 || ly === 27){
-        return (lx + ly) % 3 === 0 ? [wood[3]] : [wood[1]]; // wooden fence
-      }
-      const furrow = ly % 4;
-      if(furrow === 1) return [dither(x, y, [[68,100,40],[98,136,52],[136,168,68]], 0.55 + (hash(x,y,25)-0.5)*0.3)];
-      return [dither(x, y, soil, (furrow === 0 ? 0.25 : 0.65) + (hash(x,y,27)-0.5)*0.15)];
-    }, 1);
-    // Golden wheat patch (upper-right)
-    const wheat = [[138,108,44],[174,142,60],[208,176,82],[232,206,112]];
-    fillRect(54, 18, 28, 20, (x, y, lx, ly) => {
-      if(lx === 0 || lx === 27 || ly === 0 || ly === 19) return [wood[1]];
-      return [dither(x, y, wheat, 0.6 + (hash(x,y,29)-0.5)*0.35)];
-    }, 1);
-    // Red timber barn + farmhouse
-    drawCottage(68, 56, 20, 13, [[78,34,26],[120,44,32],[158,58,40],[188,78,52]], 301);
-    drawCottage(31, 28, 17, 11, thatch, 302);
-    // Haystack
-    fillEllipse(54, 68, 6, 5, (x, y, dx, dy) => [dither(x, y, wheat, 0.72 - dx*0.3 - dy*0.35 + (hash(x,y,33)-0.5)*0.2)], 2);
-    drawTree(17, 22, 5, 303);
-    drawOutline(INK);
-  } else if(key === 'regional_crossroads'){
-    fillEllipse(48, 48, 40, 40, (x, y, dx, dy) => {
-      const e = 1 - Math.hypot(dx, dy);
-      if(e < 0.20 && (BAYER[(y&3)*4+(x&3)] / 16) > e * 5) return null;
-      return [dither(x, y, grass, 0.50 - dx*0.2 - dy*0.2 + (hash(x,y,41)-0.5)*0.22), 200];
-    }, 0);
-    // Horizontal & vertical cobbled roads
-    fillRect(10, 40, 76, 16, (x, y, lx, ly) => {
-      const kerb = ly === 0 || ly === 15;
-      if(kerb) return [dither(x, y, stone, 0.45 + (hash(x,y,43)-0.5)*0.2)];
-      const brick = ((x + (Math.floor(y/3)%2)*2) % 5 === 0) || (y % 3 === 0);
-      return [dither(x, y, cobble, 0.65 - (brick ? 0.22 : 0) + (hash(x,y,44)-0.5)*0.18)];
-    }, 1);
-    fillRect(40, 10, 16, 76, (x, y, lx, ly) => {
-      const kerb = lx === 0 || lx === 15;
-      if(kerb) return [dither(x, y, stone, 0.45 + (hash(x,y,45)-0.5)*0.2)];
-      const brick = ((x + (Math.floor(y/3)%2)*2) % 5 === 0) || (y % 3 === 0);
-      return [dither(x, y, cobble, 0.66 - (brick ? 0.22 : 0) + (hash(x,y,46)-0.5)*0.18)];
-    }, 1);
-    // Wooden signpost (NE quadrant)
-    fillRect(62, 23, 3, 18, () => [wood[1]], 2);
-    fillRect(64, 24, 15, 5, (x, y, lx) => [lx > 12 ? wood[4] : wood[3]], 2);
-    px(79, 26, wood[4], 255, 2);
-    fillRect(54, 30, 9, 4, () => [wood[2]], 2);
-    // Stone milestone (SW quadrant)
-    fillEllipse(30, 66, 5, 4, (x, y, dx, dy) => [dither(x, y, stone, 0.68 - dx*0.3 - dy*0.35)], 2);
-    fillRect(25, 66, 10, 8, (x, y, lx, ly) => [dither(x, y, stone, 0.66 - lx*0.04 - ly*0.03)], 2);
-    drawTree(24, 25, 6, 401);
-    drawTree(72, 70, 5, 402);
-    drawOutline(INK);
-  } else if(key === 'regional_docks'){
-    // Water surround on east/bottom
-    fillEllipse(54, 52, 36, 32, (x, y, dx, dy) => {
-      const e = 1 - Math.hypot(dx, dy);
-      if(e < 0.22 && (BAYER[(y&3)*4+(x&3)] / 16) > e * 4.5) return null;
-      const rip = Math.sin(y * 0.65 + Math.sin(x * 0.2) * 1.4) > 0.72 ? 0.22 : 0;
-      return [dither(x, y, water, 0.42 + rip + (hash(x,y,51)-0.5)*0.12), 210];
-    }, 0);
-    // Timber warehouse on shore
-    drawCottage(24, 34, 22, 14, slate, 501);
-    // Planked wooden pier
-    fillRect(28, 41, 52, 14, (x, y, lx, ly) => {
-      const plank = lx % 4 === 0;
-      if(ly === 0 || ly === 13) return [wood[1]];
-      if((lx === 4 || lx === 24 || lx === 46) && (ly <= 2 || ly >= 11)) return [wood[0]]; // pilings
-      return [dither(x, y, wood, (plank ? 0.34 : 0.68) - ly*0.015 + (hash(x,y,53)-0.5)*0.12)];
-    }, 2);
-    // Cargo crates on pier
-    fillRect(36, 43, 6, 5, () => [wood[3]], 2);
-    fillRect(44, 48, 5, 5, () => [wood[2]], 2);
-    // 2 moored pixel boats
-    const drawBoat = (bx, by) => {
-      fillEllipse(bx, by, 12, 5, (x, y, dx, dy) => {
-        if(Math.abs(dy) < 0.48 && Math.abs(dx) < 0.72) return [dither(x, y, wood, 0.26 + Math.abs(dx)*0.18)];
-        return [dither(x, y, wood, 0.66 - dy*0.25 - dx*0.18)];
-      }, 2);
-      fillRect(bx - 1, by - 3, 2, 6, () => [wood[4]], 2);
-    };
-    drawBoat(56, 68);
-    drawBoat(66, 26);
-    drawOutline(INK);
-  } else if(key === 'regional_landmark'){
-    // Mossy stone clearing
-    fillEllipse(48, 66, 32, 16, (x, y, dx, dy) => {
-      const e = 1 - Math.hypot(dx, dy);
-      if(e < 0.22 && (BAYER[(y&3)*4+(x&3)] / 16) > e * 4.5) return null;
-      return [dither(x, y, grass, 0.48 - dx*0.18 - dy*0.2 + (hash(x,y,61)-0.5)*0.24), 215];
-    }, 0);
-    // SE shadow
-    fillEllipse(56, 68, 20, 8, () => [[18,16,18], 105], 0);
-    // Stepped stone plinth
-    fillRect(28, 62, 40, 10, (x, y, lx, ly) => {
-      const mortar = (ly === 4) || (lx % 8 === 0);
-      return [dither(x, y, stone, 0.58 - lx*0.008 - (mortar ? 0.22 : 0) + (hash(x,y,62)-0.5)*0.12)];
-    }, 2);
-    fillRect(34, 54, 28, 8, (x, y, lx, ly) => {
-      const mortar = (lx % 7 === 0);
-      return [dither(x, y, stone, 0.66 - lx*0.01 - (mortar ? 0.20 : 0) + (hash(x,y,63)-0.5)*0.12)];
-    }, 2);
-    // Carved obelisk spire (lit NW left facet, shadowed SE right facet)
-    for(let y = 14; y <= 54; y++){
-      const t = (y - 14) / 40;
-      const half = y < 22 ? Math.max(1, Math.round(((y - 14) / 8) * 5.5)) : Math.round(5.5 + t * 3.5);
-      for(let x = 48 - half; x <= 48 + half; x++){
-        const lit = x < 48 ? 0.84 - (48 - x) * 0.015 : (x === 48 ? 0.62 : 0.34 - (x - 48) * 0.02);
-        px(x, y, dither(x, y, stone, lit + (hash(x,y,64)-0.5)*0.10), 255, 2);
-      }
-    }
-    // Glowing carved gold runes down obelisk center
-    const gold = [232,188,76], goldHi = [252,232,138];
-    for(let y = 26; y <= 46; y++) px(48, y, y % 4 === 0 ? goldHi : gold, 255, 2);
-    px(45, 31, gold, 255, 2); px(46, 32, gold, 255, 2); px(47, 33, gold, 255, 2);
-    px(51, 36, gold, 255, 2); px(50, 35, gold, 255, 2); px(49, 34, gold, 255, 2);
-    // Flanking standing stones
-    fillRect(19, 55, 6, 12, (x, y, lx) => [dither(x, y, stone, lx < 3 ? 0.68 : 0.34)], 2);
-    fillRect(71, 56, 6, 11, (x, y, lx) => [dither(x, y, stone, lx < 3 ? 0.66 : 0.32)], 2);
-    drawOutline(INK);
-  }
-  g.putImageData(img, 0, 0);
-  _regionalPixelCache.set(key, cv);
-  return cv;
+const _regionalImgs = {};
+const _regionalImgWanted = {};
+let _regionalRenderQueued = false;
+function _scheduleRegionalRepaint(){
+  if(_regionalRenderQueued) return;
+  if(typeof requestAnimationFrame !== 'function' || typeof render !== 'function') return;
+  _regionalRenderQueued = true;
+  requestAnimationFrame(() => {
+    _regionalRenderQueued = false;
+    try { render(); } catch(e){}
+  });
+}
+function _requestRegionalImg(key){
+  if(_regionalImgs[key] || _regionalImgWanted[key] || typeof Image === 'undefined') return;
+  _regionalImgWanted[key] = true;
+  const img = new Image();
+  img.decoding = 'async';
+  img.onload = () => { _regionalImgs[key] = img; _scheduleRegionalRepaint(); };
+  img.onerror = () => { _regionalImgs[key] = null; };
+  img.src = `sprites/ai/${key}.png`;
 }
 function drawRegionalStamp(g, key, size){
-  let spr = _regionalPixelCache.get(key);
-  if(!spr) spr = _buildRegionalPixelCanvas(key);
-  if(!spr) return;
+  const img = _regionalImgs[key];
+  if(!img){
+    _requestRegionalImg(key);
+    return;
+  }
   const sz = size || 64;
   const prevSmooth = g.imageSmoothingEnabled;
   const prevQuality = ('imageSmoothingQuality' in g) ? g.imageSmoothingQuality : undefined;
   try {
-    g.imageSmoothingEnabled = false;
-    g.drawImage(spr, -sz * 0.5, -sz * 0.5, sz, sz);
+    g.imageSmoothingEnabled = true;
+    if('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'high';
+    g.shadowColor = 'rgba(0,0,0,0.28)';
+    g.shadowBlur = 4;
+    g.shadowOffsetY = 2;
+    g.drawImage(img, -sz * 0.5, -sz * 0.5, sz, sz);
   } finally {
     g.imageSmoothingEnabled = prevSmooth;
     if(prevQuality !== undefined) g.imageSmoothingQuality = prevQuality;
@@ -703,24 +428,18 @@ function drawStamp(g,id,x,y,size,rot,flip,meta){
       if(typeof drawCityStamp==='function') drawCityStamp(g, key, size, meta);
       g.restore(); return;
     }
-    // default stamp size is 80 px, so the threshold has to sit below that or the
-    // big art is never requested. Above 64 px the 128 file starts to soften.
-    // smallest available art that is still at least as big as the draw size
-    const img = (size > SMALL_MAX) ? hiResFor(key) : smallFor(key);
-    // Below the size of the art itself, bilinear blur costs more legibility than
-    // the aliasing it hides. Measured on the 64 px file drawn at 24 px: smooth
-    // 10.1% of pixels become a translucent rim, crisp 1.7%. The threshold is the
-    // size of the smallest baked file, so above it we are scaling up and the
-    // smoothing helps.
+    // Choose the 256 px watercolour master whenever the stamp renders above ~28
+    // device pixels (accounting for canvas zoom/DPR/export scale), and always
+    // composite watercolour PNGs with high-quality smoothing — disabling
+    // smoothing made both classic and zoomed stamps look blocky ("quadriculado").
+    const tm = (typeof g.getTransform === 'function') ? g.getTransform() : null;
+    const pxScale = tm ? Math.max(Math.hypot(tm.a, tm.b), Math.hypot(tm.c, tm.d)) : 1;
+    const drawnPx = size * pxScale;
+    const img = (drawnPx > 28) ? hiResFor(key) : (spriteImages[key] || smallFor(key));
     const prevSmooth = g.imageSmoothingEnabled;
     const prevQuality = ('imageSmoothingQuality' in g) ? g.imageSmoothingQuality : undefined;
-    const usingSmallArt = (size <= SMALL_MAX);
-    if(usingSmallArt) {
-      g.imageSmoothingEnabled = false;
-    } else if('imageSmoothingQuality' in g) {
-      g.imageSmoothingEnabled = true;
-      g.imageSmoothingQuality = 'high';
-    }
+    g.imageSmoothingEnabled = true;
+    if('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'high';
 
     if(img){
       g.shadowColor='rgba(0,0,0,.35)'; g.shadowBlur=4; g.shadowOffsetY=2;

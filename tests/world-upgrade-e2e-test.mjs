@@ -225,8 +225,8 @@ try {
   });
 
   check(
-    '#stampScopeSwitch world: 82 estampas incl. Regional (5) e 25 rl_*',
-    scopeInfo.world.count === 82 && scopeInfo.rlTotal === 25 && scopeInfo.world.cats.some(c => /^Regional\s*\(5\)$/.test(c)),
+    '#stampScopeSwitch world: 80 estampas incl. Regional (4) e 24 rl_*',
+    scopeInfo.world.count === 80 && scopeInfo.rlTotal === 24 && scopeInfo.world.cats.some(c => /^Regional\s*\(4\)$/.test(c)),
     `count=${scopeInfo.world.count} rl=${scopeInfo.rlTotal} cats=[${scopeInfo.world.cats.join(', ')}]`
   );
   const PT_URBAN_CATS = [
@@ -244,9 +244,9 @@ try {
     `count=${scopeInfo.city.count} cats=[${scopeInfo.city.cats.join(', ')}]`
   );
   check(
-    '#stampScopeSwitch all: 118 estampas e spriteSource === "vector"',
-    scopeInfo.all.count === 118 && scopeInfo.tdVecOk === 36 && scopeInfo.regVecOk === 5 && scopeInfo.rlVecOk === 25,
-    `count=${scopeInfo.all.count} tdVec=${scopeInfo.tdVecOk}/36 regVec=${scopeInfo.regVecOk}/5 rlVec=${scopeInfo.rlVecOk}/25`
+    '#stampScopeSwitch all: 116 estampas e spriteSource === "vector"',
+    scopeInfo.all.count === 116 && scopeInfo.tdVecOk === 36 && scopeInfo.regVecOk === 4 && scopeInfo.rlVecOk === 24,
+    `count=${scopeInfo.all.count} tdVec=${scopeInfo.tdVecOk}/36 regVec=${scopeInfo.regVecOk}/4 rlVec=${scopeInfo.rlVecOk}/24`
   );
 
   // ============================================================================

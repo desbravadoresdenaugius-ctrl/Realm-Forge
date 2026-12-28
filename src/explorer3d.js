@@ -503,7 +503,6 @@
             else if(t === 'hills' || t.startsWith('rl_hill_')) peak = 0.12;
             else if(t === 'rl_canyon_gorge') peak = -0.14;
             else if(t === 'rl_basin_hollow') peak = -0.11;
-            else if(t === 'rl_valley_pass') peak = -0.06;
             if(!peak) continue;
             const cx = (o.x / mapW) * (gw - 1);
             const cy = (o.y / mapH) * (gh - 1);

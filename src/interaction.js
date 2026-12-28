@@ -2,7 +2,27 @@
    Pan, zoom and all pointer input.
    Spliced into index.html by tools/build.py; do not edit the built file. */
 
-/* ---------- view: CSS zoom + transform pan (v2 fix) ---------- */
+/* ---------- view: CSS zoom + transform pan + HiDPI/zoom backing scale ---------- */
+function targetCanvasScale(){
+  const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? Math.min(2, window.devicePixelRatio) : 1;
+  const z = (S && S.view && S.view.scale) ? S.view.scale : 1;
+  const desired = Math.max(dpr, z * dpr);
+  if(desired <= 1.05) return 1;
+  const maxDim = 3200;
+  const capped = Math.min(2.25, desired, maxDim / Math.max(W, H));
+  return Math.max(1, Math.round(capped * 4) / 4);
+}
+function syncDisplayCanvasResolution(){
+  if(!canvas || !W || !H) return 1;
+  const ds = targetCanvasScale();
+  const tw = Math.round(W * ds), th = Math.round(H * ds);
+  if(canvas.width !== tw || canvas.height !== th){
+    canvas.width = tw;
+    canvas.height = th;
+  }
+  S._canvasScale = ds;
+  return ds;
+}
 function applyView(){
   const w = (W*S.view.scale)+'px';
   const h = (H*S.view.scale)+'px';
@@ -99,12 +119,15 @@ function gizmoHit(p){
 }
 function renderOverlay(){
   if(!overlayCtx || !overlayCanvas) return;
-  if(overlayCanvas.width !== W || overlayCanvas.height !== H){
-    overlayCanvas.width = W; overlayCanvas.height = H;
+  const ds = (S && S._canvasScale) || 1;
+  const ow = Math.round(W * ds), oh = Math.round(H * ds);
+  if(overlayCanvas.width !== ow || overlayCanvas.height !== oh){
+    overlayCanvas.width = ow; overlayCanvas.height = oh;
   }
   const og = overlayCtx;
   og.setTransform(1,0,0,1,0,0);
-  og.clearRect(0,0,W,H);
+  og.clearRect(0,0,ow,oh);
+  og.setTransform(ow/W,0,0,oh/H,0,0);
   const sc = Math.max(0.35, S.view.scale || 1);
 
   // 1. Live stamp ghost preview (hovering with Stamp tool, mouse only, never exported)
@@ -121,7 +144,7 @@ function renderOverlay(){
       const pvMeta = (typeof rawSid === 'string' && rawSid.startsWith('td_'))
         ? { era: (S.cityMeta && S.cityMeta.era) || 'frontier', seed: 1337 }
         : undefined;
-      drawStamp(og, sid, pt.x, pt.y, sz, 0, false, pvMeta);
+      drawStamp(og, sid, pt.x, pt.y, sz, 0, !!S.stampFlip, pvMeta);
       og.restore();
 
       const r = sz * (typeof STAMP_HIT === 'number' ? STAMP_HIT : 0.62);
@@ -616,12 +639,12 @@ canvas.addEventListener('pointerdown', e=>{
       const objMeta = (typeof rawType === 'string' && rawType.startsWith('td_'))
         ? { era: (S.cityMeta && S.cityMeta.era) || 'frontier', seed: ((Math.random() * 0xffffffff) >>> 0) || 1337 }
         : ((typeof rawType === 'string' && rawType.startsWith('rl_'))
-          ? { mirror: Math.random() < 0.45, biomeTone: defaultTone }
+          ? { mirror: S.stampFlip ? false : (S.placeMany ? Math.random() < 0.45 : false), biomeTone: defaultTone }
           : undefined);
       S.objects.push(newObj({
         type:S.stamp, x:p.x, y:p.y, size:S.stampSize||S.brushSize,
         rot: jitter ? (Math.random()*2-1)*jitter : 0,
-        flip:false, band,
+        flip:!!S.stampFlip, band,
         ...(objMeta ? { meta: objMeta } : {})
       }));
     }
@@ -826,12 +849,12 @@ canvas.addEventListener('pointermove', e=>{
       const objMeta = (typeof rawType === 'string' && rawType.startsWith('td_'))
         ? { era: (S.cityMeta && S.cityMeta.era) || 'frontier', seed: ((Math.random() * 0xffffffff) >>> 0) || 1337 }
         : ((typeof rawType === 'string' && rawType.startsWith('rl_'))
-          ? { mirror: Math.random() < 0.45, biomeTone: defaultTone }
+          ? { mirror: S.stampFlip ? false : (Math.random() < 0.45), biomeTone: defaultTone }
           : undefined);
       S.objects.push(newObj({
         type:S.stamp, x:p.x, y:p.y, size:S.stampSize||S.brushSize,
         rot: jitter ? (Math.random()*2-1)*jitter : 0,
-        flip:false, band,
+        flip:!!S.stampFlip, band,
         ...(objMeta ? { meta: objMeta } : {})
       }));
       pushHistoryReplace();     // one step for the whole run; see history.js

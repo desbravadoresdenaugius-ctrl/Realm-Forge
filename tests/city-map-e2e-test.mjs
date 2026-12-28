@@ -18,7 +18,7 @@
  *      - S.texts, LW_WORLD.height (320x200), S.cityMeta
  *      - Undo/Redo restores S.subtheme + S.cityMeta + S.objects
  *   4. PT-BR (?lang=pt) localization in #cityGenModal and categories
- *      "Cidade (Topo) (36)" & "Regional (5)".
+ *      "Cidade (Topo) (36)" & "Regional (4)".
  *   5. cropToRegion() preserves S.paths, S.lines, S.shapes, S.routes as [x, y] tuples.
  *   6. M1 relief cache: invalidateRelief() & extractExternalMapLand() updates _pixVer.land.
  *   7. M4 WebGL1 3D view over frontier (#view3dBtn / openExplorer3D):
@@ -100,7 +100,7 @@ const catalogInfo = await page.evaluate(() => {
   const tdVecSources = tdIds.filter(id => spriteSource[id] === 'vector').length;
   const regVecSources = regIds.filter(id => spriteSource[id] === 'vector').length;
   const rlVecSources = rlIds.filter(id => spriteSource[id] === 'vector').length;
-  const thumbImgs = [...document.querySelectorAll('#spriteGrid img')].filter(im => im.src && im.src.startsWith('data:image/')).length;
+  const thumbImgs = [...document.querySelectorAll('#spriteGrid img')].filter(im => im.src && (im.src.startsWith('data:image/') || /sprites\/ai\/(rl_|regional_)/.test(im.src))).length;
   S.subtheme = prevSub;
   if (subSel) subSel.value = prevSub || '';
   if (typeof setStampScope === 'function') setStampScope(prevScope);
@@ -130,12 +130,12 @@ const catalogInfo = await page.evaluate(() => {
 
 check('Catalog: cityTopdown option present in #subthemeSelect', catalogInfo.hasCityTopdownOpt);
 check('Catalog: Object.keys(STYLES).length === 6', catalogInfo.stylesCount === 6, `got ${catalogInfo.stylesCount}`);
-check('Catalog: SPRITE_IDS has 118 unique IDs (52 PNG + 5 regional_* + 36 td_* + 25 rl_*)',
-  catalogInfo.totalSprites === 118 && catalogInfo.uniqueIds === 118 &&
-  catalogInfo.pngCount === 52 && catalogInfo.regCount === 5 && catalogInfo.tdCount === 36 && catalogInfo.rlCount === 25,
+check('Catalog: SPRITE_IDS has 116 unique IDs (52 PNG + 4 regional_* + 36 td_* + 24 rl_*)',
+  catalogInfo.totalSprites === 116 && catalogInfo.uniqueIds === 116 &&
+  catalogInfo.pngCount === 52 && catalogInfo.regCount === 4 && catalogInfo.tdCount === 36 && catalogInfo.rlCount === 24,
   JSON.stringify({ total: catalogInfo.totalSprites, uniq: catalogInfo.uniqueIds, png: catalogInfo.pngCount, reg: catalogInfo.regCount, td: catalogInfo.tdCount, rl: catalogInfo.rlCount }));
 check('Catalog: Vector thumbnails populated with spriteSource[id] === "vector"',
-  catalogInfo.tdVecSources === 36 && catalogInfo.regVecSources === 5 && catalogInfo.rlVecSources === 25 && catalogInfo.thumbImgs >= 66,
+  catalogInfo.tdVecSources === 36 && catalogInfo.regVecSources === 4 && catalogInfo.rlVecSources === 24 && catalogInfo.thumbImgs >= 64,
   JSON.stringify({ tdVec: catalogInfo.tdVecSources, regVec: catalogInfo.regVecSources, rlVec: catalogInfo.rlVecSources, dataImgs: catalogInfo.thumbImgs }));
 check('Toolbar invariant: exactly 15 .tool-btn & #cityGenBtn lives in #topActions',
   catalogInfo.toolBtns === 15 && catalogInfo.hasCityGenBtn && catalogInfo.inTopActions,
@@ -520,7 +520,7 @@ const ptCheck = await page.evaluate(() => {
     title,
     genBtn,
     eraOpts,
-    hasRegional5: worldCats.some(c => c === 'Regional (5)'),
+    hasRegional5: worldCats.some(c => c === 'Regional (4)'),
     hasCityAll36: cityCats.some(c => c === 'Todas (36)'),
     hasUrbanCats: ['Edifícios (7)','Cívico & Defesa (4)','Porto & Indústria (9)','Pontes & Transporte (7)','Campos & Natureza (6)','Detalhes & Efeitos (3)'].every(c => cityCats.includes(c)),
     worldCats,
@@ -532,7 +532,7 @@ check('PT-BR: #cityGenModal translated cleanly',
   /Cidade/i.test(ptCheck.title) && /Gerar/i.test(ptCheck.genBtn) &&
   ptCheck.eraOpts.some(e => /Fronteira|Medieval|Clássic|Contemporâne/i.test(e)),
   JSON.stringify({ title: ptCheck.title, genBtn: ptCheck.genBtn, eras: ptCheck.eraOpts }));
-check('PT-BR: world scope has "Regional (5)" and city scope has 6 urban categories summing to 36',
+check('PT-BR: world scope has "Regional (4)" and city scope has 6 urban categories summing to 36',
   ptCheck.hasRegional5 && ptCheck.hasCityAll36 && ptCheck.hasUrbanCats,
   JSON.stringify({ worldCats: ptCheck.worldCats, cityCats: ptCheck.cityCats }));
 

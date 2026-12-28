@@ -170,10 +170,12 @@ function render(targetCtx, tw, th){
     targetCtx.restore();
     return;
   }
+  if(typeof syncDisplayCanvasResolution === 'function') syncDisplayCanvasResolution();
   ctx.imageSmoothingEnabled = true;
   if('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
   ctx.setTransform(1,0,0,1,0,0);
-  ctx.clearRect(0,0,W,H);
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
   drawWorld(ctx);
   if(typeof renderOverlay==='function') renderOverlay();
   updateStatus();

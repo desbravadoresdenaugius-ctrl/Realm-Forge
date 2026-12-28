@@ -188,7 +188,7 @@ const STAMP_BANDS_BY_TYPE = {
   // overlay: never covered
   dragon:'stampOverlay', seamonster:'stampOverlay', compass:'stampOverlay', banner:'stampOverlay',
   // regional close-scale stamps
-  regional_crossroads:'stampGround', regional_farm:'stampProps',
+  regional_farm:'stampProps',
   regional_village:'stampProps', regional_docks:'stampProps',
   regional_landmark:'stampDetail',
   // top-down city subtheme procedural stamps (M2)
@@ -214,7 +214,7 @@ const STAMP_BANDS_BY_TYPE = {
   rl_spur_saddle:'stampProps', rl_spur_scree:'stampProps',
   rl_hill_dome:'stampGround', rl_hill_twin:'stampGround', rl_hill_ridge:'stampGround',
   rl_hill_cluster:'stampGround', rl_hill_wooded:'stampGround',
-  rl_valley_pass:'stampGround', rl_canyon_gorge:'stampGround', rl_plateau_mesa:'stampGround',
+  rl_canyon_gorge:'stampGround', rl_plateau_mesa:'stampGround',
   rl_basin_hollow:'stampGround', rl_cliff_escarpment:'stampGround'
 };
 function defaultBandFor(type){

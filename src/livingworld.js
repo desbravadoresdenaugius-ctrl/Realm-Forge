@@ -3280,8 +3280,8 @@ function lwToEditor(viewOverride, opts){
         passSpots.push({x:px, y:py, rtx, rty, pnx, pny, sz:passSz});
         placedLandforms.push({x:px, y:py});
         S.objects.push(newObj({
-          type:'rl_valley_pass', x:px, y:py, size:passSz, rot:passRot, flip:false,
-          band:defaultBandFor('rl_valley_pass'), meta:{ biomeTone:tone, mirror:pr()<0.45 }
+          type:'rl_spur_saddle', x:px, y:py, size:passSz, rot:passRot, flip:false,
+          band:defaultBandFor('rl_spur_saddle'), meta:{ biomeTone:tone, mirror:pr()<0.45 }
         }));
         for(const side of [-1, 1]){
           const sx=px + pnx*side*passSz*0.58 + (pr()-0.5)*6;

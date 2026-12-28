@@ -338,7 +338,7 @@
   .tool-btn.active small{color:var(--gold2)}
   .tool-sep{width:34px;height:1px;background:var(--line);margin:3px 0}
   .canvas-wrap{flex:1;background:#14100a;position:relative;overflow:hidden}
-  #mapCanvas{background:#1a3a52;border:1px solid #2b2118;cursor:crosshair;touch-action:none;position:absolute;left:50%;top:50%;transform-origin:center center}
+  #mapCanvas{background:#1a3a52;border:1px solid #2b2118;cursor:crosshair;touch-action:none;position:absolute;left:50%;top:50%;transform-origin:center center;image-rendering:auto}
   #brushCursor{position:absolute;border:1.5px solid rgba(255,255,255,.85);border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);box-shadow:0 0 0 1px rgba(0,0,0,.5);display:none;z-index:5}
   .canvas-zoom-pill{
     position:absolute;right:12px;bottom:12px;z-index:12;
@@ -443,7 +443,7 @@
   .stamp-item:hover{border-color:var(--gold)}
   .stamp-item.active{border-color:var(--gold);background:#3a2e1c}
   .stamp-item canvas,.stamp-item img{width:44px;height:44px;object-fit:contain;image-rendering:auto}
-  .stamp-item.is-pixel img, .stamp-item.is-relief img{image-rendering:pixelated;image-rendering:crisp-edges}
+  .stamp-item.is-pixel img{image-rendering:pixelated;image-rendering:crisp-edges}
   .stamp-item div{font-family:Georgia,serif;font-size:var(--t-micro);color:var(--muted);margin-top:2px;line-height:1.2}
   /* The catalogue is a listbox with a roving tabindex: a programmatic focus has
      to be as visible as a keyboard one, because focus() from an arrow key is

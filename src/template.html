@@ -324,12 +324,15 @@
         <span class="tb-val" id="stampSizeVal">52</span>
       </div>
       <div class="group-label" id="lblPlacement">Placement</div>
-      <div class="row" style="margin-bottom:6px" role="group" aria-labelledby="lblPlacement">
+      <div class="row" style="margin-bottom:6px;flex-wrap:wrap;gap:6px 10px" role="group" aria-labelledby="lblPlacement">
         <label style="display:flex;align-items:center;gap:6px;font-size:var(--t-body)">
           <input type="checkbox" id="placeMany"> <span>Place: many</span>
         </label>
         <label style="display:flex;align-items:center;gap:6px;font-size:var(--t-body)">
           <input type="checkbox" id="stampJitter" checked> <span>Tilt</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:var(--t-body)">
+          <input type="checkbox" id="stampFlip"> <span>Mirror</span>
         </label>
       </div>
       <div class="group-label" id="lblDepth">Depth</div>

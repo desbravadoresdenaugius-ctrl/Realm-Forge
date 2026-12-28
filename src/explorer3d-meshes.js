@@ -1123,11 +1123,6 @@
           addFrustum(opaque, rxf, 0, 0.04 * sz, -0.008, sz * 0.16, sz * 0.46, sz * 0.22, 7, mixCol(rRock, rHill, 0.35), tint(rRock, 1.05), 0.1, 1.0, false);
           addPeak(-sz * 0.08, -sz * 0.14, sz * 0.30, sz * 0.16, 5, 0, 0.4, 1.0, 0.8);
           addPeak(sz * 0.10, -sz * 0.12, sz * 0.26, sz * 0.14, 5, 0, 0.9, 1.0, 0.8);
-        } else if(type === 'rl_valley_pass'){
-          // Twin flanking rocky cheeks with an open central floor for roads
-          addPeak(-sz * 0.32, 0, sz * 0.60, sz * 0.25, 6, 0, 0.2, 0.95, 1.15);
-          addPeak(sz * 0.32, 0, sz * 0.58, sz * 0.25, 6, 0, 0.7, 0.95, 1.15);
-          addBox(opaque, rxf, -sz * 0.16, -0.006, -sz * 0.26, sz * 0.16, 0.003, sz * 0.26, mixCol(rHill, rRock, 0.55), tint(rHill, 1.05), 1.0, true);
         } else if(type === 'rl_canyon_gorge'){
           // Carved tiered gorge walls flanking a recessed chasm floor
           addBox(opaque, rxf, -sz * 0.48, -0.008, -sz * 0.32, sz * 0.48, sz * 0.16, -sz * 0.14, tint(rRock, 0.84), rHill, 1.0, true);
@@ -1242,16 +1237,10 @@
         addFrustum(opaque, xf, bW * 1.28, -bD * 0.2, skirt, bD * 1.65, bD * 0.38, bD * 0.38, 7, [0.68, 0.62, 0.50], null, 0, 1.0, false);
         addFrustum(opaque, xf, -bW * 1.35, bD * 0.5, skirt, bD * 0.55, bD * 0.35, 0, 6, [0.76, 0.66, 0.34], null, 0, 1.0, false);
       }
-      else if(type === 'regional_crossroads' || type === 'regional_docks' || type === 'docks' || type === 'port'){
-        if(type === 'regional_crossroads'){
-          addBox(opaque, xf, -sz*0.18, skirt, -sz*0.12, sz*0.18, sz*0.18, sz*0.12, defWall, null, 1.0, true);
-          addHipRoof(opaque, xf, -sz*0.18, sz*0.18, -sz*0.12, sz*0.12, sz*0.18, sz*0.30, sz*0.03, defRoof);
-          addFrustum(opaque, xf, sz*0.28, sz*0.18, skirt, sz*0.26, sz*0.02, sz*0.015, 5, defBark, null, 0, 1.0, false);
-        } else {
-          addBox(opaque, xf, -sz*0.32, skirt, -sz*0.14, sz*0.06, sz*0.16, sz*0.14, defWall, null, 1.0, true);
-          addGableRoof(opaque, xf, -sz*0.32, sz*0.06, -sz*0.14, sz*0.14, sz*0.16, sz*0.26, sz*0.03, defRoof, defWall);
-          addBox(opaque, xf, sz*0.04, 0.001, -sz*0.08, sz*0.42, 0.0048, sz*0.08, defWood, tint(defWood, 1.1), 1.0, false);
-        }
+      else if(type === 'regional_docks' || type === 'docks' || type === 'port'){
+        addBox(opaque, xf, -sz*0.32, skirt, -sz*0.14, sz*0.06, sz*0.16, sz*0.14, defWall, null, 1.0, true);
+        addGableRoof(opaque, xf, -sz*0.32, sz*0.06, -sz*0.14, sz*0.14, sz*0.16, sz*0.26, sz*0.03, defRoof, defWall);
+        addBox(opaque, xf, sz*0.04, 0.001, -sz*0.08, sz*0.42, 0.0048, sz*0.08, defWood, tint(defWood, 1.1), 1.0, false);
       }
       else if(type === 'tent' || type === 'camp' || type === 'campfire'){
         const tS = Math.max(0.007, sz * 0.24);

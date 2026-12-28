@@ -490,7 +490,7 @@ function generateWorld(seed, opts){
     }
 
     // Place 2-4 style-matched landforms/depressions (passes, gorges, plateaus, escarpments, basins)
-    const depPool = opts.depPool || ['rl_valley_pass', 'rl_canyon_gorge', 'rl_plateau_mesa', 'rl_cliff_escarpment', 'rl_basin_hollow'];
+    const depPool = opts.depPool || ['rl_canyon_gorge', 'rl_plateau_mesa', 'rl_cliff_escarpment', 'rl_basin_hollow'];
     const depWant = opts.depCount != null ? opts.depCount : 3;
     let depPlaced = 0;
     for(let tries = 0; tries < 80 && depPlaced < depWant; tries++){
@@ -563,7 +563,7 @@ function generateWorld(seed, opts){
     scatter('dragon',2,62,82,[0.25,0.92]);
   } else if(stId === 'vintage'){
     scatterReliefRange(RL_SNOW.slice(0,3), RL_MTNS, RL_HILLS, 3, 5, {
-      biomeTone:'temperate', depPool:['rl_valley_pass','rl_cliff_escarpment','rl_plateau_mesa'], depCount:3
+      biomeTone:'temperate', depPool:['rl_cliff_escarpment','rl_plateau_mesa'], depCount:3
     });
     scatterForestCluster(['pine','tree'], ['tree','pine'], 4, 7, [0.04, 0.65]);
     scatter('castle',3,56,74,[-1,0.44]);
@@ -576,7 +576,7 @@ function generateWorld(seed, opts){
     scatter('lighthouse',2,40,52,[-1,0.20]);
   } else if(stId === 'arctic'){
     scatterReliefRange(RL_SNOW, ['rl_snowpeak_ridge','rl_snowpeak_broad','glacier','rl_mountain_crag'], ['rl_spur_rocky','rl_hill_ridge','rl_hill_dome'], 3, 6, {
-      biomeTone:'arctic', depPool:['rl_valley_pass','rl_cliff_escarpment','rl_canyon_gorge'], depCount:3
+      biomeTone:'arctic', depPool:['rl_cliff_escarpment','rl_canyon_gorge'], depCount:3
     });
     scatterForestCluster(['pine'], ['pine','runestone'], 3, 7, [0.04, 0.52]);
     scatter('fort',3,46,64,[-1,0.42]);
@@ -600,7 +600,7 @@ function generateWorld(seed, opts){
     scatter('walls',2,44,60,[-1,0.36]);
   } else if(stId === 'forest'){
     scatterReliefRange(null, RL_MTNS, ['rl_hill_wooded','rl_hill_cluster','rl_hill_twin','rl_hill_dome'], 2, 5, {
-      biomeTone:'temperate', depPool:['rl_valley_pass','rl_canyon_gorge','rl_cliff_escarpment'], depCount:3
+      biomeTone:'temperate', depPool:['rl_canyon_gorge','rl_cliff_escarpment'], depCount:3
     });
     scatterForestCluster(['forest','jungle'], ['tree','pine','forest'], 6, 11, [0.02, 0.72]);
     scatter('stones',4,34,48,[0.05,0.52]);
@@ -613,7 +613,7 @@ function generateWorld(seed, opts){
   } else {
     // Classic Fantasy: full Inkarnate chained rl_* mountain ranges + depressions + woodlands + settlements
     scatterReliefRange(RL_SNOW, RL_MTNS, RL_HILLS, 3, 6, {
-      biomeTone:'temperate', depPool:['rl_valley_pass','rl_canyon_gorge','rl_plateau_mesa','rl_cliff_escarpment','rl_basin_hollow'], depCount:4
+      biomeTone:'temperate', depPool:['rl_canyon_gorge','rl_plateau_mesa','rl_cliff_escarpment','rl_basin_hollow'], depCount:4
     });
     scatterForestCluster(['forest','pine'], ['pine','tree'], 5, 9, [0.04, 0.68]);
     scatter('castle',2,56,76,[-1,0.42]);
