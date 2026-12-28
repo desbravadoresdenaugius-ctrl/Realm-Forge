@@ -59,6 +59,7 @@ const T = {
   'nav.help':               { en: 'Help',          pt: 'Ajuda' },
   'nav.selftest':           { en: 'Self-test',     pt: 'Diagnóstico' },
   'nav.livingworld':        { en: 'Living world',  pt: 'Mundo vivo' },
+  'nav.citygen':            { en: 'City generator', pt: 'Gerador de cidade' },
   'nav.newmap':             { en: '+ New map',     pt: '+ Novo mapa' },
 
   'hero.badge.coast':       { en: 'Draw your own coast', pt: 'Desenhe seu próprio litoral' },
@@ -70,12 +71,43 @@ const T = {
   'hero.lead':              { en: 'Sculpt the coastline, paint the ground, raise castles and name the cities. Everything you see is drawn by code the moment you ask for it, then saved in this browser and exported as a PNG.',
                               pt: 'Esculpa o litoral, pinte o terreno, erga castelos e nomeie as cidades. Tudo o que você vê é desenhado por código no momento em que você pede, depois salvo neste navegador e exportado como PNG.' },
   'hero.cta.create':        { en: 'Create a world map',  pt: 'Criar um mapa-múndi' },
+  'hero.cta.city':          { en: 'Create a city map',   pt: 'Criar um mapa de cidade' },
+  'hero.cta.citygen':       { en: 'City generator',      pt: 'Gerador de cidade' },
   'hero.cta.roll':          { en: 'Roll a world',        pt: 'Sortear um mundo' },
   'hero.cta.hero':          { en: 'Draw a hero',         pt: 'Desenhar um herói' },
   'hero.footnote':          { en: 'Original map maker. Every coastline, glyph and label is drawn in code — no shared art, nothing uploaded.',
                               pt: 'Gerador original. Cada litoral, glifo e rótulo é desenhado em código — sem arte de terceiros, nada é enviado a servidor.' },
   'hero.caption':           { en: 'A plate from the drawing table. The maps inside are generated, not painted.',
                               pt: 'Uma prancha da mesa de desenho. Os mapas aqui dentro são gerados, não pintados.' },
+
+  'cityhome.heading':       { en: 'City maps, top-down', pt: 'Mapas de cidade, vistos de cima' },
+  'cityhome.lead':          { en: 'Build harbours, plazas, bridges, fields and fortified quarters across six historical eras — with dedicated top-down stamps, a deterministic generator and full 3D view.',
+                              pt: 'Construa portos, praças, pontes, campos e quarteirões fortificados em seis eras históricas — com estampas de topo dedicadas, gerador determinístico e visão 3D completa.' },
+  'cityhome.badge':         { en: 'Featured studio',     pt: 'Estúdio em destaque' },
+  'cityhome.title':         { en: 'Top-Down City Studio', pt: 'Estúdio de Cidades (Topo)' },
+  'cityhome.desc':          { en: 'Open a blank top-down drafting table with the urban stamp catalog ready, or launch the generator directly to lay down a living town with roads, docks, crops and era-authentic architecture.',
+                              pt: 'Abra uma prancheta de topo já com o catálogo urbano pronto ou inicie diretamente o gerador para criar uma cidade viva com estradas, docas, plantações e arquitetura da era escolhida.' },
+  'cityhome.feat1':         { en: '36 top-down urban stamps organised into 6 categories',
+                              pt: '36 estampas urbanas de topo organizadas em 6 categorias' },
+  'cityhome.feat2':         { en: '6 historical eras with matching roofs, walls and bridges',
+                              pt: '6 eras históricas com telhados, muralhas e pontes coerentes' },
+  'cityhome.feat3':         { en: 'Editable layers, Undo/Redo, high-res export and 3D explorer',
+                              pt: 'Camadas editáveis, Desfazer/Refazer, exportação em alta resolução e explorador 3D' },
+  'cityhome.cta.editor':    { en: 'Create a city map',   pt: 'Criar um mapa de cidade' },
+  'cityhome.cta.gen':       { en: 'Open City Generator', pt: 'Abrir Gerador de Cidade' },
+  'cityhome.eras.heading':  { en: 'Quick start by era',  pt: 'Início rápido por era' },
+  'cityhome.era.frontier':  { en: 'Frontier',            pt: 'Fronteira' },
+  'cityhome.era.frontier.sub':     { en: 'Sawmills, timber piers & dirt roads',       pt: 'Serrarias, píeres de madeira e estradas de terra' },
+  'cityhome.era.medieval':  { en: 'Medieval',            pt: 'Medieval' },
+  'cityhome.era.medieval.sub':     { en: 'Walls, cobbles & market quarters',          pt: 'Muralhas, calçamento e praças de mercado' },
+  'cityhome.era.classical': { en: 'Classical',           pt: 'Clássica' },
+  'cityhome.era.classical.sub':    { en: 'Temples, atrium villas & stone bridges',    pt: 'Templos, villas com átrio e pontes de pedra' },
+  'cityhome.era.renaissance': { en: 'Renaissance',       pt: 'Renascentista' },
+  'cityhome.era.renaissance.sub':  { en: 'Bastion forts, plazas & tiled roofs',       pt: 'Fortes bastião, praças e telhados cerâmicos' },
+  'cityhome.era.modern':    { en: 'Modern',              pt: 'Moderna' },
+  'cityhome.era.modern.sub':       { en: 'Rail stations, factories & steel spans',    pt: 'Estações ferroviárias, fábricas e pontes metálicas' },
+  'cityhome.era.contemporary': { en: 'Contemporary',     pt: 'Contemporânea' },
+  'cityhome.era.contemporary.sub': { en: 'High-rises, avenues & suburbs',             pt: 'Arranha-céus, avenidas e bairros residenciais' },
 
   'styles.heading':         { en: 'Pick a style',  pt: 'Escolha um estilo' },
   'styles.lead':            { en: 'Six fixed showcase plates generated by RealmForge. Choose one and the editor opens that exact map ready to edit.',
@@ -439,8 +471,11 @@ function applyLang(root){
   if(typeof translateDashboardUi === 'function') translateDashboardUi(doc);
   const heroImg = doc.getElementById && doc.getElementById('heroImg');
   if(heroImg){
-    const wantSrc = getLang() === 'pt' ? 'assets/hero-map-pt.jpg' : 'assets/hero-map.jpg';
-    if(heroImg.getAttribute('src') !== wantSrc) heroImg.setAttribute('src', wantSrc);
+    const wantSrc = getLang() === 'pt'
+      ? (heroImg.dataset && heroImg.dataset.srcPt ? heroImg.dataset.srcPt : 'assets/hero-map-pt.jpg')
+      : (heroImg.dataset && heroImg.dataset.srcEn ? heroImg.dataset.srcEn : 'assets/hero-map.jpg');
+    const curSrc = heroImg.getAttribute('src');
+    if(!curSrc || curSrc !== wantSrc) heroImg.setAttribute('src', wantSrc);
     heroImg.setAttribute('alt', getLang() === 'pt'
       ? 'Um mapa antigo de um mundo fictício, desenhado em tinta e aquarela'
       : 'An antique map of a made-up world, drawn in ink and watercolour');
@@ -897,13 +932,34 @@ const UI_TEXT = {
 function _uiTextPt(s){
   s = String(s).replace(/\s+/g,' ').trim();
   if(UI_TEXT[s]) return UI_TEXT[s];
-  let m = s.match(/^(All|Camps|City Top-Down|Flora|Landforms|Landmarks|Mythic|Regional|Settlements|Travel) \((\d+)\)$/);
-  if(m){ const names={All:'Todas',Camps:'Acampamentos','City Top-Down':'Cidade (Topo)',Flora:'Flora',Landforms:'Relevo',Landmarks:'Marcos',Mythic:'Míticos',Regional:'Regional',Settlements:'Assentamentos',Travel:'Viagem'}; return names[m[1]]+' ('+m[2]+')'; }
+  let m = s.match(/^(All|Camps|City Top-Down|Flora|Landforms|Landmarks|Mythic|Regional|Settlements|Travel|Buildings|Civic & Defense|Harbour & Industry|Bridges & Transport|Fields & Nature|Props & FX|Custom) \((\d+)\)$/);
+  if(m){
+    const names={
+      All:'Todas',
+      Camps:'Acampamentos',
+      'City Top-Down':'Cidade (Topo)',
+      Flora:'Flora',
+      Landforms:'Relevo',
+      Landmarks:'Marcos',
+      Mythic:'Míticos',
+      Regional:'Regional',
+      Settlements:'Assentamentos',
+      Travel:'Viagem',
+      Buildings:'Edifícios',
+      'Civic & Defense':'Cívico & Defesa',
+      'Harbour & Industry':'Porto & Indústria',
+      'Bridges & Transport':'Pontes & Transporte',
+      'Fields & Nature':'Campos & Natureza',
+      'Props & FX':'Detalhes & Efeitos',
+      Custom:'Personalizadas'
+    };
+    return names[m[1]]+' ('+m[2]+')';
+  }
   m = s.match(/^seed (\d+)$/i);
   if(m) return 'semente '+m[1];
   if(s==='first roll') return 'primeiro sorteio';
-  m = s.match(/^(\d+) stamps?$/);
-  if(m) return m[1] + (m[1]==='1' ? ' estampa' : ' estampas');
+  m = s.match(/^(\d+) stamps?( shown)?$/);
+  if(m) return m[1] + (m[1]==='1' ? ' estampa' : ' estampas') + (m[2] ? (m[1]==='1' ? ' exibida' : ' exibidas') : '');
   m = s.match(/^(All bands|Ground|Props|Detail|Heraldry|Overlay) \((\d+)\)$/);
   if(m){ const names={'All bands':'Todas as camadas',Ground:'Solo',Props:'Elementos',Detail:'Detalhes',Heraldry:'Heráldica',Overlay:'Sobreposição'}; return names[m[1]]+' ('+m[2]+')'; }
   return s;
@@ -1386,7 +1442,52 @@ Object.assign(UI_TEXT, {
   'Generate City': 'Gerar Cidade',
   'Close': 'Fechar',
   'Roll': 'Sortear',
-  'Top-Down City Generator': 'Gerador de Cidade (Topo)'
+  'Top-Down City Generator': 'Gerador de Cidade (Topo)',
+  'Stamp catalog scope': 'Escopo do catálogo de estampas',
+  'World Map': 'Mapa-Múndi',
+  'City Map': 'Mapa de Cidade',
+  'World Map stamps': 'Estampas de Mapa-Múndi',
+  'City Map stamps': 'Estampas de Mapa de Cidade',
+  'All stamps': 'Todas as estampas',
+  'Buildings': 'Edifícios',
+  'Civic & Defense': 'Cívico & Defesa',
+  'Harbour & Industry': 'Porto & Indústria',
+  'Bridges & Transport': 'Pontes & Transporte',
+  'Fields & Nature': 'Campos & Natureza',
+  'Props & FX': 'Detalhes & Efeitos',
+  'Custom': 'Personalizadas',
+  'Open City Generator in Frontier era': 'Abrir Gerador de Cidade na era Fronteira',
+  'Open City Generator in Medieval era': 'Abrir Gerador de Cidade na era Medieval',
+  'Open City Generator in Classical era': 'Abrir Gerador de Cidade na era Clássica',
+  'Open City Generator in Renaissance era': 'Abrir Gerador de Cidade na era Renascentista',
+  'Open City Generator in Modern era': 'Abrir Gerador de Cidade na era Moderna',
+  'Open City Generator in Contemporary era': 'Abrir Gerador de Cidade na era Contemporânea',
+  'Find a stamp by name…': 'Buscar estampa pelo nome…',
+  'Find a stamp by name or type': 'Buscar estampa pelo nome ou tipo',
+  'Atlas cartography preset': 'Estilo cartográfico Atlas',
+  'Standard — classic editor': 'Padrão — editor clássico',
+  'Engraved — sepia parchment & ripples': 'Gravado — pergaminho sépia e ondas',
+  'Biome Atlas — rain shadow & slate sea': 'Atlas de Biomas — sombra de chuva e mar ardósia',
+  'Illustrated Fantasy — turquoise shelf & mist': 'Fantasia Ilustrada — plataforma turquesa e névoa',
+  'Macro Continental — polar to volcanic': 'Continental Macro — polar ao vulcânico',
+  'Pick a preset to set matching water, terrain, rivers, compass and label styling.': 'Escolha um estilo para aplicar água, terreno, rios, bússola e rótulos harmonizados.',
+  'Title banner style': 'Estilo da cartela de título',
+  'Classic plate': 'Placa clássica',
+  'Scroll banner': 'Faixa enrolada',
+  'Show cartographic legend': 'Mostrar legenda cartográfica',
+  'Map legend box': 'Caixa de legenda do mapa',
+  'Show dashed region borders': 'Mostrar fronteiras regionais tracejadas',
+  'Dashed region borders': 'Fronteiras regionais tracejadas'
+});
+Object.assign(T, {
+  'lw.atlaspreset':             { en:'Atlas preset', pt:'Estilo Atlas' },
+  'lw.atlas.none':              { en:'Standard (classic)', pt:'Padrão (clássico)' },
+  'lw.atlas.engraved':          { en:'Engraved Parchment (ripples & sea lanes)', pt:'Pergaminho Gravado (ondas e rotas marítimas)' },
+  'lw.atlas.biomes':            { en:'Biome Atlas (rain shadow & borders)', pt:'Atlas de Biomas (sombra de chuva e fronteiras)' },
+  'lw.atlas.illustrated':       { en:'Illustrated Fantasy (turquoise shelf & mist)', pt:'Fantasia Ilustrada (plataforma turquesa e névoa)' },
+  'lw.atlas.continental':       { en:'Macro Continental (polar to volcanic)', pt:'Continental Macro (polar ao vulcânico)' },
+  'lw.showborders':             { en:'Dashed region borders', pt:'Fronteiras regionais tracejadas' },
+  'lw.showlegend':              { en:'Cartographic legend box', pt:'Caixa de legenda cartográfica' }
 });
 
 

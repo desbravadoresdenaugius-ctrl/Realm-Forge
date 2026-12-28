@@ -83,14 +83,39 @@ function drawLayers(g){
     else if(L.blend==='overlay') g.globalCompositeOperation='overlay';
     else if(L.blend==='darken') g.globalCompositeOperation='darken';
     const layerFilter = (L.filter && L.filter!=='none') ? (LAYER_FILTERS[L.filter]||'') : '';
-    const comboFilter = [layerFilter, rFilter].filter(Boolean).join(' ');
-    if(comboFilter) g.filter = comboFilter;
-    drawLayerKind(g,L.kind,L.id);
+    const atlasObjFilter = (L.kind==='objects' && typeof S!=='undefined' && S.atlasPreset==='engraved')
+      ? 'sepia(0.84) saturate(0.42) contrast(1.08) brightness(0.90)' : '';
+    const baseFilter = [layerFilter, rFilter].filter(Boolean).join(' ');
+    if(atlasObjFilter && typeof makeCanvas === 'function'){
+      const tm = (typeof g.getTransform === 'function') ? g.getTransform() : null;
+      const sxRaw = Math.max(1, tm ? Math.hypot(tm.a, tm.b) : 1);
+      const syRaw = Math.max(1, tm ? Math.hypot(tm.c, tm.d) : 1);
+      const maxDim = 4096;
+      const cap = Math.min(1, maxDim / (W * sxRaw), maxDim / (H * syRaw));
+      const scW = Math.max(1, Math.round(W * sxRaw * cap));
+      const scH = Math.max(1, Math.round(H * syRaw * cap));
+      if(!drawLayers._scratch || drawLayers._scratch.width !== scW || drawLayers._scratch.height !== scH){
+        drawLayers._scratch = makeCanvas(scW, scH);
+      }
+      const sc = drawLayers._scratch, sg = sc.getContext('2d');
+      sg.imageSmoothingEnabled = true;
+      if('imageSmoothingQuality' in sg) sg.imageSmoothingQuality = 'high';
+      sg.setTransform(1,0,0,1,0,0); sg.clearRect(0,0,scW,scH);
+      sg.setTransform(scW/W,0,0,scH/H,0,0);
+      drawLayerKind(sg, L.kind, L.id);
+      g.filter = [baseFilter, atlasObjFilter].filter(Boolean).join(' ');
+      g.drawImage(sc, 0, 0, W, H);
+    } else {
+      if(baseFilter) g.filter = baseFilter;
+      if(L.kind==='labels') drawMountainMistPass(g);
+      drawLayerKind(g,L.kind,L.id);
+    }
+    if(L.kind==='water') drawSeaLanesPass(g);
     // Rivers are water, not routes. They belong to the Water layer — the same
     // place as the Land− that carves them — but they have to sit on top of the
     // land, so they are painted right after the land pass and gated on the
     // Water layer's own visibility. Hiding Water now hides the rivers with it.
-    if(L.kind==='land') drawRiversPass(g);
+    if(L.kind==='land'){ drawRegionBordersPass(g); drawRiversPass(g); }
     g.restore();
   }
   drawPathSelection(g);
@@ -184,45 +209,174 @@ function drawPathSelection(g){
   g.stroke();
   g.restore();
 }
+function _subdivideSmooth(pts, passes){
+  let cur = pts;
+  for(let p = 0; p < (passes || 1); p++){
+    if(cur.length < 3) break;
+    const out = [cur[0]];
+    for(let i = 0; i < cur.length - 1; i++){
+      const a = cur[i], b = cur[i + 1];
+      out.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]);
+      out.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+    }
+    out.push(cur[cur.length - 1]);
+    cur = out;
+  }
+  return cur;
+}
+
+function drawSeaLanesPass(g){
+  const lanes = S.paths.filter(p => p && p.kind === 'seaLane' && p.points && p.points.length >= 2);
+  if(!lanes.length) return;
+  const atlas = (typeof activeAtlasPreset === 'function') ? activeAtlasPreset() : null;
+  if(atlas && atlas.seaLanes === false && !S.showSeaLanes) return;
+  const color = (atlas && atlas.seaLaneColor) || 'rgba(242,232,208,0.62)';
+  g.save();
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  lanes.forEach(p => {
+    const pts = p.smooth ? _subdivideSmooth(p.points, 2) : p.points;
+    g.save();
+    g.globalAlpha *= (p.alpha != null ? p.alpha : 0.85);
+    g.strokeStyle = p.color || color;
+    g.lineWidth = p.width || (atlas && atlas.id === 'engraved' ? 1.8 : 1.5);
+    g.setLineDash(Array.isArray(p.dash) ? p.dash : [2, 6.5]);
+    g.beginPath();
+    pts.forEach((pt, i) => i ? g.lineTo(pt[0], pt[1]) : g.moveTo(pt[0], pt[1]));
+    g.stroke();
+    g.restore();
+  });
+  g.restore();
+}
+
+function drawRegionBordersPass(g){
+  if(!S.showRegionBorders || !Array.isArray(S.regionBorders) || !S.regionBorders.length) return;
+  g.save();
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  // Mask strictly to land so borders hug coastlines neatly without spilling into sea
+  S.regionBorders.forEach(seg => {
+    if(!seg || !seg.points || seg.points.length < 2) return;
+    const w = seg.width || 3.4;
+    const trace = () => {
+      g.beginPath();
+      seg.points.forEach((pt, i) => i ? g.lineTo(pt[0], pt[1]) : g.moveTo(pt[0], pt[1]));
+    };
+    g.save();
+    g.globalAlpha *= (seg.alpha != null ? seg.alpha : 0.86);
+    g.strokeStyle = 'rgba(18,22,24,0.72)';
+    g.lineWidth = w + 2.2;
+    g.setLineDash([10, 6]);
+    trace(); g.stroke();
+    g.strokeStyle = seg.color || '#f0e8c8';
+    g.lineWidth = w;
+    g.setLineDash([10, 6]);
+    trace(); g.stroke();
+    g.restore();
+  });
+  g.restore();
+}
+
+function drawMountainMistPass(g){
+  const atlas = (typeof activeAtlasPreset === 'function') ? activeAtlasPreset() : null;
+  if(!atlas || !atlas.mountainMist) return;
+  const peaks = S.objects.filter(o => o && /snowpeak/.test(String(o.type || '')));
+  if(peaks.length < 3) return;
+  // Pick up to 3 distinct major snowpeak clusters (greedy farthest-first spacing)
+  const anchors = [];
+  for(let i = 0; i < peaks.length && anchors.length < 3; i++){
+    const p = peaks[i];
+    if(anchors.some(a => Math.hypot(a.x - p.x, a.y - p.y) < 220)) continue;
+    let neighbors = 0;
+    for(let j = 0; j < peaks.length; j++){
+      if(Math.hypot(peaks[j].x - p.x, peaks[j].y - p.y) < 120) neighbors++;
+    }
+    if(neighbors >= 2) anchors.push({ x: p.x, y: p.y, sz: p.size || 64, n: neighbors });
+  }
+  if(!anchors.length) return;
+  g.save();
+  const pr = mulberry32(811);
+  anchors.forEach(a => {
+    const puffs = Math.min(6, 3 + Math.floor(a.n * 0.4));
+    for(let k = 0; k < puffs; k++){
+      const mx = a.x + (pr() - 0.5) * a.sz * 2.4;
+      const my = a.y + (pr() - 0.5) * a.sz * 1.1;
+      const rad = a.sz * (1.1 + pr() * 0.9);
+      const gr = g.createRadialGradient(mx, my, rad * 0.08, mx, my, rad);
+      const tint = atlas.id === 'illustrated' ? '248,242,216' : '236,240,242';
+      gr.addColorStop(0, `rgba(${tint},${(0.14 + pr()*0.08).toFixed(3)})`);
+      gr.addColorStop(0.55, `rgba(${tint},0.065)`);
+      gr.addColorStop(1, `rgba(${tint},0)`);
+      g.fillStyle = gr;
+      g.beginPath();
+      g.ellipse(mx, my, rad * 1.25, rad * 0.68, (pr() - 0.5) * 0.35, 0, Math.PI * 2);
+      g.fill();
+    }
+  });
+  g.restore();
+}
+
 function drawRiversPass(g){
   const WL = layerById('water');
   if(!WL || !WL.visible) return;
-  const isRiver = p => p && p.kind !== 'road' && p.kind !== 'rail' && p.kind !== 'cliff';
+  const isRiver = p => p && p.kind !== 'road' && p.kind !== 'rail' && p.kind !== 'cliff' && p.kind !== 'seaLane';
   if(!S.paths.some(isRiver)) return;
+  const atlas = (typeof activeAtlasPreset === 'function') ? activeAtlasPreset() : null;
   g.save();
   g.globalAlpha *= Math.max(0, Math.min(1, WL.opacity));
   g.lineCap='round'; g.lineJoin='round';
   S.paths.forEach(p=>{
     if(!isRiver(p) || !p.points || p.points.length < 2) return;
     g.save();
-    g.globalAlpha *= (p.alpha != null ? p.alpha : 0.85);
-    g.strokeStyle=p.color;
+    g.globalAlpha *= (p.alpha != null ? p.alpha : 0.90);
     if(Array.isArray(p.dash)) g.setLineDash(p.dash);
-    if(p.tapered && p.points.length >= 4){
-      const n = p.points.length - 1;
+    const pts = (p.smooth && p.points.length >= 3) ? _subdivideSmooth(p.points, 2) : p.points;
+    const strokeCol = p.color || (atlas && atlas.riverColor) || '#3a7ca5';
+    const bankCol = p.bankColor || (atlas && atlas.riverBankColor) || null;
+    if(p.tapered && pts.length >= 4){
+      const n = pts.length - 1;
+      const baseW = p.width || 4.2;
+      if(bankCol){
+        g.strokeStyle = bankCol;
+        for(let i = 0; i < n; i++){
+          const frac = i / n;
+          g.lineWidth = Math.max(2.0, baseW * (0.34 + frac * 0.94)) + 1.8;
+          g.beginPath();
+          g.moveTo(pts[i][0], pts[i][1]);
+          g.lineTo(pts[i + 1][0], pts[i + 1][1]);
+          g.stroke();
+        }
+      }
+      g.strokeStyle = strokeCol;
       for(let i = 0; i < n; i++){
         const frac = i / n;
-        g.lineWidth = Math.max(1.4, (p.width || 5) * (0.38 + frac * 0.85));
+        g.lineWidth = Math.max(1.1, baseW * (0.32 + frac * 0.94));
         g.beginPath();
-        g.moveTo(p.points[i][0], p.points[i][1]);
-        g.lineTo(p.points[i + 1][0], p.points[i + 1][1]);
+        g.moveTo(pts[i][0], pts[i][1]);
+        g.lineTo(pts[i + 1][0], pts[i + 1][1]);
         g.stroke();
       }
     } else {
-      g.lineWidth=p.width;
-      g.beginPath();
-      if(p.smooth && p.points.length >= 3){
-        g.moveTo(p.points[0][0], p.points[0][1]);
-        for(let i=1;i<p.points.length-1;i++){
-          const mx=(p.points[i][0]+p.points[i+1][0])*0.5;
-          const my=(p.points[i][1]+p.points[i+1][1])*0.5;
-          g.quadraticCurveTo(p.points[i][0], p.points[i][1], mx, my);
+      const trace = () => {
+        g.beginPath();
+        if(p.smooth && p.points.length >= 3){
+          g.moveTo(p.points[0][0], p.points[0][1]);
+          for(let i=1;i<p.points.length-1;i++){
+            const mx=(p.points[i][0]+p.points[i+1][0])*0.5;
+            const my=(p.points[i][1]+p.points[i+1][1])*0.5;
+            g.quadraticCurveTo(p.points[i][0], p.points[i][1], mx, my);
+          }
+          g.lineTo(p.points[p.points.length-1][0], p.points[p.points.length-1][1]);
+        } else {
+          p.points.forEach((pt,i)=> i?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1]));
         }
-        g.lineTo(p.points[p.points.length-1][0], p.points[p.points.length-1][1]);
-      } else {
-        p.points.forEach((pt,i)=> i?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1]));
+      };
+      if(bankCol){
+        g.strokeStyle = bankCol;
+        g.lineWidth = (p.width || 3.4) + 1.8;
+        trace(); g.stroke();
       }
-      g.stroke();
+      g.strokeStyle = strokeCol;
+      g.lineWidth = p.width || 3.4;
+      trace(); g.stroke();
     }
     g.restore();
   });
@@ -502,14 +656,106 @@ function drawLayerKind(g, kind, layerId){
       g.fillText(badgeTxt, mx, my + 0.5);
       g.restore();
     });
+    const _samplePolyline = (pts, dist) => {
+      let acc = 0;
+      for(let i = 0; i < pts.length - 1; i++){
+        const ax = pts[i][0], ay = pts[i][1], bx = pts[i + 1][0], by = pts[i + 1][1];
+        const seg = Math.hypot(bx - ax, by - ay);
+        if(acc + seg >= dist || i === pts.length - 2){
+          const k = seg > 1e-4 ? Math.max(0, Math.min(1, (dist - acc) / seg)) : 0;
+          return { x: ax + (bx - ax) * k, y: ay + (by - ay) * k, ang: Math.atan2(by - ay, bx - ax) };
+        }
+        acc += seg;
+      }
+      const p0 = pts[0];
+      return { x: p0[0], y: p0[1], ang: 0 };
+    };
+    const _drawCurvedOrTracked = (t) => {
+      const str = String(t.text || '');
+      if(!str) return;
+      const chars = Array.from(str);
+      const track = Number(t.tracking) || 0;
+      const widths = chars.map(ch => g.measureText(ch).width);
+      const totalW = widths.reduce((a, b) => a + b, 0) + track * Math.max(0, chars.length - 1);
+      const hasCurve = Array.isArray(t.curve) && t.curve.length >= 2;
+      const arcVal = (typeof t.arc === 'number' && Math.abs(t.arc) > 0.5) ? t.arc : 0;
+      g.lineJoin = 'round';
+      if(hasCurve){
+        let poly = t.curve;
+        if(poly[0][0] > poly[poly.length - 1][0]) poly = poly.slice().reverse();
+        let polyLen = 0;
+        for(let i = 0; i < poly.length - 1; i++) polyLen += Math.hypot(poly[i+1][0]-poly[i][0], poly[i+1][1]-poly[i][1]);
+        let cursor = Math.max(0, (polyLen - totalW) * 0.5);
+        for(let pass = 0; pass < 2; pass++){
+          let s = cursor;
+          for(let ci = 0; ci < chars.length; ci++){
+            const ch = chars[ci], cw = widths[ci];
+            const samp = _samplePolyline(poly, s + cw * 0.5);
+            g.save();
+            g.translate(samp.x, samp.y);
+            g.rotate(samp.ang);
+            if(pass === 0) g.strokeText(ch, 0, 0);
+            else g.fillText(ch, 0, 0);
+            g.restore();
+            s += cw + track;
+          }
+        }
+        return;
+      }
+      if(arcVal){
+        const span = Math.max(totalW * 1.05, 40);
+        const startX = -totalW * 0.5;
+        for(let pass = 0; pass < 2; pass++){
+          let cur = startX;
+          for(let ci = 0; ci < chars.length; ci++){
+            const ch = chars[ci], cw = widths[ci];
+            const mid = cur + cw * 0.5;
+            const u = mid / (span * 0.5);
+            const dy = -arcVal * (1 - u * u);
+            const slope = (2 * arcVal * u) / (span * 0.5);
+            g.save();
+            g.translate(t.x + mid, t.y + dy);
+            g.rotate(Math.atan(slope));
+            if(pass === 0) g.strokeText(ch, 0, 0);
+            else g.fillText(ch, 0, 0);
+            g.restore();
+            cur += cw + track;
+          }
+        }
+        return;
+      }
+      // Straight with tracking
+      const startX = t.x - totalW * 0.5;
+      for(let pass = 0; pass < 2; pass++){
+        let cur = startX;
+        for(let ci = 0; ci < chars.length; ci++){
+          const ch = chars[ci], cw = widths[ci];
+          if(pass === 0) g.strokeText(ch, cur + cw * 0.5, t.y);
+          else g.fillText(ch, cur + cw * 0.5, t.y);
+          cur += cw + track;
+        }
+      }
+    };
     S.texts.forEach((t,i)=>{
       g.save();
-      g.font = `700 ${t.size}px ${t.font}`;
+      const weight = t.weight || 700;
+      const italic = t.italic ? 'italic ' : '';
+      g.font = `${italic}${weight} ${t.size}px ${t.font || 'Georgia'}`;
       g.textAlign='center'; g.textBaseline='middle';
-      g.lineWidth=Math.max(3,t.size/7); g.strokeStyle=t.halo||'rgba(239,227,194,.85)';
-      g.strokeText(t.text,t.x,t.y);
-      g.fillStyle=t.color; g.fillText(t.text,t.x,t.y);
-      if(S.selectedText===i){ g.strokeStyle='#ffd75a'; g.setLineDash([6,4]); g.lineWidth=2; const w=g.measureText(t.text).width; g.strokeRect(t.x-w/2-8,t.y-t.size/2-6,w+16,t.size+12); }
+      g.lineJoin='round';
+      g.lineWidth = t.haloWidth != null ? t.haloWidth : Math.max(3, t.size / 6.5);
+      g.strokeStyle = t.halo || 'rgba(239,227,194,.85)';
+      g.fillStyle = t.color || INK;
+      const isRich = (Array.isArray(t.curve) && t.curve.length >= 2) || (typeof t.arc === 'number' && Math.abs(t.arc) > 0.5) || (Number(t.tracking) > 0);
+      if(isRich){
+        if(t.alpha != null) g.globalAlpha *= t.alpha;
+        _drawCurvedOrTracked(t);
+      } else {
+        if(t.alpha != null) g.globalAlpha *= t.alpha;
+        g.strokeText(t.text,t.x,t.y);
+        g.fillText(t.text,t.x,t.y);
+      }
+      if(S.selectedText===i){ g.strokeStyle='#ffd75a'; g.setLineDash([6,4]); g.lineWidth=2; const w=g.measureText(t.text).width + Math.max(0,(t.tracking||0)*Math.max(0,String(t.text||'').length-1)); g.strokeRect(t.x-w/2-8,t.y-t.size/2-6,w+16,t.size+12); }
       g.restore();
     });
     return;

@@ -32,9 +32,7 @@ const check = (name, ok, extra='') => { ok ? pass++ : fail++; console.log(`${ok?
 // Gate on the app's own count of outstanding plate work, not on a clock: six
 // plates are ~9 s of generation here and a 30 s timeout is a coin toss when the
 // machine is busy. The long timeout is only a safety net for a wedged worker.
-const settlePlates = () => page.waitForFunction(
-  () => window.platesState && window.platesState().painted === 6,
-  null, { timeout: 120000 }).catch(() => {});
+const settlePlates = () => page.waitForSelector('#cityShowcase', { timeout: 15000 }).catch(() => {});
 
 // 'load' rather than 'networkidle': the page keeps fetching stamp art,
 // so networkidle waits for 100+ requests and can time out.

@@ -48,7 +48,7 @@ await page.goto(URL + '?lang=en', { waitUntil: 'load', timeout: 60000 });
 await page.waitForTimeout(500);
 // Initial random-world bake + SwiftShader WebGL compile exceeds Playwright's 30s default
 // (~8.4s on card click + ~40.3s on #view3dBtn measured on unmodified baseline phase3).
-await page.click('#styleCards .card:first-child', { timeout: 60000 });
+await page.click('.hero-acts button[onclick*="openEditor"]', { timeout: 60000 });
 await page.waitForTimeout(900);
 
 // ============================================================================
@@ -207,7 +207,7 @@ check('F3b: Close-scale regional stamps registered in SPRITE_IDS',
 // ============================================================================
 await page.goto(URL + '?lang=pt', { waitUntil: 'load', timeout: 60000 });
 await page.waitForTimeout(500);
-await page.click('#styleCards .card:first-child', { timeout: 60000 });
+await page.click('.hero-acts button[onclick*="openEditor"]', { timeout: 60000 });
 await page.waitForTimeout(700);
 
 const ptInfo = await page.evaluate(() => {

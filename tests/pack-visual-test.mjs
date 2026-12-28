@@ -31,8 +31,7 @@ page.on('console', m => { if (m.type()==='error') errors.push(m.text()); });
 await page.goto(BASE, { waitUntil: 'load', timeout: 120000 });
 // the plates arrive from the worker, and abandonPlates() clears the map on the way
 // through the door; placing stamps while a plate is still landing loses half of them
-await page.waitForFunction(() => document.querySelectorAll('#styleCards .card canvas').length === 6,
-  null, { timeout: 30000 });
+await page.waitForSelector('#cityShowcase', { timeout: 15000 });
 await page.getByRole('button',{name:/create a world map/i}).first().click();
 await page.waitForTimeout(1800);
 

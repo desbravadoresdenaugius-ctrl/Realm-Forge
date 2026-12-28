@@ -74,7 +74,7 @@ await page.addInitScript(() => {
 // ============================================================================
 await page.goto(URL + '?lang=en', { waitUntil: 'load', timeout: 60000 });
 await page.waitForTimeout(400);
-await page.click('#styleCards .card:first-child', { timeout: 60000 });
+await page.click('.hero-acts button[onclick*="openEditor"]', { timeout: 60000 });
 await page.waitForSelector('#editor:not([hidden])', { timeout: 60000 });
 await page.waitForTimeout(500);
 
@@ -87,17 +87,20 @@ const catalogInfo = await page.evaluate(() => {
   const regIds = ids.filter(id => id.startsWith('regional_'));
   const tdIds = ids.filter(id => id.startsWith('td_'));
   const pngIds = ids.filter(id => !id.startsWith('regional_') && !id.startsWith('td_'));
-  // Ensure sprite grid renders thumbnails with cityTopdown active
+  // Switch scope to 'all' so both 36 td_* and 5 regional_* render thumbnails together
   const prevSub = S.subtheme;
+  const prevScope = typeof getStampScope === 'function' ? getStampScope() : 'world';
   S.subtheme = 'cityTopdown';
   if (subSel) subSel.value = 'cityTopdown';
-  if (typeof buildSpriteGrid === 'function') buildSpriteGrid();
+  if (typeof setStampScope === 'function') setStampScope('all');
+  else if (typeof buildSpriteGrid === 'function') buildSpriteGrid();
   const tdVecSources = tdIds.filter(id => spriteSource[id] === 'vector').length;
   const regVecSources = regIds.filter(id => spriteSource[id] === 'vector').length;
   const thumbImgs = [...document.querySelectorAll('#spriteGrid img')].filter(im => im.src && im.src.startsWith('data:image/')).length;
   S.subtheme = prevSub;
   if (subSel) subSel.value = prevSub || '';
-  if (typeof buildSpriteGrid === 'function') buildSpriteGrid();
+  if (typeof setStampScope === 'function') setStampScope(prevScope);
+  else if (typeof buildSpriteGrid === 'function') buildSpriteGrid();
   const toolBtns = document.querySelectorAll('.tool-btn').length;
   const cityBtn = document.getElementById('cityGenBtn');
   const inTopActions = !!(cityBtn && cityBtn.closest('#topActions'));
@@ -491,7 +494,7 @@ check('Cache M1: extractExternalMapLand() extracts land and bumps _pixVer.land',
 // ============================================================================
 await page.goto(URL + '?lang=pt', { waitUntil: 'load', timeout: 60000 });
 await page.waitForTimeout(400);
-await page.click('#styleCards .card:first-child', { timeout: 60000 });
+await page.click('.hero-acts button[onclick*="openEditor"]', { timeout: 60000 });
 await page.waitForSelector('#editor:not([hidden])', { timeout: 60000 });
 await page.waitForTimeout(400);
 await page.click('#cityGenBtn');
@@ -501,14 +504,19 @@ const ptCheck = await page.evaluate(() => {
   const title = document.getElementById('cityGenTitle')?.textContent?.trim() || '';
   const genBtn = document.getElementById('cgGenerateBtn')?.textContent?.trim() || '';
   const eraOpts = [...(document.getElementById('cgEra')?.options || [])].map(o => o.textContent.trim());
-  const cats = [...(document.getElementById('spriteCat')?.options || [])].map(o => o.textContent.trim());
+  const worldCats = [...(document.getElementById('spriteCat')?.options || [])].map(o => o.textContent.trim());
+  if (typeof setStampScope === 'function') setStampScope('city');
+  const cityCats = [...(document.getElementById('spriteCat')?.options || [])].map(o => o.textContent.trim());
+  if (typeof setStampScope === 'function') setStampScope('world');
   return {
     title,
     genBtn,
     eraOpts,
-    hasCidadeTopo36: cats.some(c => c === 'Cidade (Topo) (36)'),
-    hasRegional5: cats.some(c => c === 'Regional (5)'),
-    cats
+    hasRegional5: worldCats.some(c => c === 'Regional (5)'),
+    hasCityAll36: cityCats.some(c => c === 'Todas (36)'),
+    hasUrbanCats: ['Edifícios (7)','Cívico & Defesa (4)','Porto & Indústria (9)','Pontes & Transporte (7)','Campos & Natureza (6)','Detalhes & Efeitos (3)'].every(c => cityCats.includes(c)),
+    worldCats,
+    cityCats
   };
 });
 
@@ -516,9 +524,9 @@ check('PT-BR: #cityGenModal translated cleanly',
   /Cidade/i.test(ptCheck.title) && /Gerar/i.test(ptCheck.genBtn) &&
   ptCheck.eraOpts.some(e => /Fronteira|Medieval|Clássic|Contemporâne/i.test(e)),
   JSON.stringify({ title: ptCheck.title, genBtn: ptCheck.genBtn, eras: ptCheck.eraOpts }));
-check('PT-BR: sprite categories contain "Cidade (Topo) (36)" and "Regional (5)"',
-  ptCheck.hasCidadeTopo36 && ptCheck.hasRegional5,
-  JSON.stringify(ptCheck.cats));
+check('PT-BR: world scope has "Regional (5)" and city scope has 6 urban categories summing to 36',
+  ptCheck.hasRegional5 && ptCheck.hasCityAll36 && ptCheck.hasUrbanCats,
+  JSON.stringify({ worldCats: ptCheck.worldCats, cityCats: ptCheck.cityCats }));
 
 // ============================================================================
 // 7. Zero Console / Page Errors

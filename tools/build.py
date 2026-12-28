@@ -38,7 +38,7 @@ FONT_CSS = SRC / 'fonts.woff2.css'
 # uses, then inlined as base64 woff2. That is what keeps "one file that opens
 # from a USB stick" true: no CDN, no font request, no fallback flash.
 INTERFACE_FONTS = ['Cinzel', 'IMFellEnglish']
-SUBSET = 'U+0020-007E,U+2018-2019,U+201C-201D,U+2013-2014,U+2026'
+SUBSET = 'U+0020-007E,U+00A0-00FF,U+2013-2014,U+2018-2019,U+201C-201D,U+2026'
 
 HEADER = '''<!--
   RealmForge — a fantasy map editor in one file.

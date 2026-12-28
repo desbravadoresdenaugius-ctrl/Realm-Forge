@@ -181,19 +181,26 @@ check('no page errors in either language', en.errs.length + pt.errs.length === 0
 console.log('\n— The front door is translated —');
 {
   const { p, ctx } = await pageIn('pt-BR');
-  await p.waitForFunction(() => document.querySelectorAll('#styleCards .card').length === 6, null, { timeout: 90000 });
+  await p.waitForFunction(() => document.querySelectorAll('#cityShowcase .city-era-btn').length === 6, null, { timeout: 15000 });
   const r = await p.evaluate(() => ({
     badges: [...document.querySelectorAll('.hero-badges .badge')].map(x => x.textContent.trim()),
-    cards: [...document.querySelectorAll('#styleCards .card h4')].map(x => x.textContent.trim()),
-    plate: document.querySelector('#styleCards .plate-no')?.textContent.trim(),
+    cityHead: document.querySelector('#cityShowcaseSection h3')?.textContent.trim(),
+    cityTitle: document.querySelector('#cityShowcase h4')?.textContent.trim(),
+    eras: [...document.querySelectorAll('#cityShowcase .city-era-btn strong')].map(x => x.textContent.trim()),
+    heroActs: [...document.querySelectorAll('.hero-acts button')].map(x => x.textContent.trim()),
     title: document.title.slice(0, 22),
     footer: document.querySelector('#dashboard footer')?.innerText || '',
     roll: [document.querySelector('#rollBtn')?.textContent.trim(), document.querySelector('#rollKeepBtn')?.textContent.trim(), document.querySelector('#rollHint')?.textContent.trim()],
     remaining: [...document.querySelectorAll('#dashboard .section h3, #dashboard .how h4, #dashboard footer')].map(x => x.textContent.trim()).filter(x => x),
   }));
   check('the hero badges are Portuguese', r.badges[0] === 'Desenhe seu próprio litoral', r.badges.join(' / '));
-  check('the six style cards are Portuguese', r.cards[0] === 'Mundo Fantástico' && r.cards[5] === 'Floresta Élfica', r.cards.join(' / '));
-  check('the plate label is Portuguese', /^Prancha \d\d$/.test(r.plate || ''), r.plate);
+  check('the City showcase & 6 eras are Portuguese',
+    r.cityHead === 'Mapas de cidade, vistos de cima' &&
+    r.cityTitle === 'Estúdio de Cidades (Topo)' &&
+    r.eras[0] === 'Fronteira' && r.eras[5] === 'Contemporânea' &&
+    r.heroActs.some(x => x === 'Criar um mapa de cidade') &&
+    r.heroActs.some(x => x === 'Gerador de cidade'),
+    JSON.stringify({ cityHead: r.cityHead, eras: r.eras, heroActs: r.heroActs }));
   check('the browser tab title is Portuguese', /^RealmForge — um gera/.test(r.title), r.title);
   check('home footer is Portuguese', r.footer.includes('Sem servidor') && !r.footer.includes('No server'), r.footer.slice(0, 60));
   check('home instructions, headings and footer are Portuguese',

@@ -53,7 +53,9 @@ await page.goto(BASE, { waitUntil: 'load', timeout: 120000 });
 await page.waitForTimeout(1500);
 await page.screenshot({ path: OUT + '01-dashboard.png' });
 check('Dashboard loads', await page.locator('#dashboard').isVisible());
-check('Style cards rendered (6)', (await page.locator('#styleCards .card').count()) === 6, `got ${await page.locator('#styleCards .card').count()}`);
+check('City showcase rendered (6 eras, 0 old styleCards)',
+  (await page.locator('#styleCards .card').count()) === 0 && (await page.locator('#cityShowcase .city-era-btn').count()) === 6,
+  `cards=${await page.locator('#styleCards .card').count()}, eras=${await page.locator('#cityShowcase .city-era-btn').count()}`);
 check('The dice are on the home', (await page.locator('#rollBtn').count()) === 1 && (await page.locator('#rollCanvas').count()) === 1);
 check('Skills section present', await page.locator('#skillsSection').isVisible());
 

@@ -35,9 +35,7 @@ const check = (name, ok, extra='') => { ok ? pass++ : fail++; console.log(`${ok?
 // The plates bake in a worker. Opening a door is safe while they are in flight —
 // the door cancels them — but a test that then measures *the map* has to wait for
 // the last plate to land, or it races the cancel path.
-const settlePlates = () => page.waitForFunction(
-  () => document.querySelectorAll('#styleCards .card canvas').length === 6,
-  null, { timeout: 30000 }).catch(() => {});
+const settlePlates = () => page.waitForSelector('#cityShowcase', { timeout: 15000 }).catch(() => {});
 
 // 'load' rather than 'networkidle': the page keeps fetching stamp art,
 // so networkidle waits for 100+ requests and can time out.

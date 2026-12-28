@@ -213,6 +213,113 @@ const ROUTE_MODES = {
   ship:  { label:'Ship',  miPerDay:90, color:'#1c5d82', dash:[14,6,3,6] }
 };
 
+const ATLAS_PRESETS = {
+  engraved: {
+    id: 'engraved',
+    label: 'Engraved Parchment',
+    waterTop: '#8e816b', waterBot: '#6a5d4a', waterDeep: '#45392b',
+    shelfOuter: '#796c56', shelfInner: '#524535',
+    rippleStyle: 'engraved',
+    realmTintAlpha: 0.0,
+    regionBorders: false,
+    seaLanes: true,
+    seaLaneColor: 'rgba(244,234,210,0.72)',
+    mountainMist: false,
+    riverColor: '#3d2f20',
+    riverBankColor: null,
+    roadColor: '#4c3a23',
+    compassStyle: 'engraved',
+    compassAlpha: 0.44,
+    compassPos: { x: 0.65, y: 0.22, r: 0.145 },
+    titleStyle: 'scroll',
+    bannerPos: 'bottom-right',
+    biomeBlend: 0.15,
+    paperTone: '#ccb080',
+    labelPalette: {
+      realm: '#261a0e', city: '#281b0f', feature: '#312314', water: '#33281b',
+      halo: 'rgba(226,204,164,0.82)', waterHalo: 'rgba(182,166,138,0.58)'
+    }
+  },
+  atlas_biomes: {
+    id: 'atlas_biomes',
+    label: 'Biome Atlas',
+    waterTop: '#5b767c', waterBot: '#465e65', waterDeep: '#32454c',
+    shelfOuter: '#709096', shelfInner: '#a2c2c6',
+    rippleStyle: 'halo',
+    realmTintAlpha: 0.0,
+    regionBorders: true,
+    seaLanes: false,
+    seaLaneColor: 'rgba(218,234,238,0.45)',
+    mountainMist: false,
+    riverColor: '#6d96a3',
+    riverBankColor: 'rgba(176,204,210,0.48)',
+    roadColor: '#8d7b56',
+    compassStyle: 'silver',
+    compassAlpha: 0.88,
+    compassPos: { x: 0.10, y: 0.16, r: 0.068 },
+    titleStyle: 'box',
+    bannerPos: 'bottom-right',
+    biomeBlend: 1.0,
+    paperTone: null,
+    labelPalette: {
+      realm: '#f4f1e6', city: '#faf6ec', feature: '#f4f0e4', water: '#e4eef0',
+      halo: 'rgba(20,28,32,0.90)', waterHalo: 'rgba(22,34,40,0.82)'
+    }
+  },
+  illustrated: {
+    id: 'illustrated',
+    label: 'Illustrated Fantasy',
+    waterTop: '#236e87', waterBot: '#134d68', waterDeep: '#0c2f44',
+    shelfOuter: '#2c728f', shelfInner: '#4a9da8',
+    rippleStyle: 'shelf',
+    realmTintAlpha: 0.0,
+    regionBorders: false,
+    seaLanes: false,
+    seaLaneColor: 'rgba(232,244,246,0.38)',
+    mountainMist: true,
+    riverColor: '#66b5c4',
+    riverBankColor: 'rgba(216,232,208,0.68)',
+    roadColor: '#e2cf8c',
+    compassStyle: 'gold',
+    compassAlpha: 0.94,
+    compassPos: { x: 0.90, y: 0.13, r: 0.062 },
+    titleStyle: 'scroll',
+    bannerPos: 'top-left',
+    biomeBlend: 0.85,
+    paperTone: null,
+    labelPalette: {
+      realm: '#f8e6a6', city: '#f7ecd0', feature: '#f2e8cc', water: '#d8eef2',
+      halo: 'rgba(26,20,10,0.88)', waterHalo: 'rgba(10,32,46,0.78)'
+    }
+  },
+  continental: {
+    id: 'continental',
+    label: 'Macro Continental',
+    waterTop: '#1d5d85', waterBot: '#123e61', waterDeep: '#0a253d',
+    shelfOuter: '#2c728f', shelfInner: '#4a9da8',
+    rippleStyle: 'shelf',
+    realmTintAlpha: 0.0,
+    regionBorders: false,
+    seaLanes: false,
+    seaLaneColor: 'rgba(220,238,248,0.32)',
+    mountainMist: true,
+    riverColor: '#5fa4c4',
+    riverBankColor: 'rgba(186,214,224,0.45)',
+    roadColor: '#b5a273',
+    compassStyle: 'gold',
+    compassAlpha: 0.78,
+    compassPos: { x: 0.88, y: 0.84, r: 0.056 },
+    titleStyle: 'box',
+    bannerPos: 'bottom-center',
+    biomeBlend: 1.0,
+    paperTone: null,
+    labelPalette: {
+      realm: '#f4f0e4', city: '#f4f0e4', feature: '#ece8dc', water: '#d6eaf4',
+      halo: 'rgba(12,24,36,0.86)', waterHalo: 'rgba(8,22,36,0.80)'
+    }
+  }
+};
+
 const S = {
   tool:'select', brushSize:80, stampSize:52, roadClass:'road', opacity:.85, hardness:.7, landMode:'edge', landRough:.55,
   // Stamp ids come from two catalogues: the old procedural kit ('mountain') and
@@ -220,9 +327,10 @@ const S = {
   // default has to be one too — with the bare id the very first click on the map
   // placed the legacy vector mountain no matter which stamp was picked, because
   // nothing in the UI had written S.stamp yet.
-  terrain:'grass', stamp:'png:mountain', style:'fantasy', subtheme:null, cityMeta:null, customPalette:null, renderMode:'vivid', border:'none', mapScale:'continent',
+  terrain:'grass', stamp:'png:mountain', style:'fantasy', subtheme:null, cityMeta:null, customPalette:null, renderMode:'vivid', atlasPreset:null, border:'none', mapScale:'continent',
   riverAutoFlow:false, showPrintFold:false,
-  showGrid:false, showCompass:true, showTitle:false, aged:true,
+  showGrid:false, showCompass:true, showTitle:false, titleStyle:'box', showLegend:false, showRegionBorders:false, aged:true,
+  regionBorders:[],
   showScale:false, scaleWidth:1000, scaleUnit:'mi', scale:{width:1000,unit:'mi'},
   // E4b — where the compass sits, how big it is and which way it turns. It used
   // to be nailed to the top-right corner at a fixed radius, which measured 8.5%
@@ -293,7 +401,7 @@ const READ_FAST={willReadFrequently:true}
    shade the land from the real slopes (E3). Set by generateWorld(); null for a
    map that was drawn by hand instead of generated, which is why every reader of
    this must tolerate null. */
-const LW_WORLD = { height:null, heightW:0, heightH:0, seaLevel:0 };
+const LW_WORLD = { height:null, heightW:0, heightH:0, seaLevel:0, biome:null, temp:null, precip:null, coastDist:null, flow:null, realm:null, lake:null, atlasPreset:null };
 // Paper grain in the terrain tile (E3). Measured against the reference at each
 // value; see the note in getTexCanvas. Symmetric noise, so it costs no colour.
 const PAPER_GRAIN = 22;
@@ -477,10 +585,13 @@ function drawAgedOverlay(g){
     // no seam line at all: a 1 px darker hair is exactly the "biro" read this was
     // supposed to stop being. The two ramps meeting is the crease.
   };
-  foldAt(W*0.33); foldAt(W*0.66);
-  // coffee ring stain
-  g.strokeStyle='rgba(120,80,40,0.16)'; g.lineWidth=5;
-  g.beginPath(); g.arc(W*0.82,H*0.18,34,0,7); g.stroke();
+  const _agedAtlas = (typeof activeAtlasPreset === 'function') ? activeAtlasPreset() : null;
+  if(!_agedAtlas){
+    foldAt(W*0.33); foldAt(W*0.66);
+    // coffee ring stain
+    g.strokeStyle='rgba(120,80,40,0.16)'; g.lineWidth=5;
+    g.beginPath(); g.arc(W*0.82,H*0.18,34,0,7); g.stroke();
+  }
   g.restore();
 }
 
@@ -552,13 +663,30 @@ const SUBTHEMES = {
     fog: 0.10
   }
 };
+function activeAtlasPreset(){
+  return (S.atlasPreset && ATLAS_PRESETS[S.atlasPreset]) ? ATLAS_PRESETS[S.atlasPreset] : null;
+}
 function activeStyle(){
   const base = STYLES[S.style] || STYLES.fantasy;
   const sub = (S.subtheme && SUBTHEMES[S.subtheme]) ? SUBTHEMES[S.subtheme] : null;
-  const merged = sub ? Object.assign({}, base, {
-    waterTop: sub.waterTop, waterBot: sub.waterBot, waterDeep: sub.waterDeep,
-    border: sub.border, subtheme: sub.id
-  }) : base;
+  const atlas = (!sub) ? activeAtlasPreset() : null;
+  let merged = base;
+  if(atlas){
+    merged = Object.assign({}, base, {
+      waterTop: atlas.waterTop,
+      waterBot: atlas.waterBot,
+      waterDeep: atlas.waterDeep,
+      shelfOuter: atlas.shelfOuter,
+      shelfInner: atlas.shelfInner,
+      rippleStyle: atlas.rippleStyle,
+      atlasPreset: atlas.id
+    });
+  } else if(sub){
+    merged = Object.assign({}, base, {
+      waterTop: sub.waterTop, waterBot: sub.waterBot, waterDeep: sub.waterDeep,
+      border: sub.border, subtheme: sub.id
+    });
+  }
   if(!S.customPalette || typeof S.customPalette !== 'object') return merged;
   return Object.assign({}, merged, S.customPalette);
 }

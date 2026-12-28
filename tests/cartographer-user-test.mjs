@@ -51,15 +51,16 @@ await page.waitForTimeout(400);
 
 const homeProbe = await page.evaluate(() => ({
   brand: document.querySelector('#dashboard .logo h1')?.textContent?.trim() || '',
-  plates: document.querySelectorAll('#styleCards .card').length,
+  eras: document.querySelectorAll('#cityShowcase .city-era-btn').length,
+  cards: document.querySelectorAll('#styleCards .card').length,
   heroOk: (document.querySelector('#dashboard .hero img')?.naturalWidth || 0) >= 800
 }));
-check('Home carrega marca, herói e 6 pranchas fixas',
-  /Desbravadores de Naugius/i.test(homeProbe.brand) && homeProbe.plates === 6 && homeProbe.heroOk,
-  `brand="${homeProbe.brand}", plates=${homeProbe.plates}, heroOk=${homeProbe.heroOk}`);
+check('Home carrega marca, herói e vitrine de cidades com 6 eras',
+  /Desbravadores de Naugius/i.test(homeProbe.brand) && homeProbe.eras === 6 && homeProbe.cards === 0 && homeProbe.heroOk,
+  `brand="${homeProbe.brand}", eras=${homeProbe.eras}, cards=${homeProbe.cards}, heroOk=${homeProbe.heroOk}`);
 
 // 2. Test Editor tools like a real user
-await page.click('#styleCards .card:first-child');
+await page.click('.hero-acts button[onclick*="openEditor"]');
 await page.waitForTimeout(700);
 
 const toolJourney = await page.evaluate(async () => {

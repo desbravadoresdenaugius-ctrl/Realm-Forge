@@ -36,7 +36,7 @@ await page.addInitScript(() => {
 
 await page.goto(URL + '?lang=en', { waitUntil: 'load', timeout: 60000 });
 await page.waitForTimeout(500);
-await page.click('#styleCards .card:first-child');
+await page.click('.hero-acts button[onclick*="openEditor"]');
 await page.waitForTimeout(800);
 
 // 1. Lore tab exclusivity
@@ -180,7 +180,7 @@ check('Living World -> Editor auto-seeds interconnected Lore cards for realms & 
 // 8. PT-BR localization check
 await page.goto(URL + '?lang=pt', { waitUntil: 'load', timeout: 60000 });
 await page.waitForTimeout(500);
-await page.click('#styleCards .card:first-child');
+await page.click('.hero-acts button[onclick*="openEditor"]');
 await page.waitForTimeout(600);
 const ptProbe = await page.evaluate(() => ({
   loreTab: document.querySelector('.pane-tab[data-pane="lore"]')?.textContent?.trim(),

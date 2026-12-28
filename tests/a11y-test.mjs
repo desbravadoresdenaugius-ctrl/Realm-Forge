@@ -125,37 +125,30 @@ await page.evaluate(() => {
 await page.waitForTimeout(400);
 const homeAudit = await screenAudit('Home');
 
-// the nine home cards must be reachable and openable from the keyboard alone
+// the six Home city era shortcuts must be reachable and openable from the keyboard alone
 const cardKeys = await page.evaluate(() => {
-  const card = document.querySelector('#styleCards .card');
-  return { tag: card.tagName, focusable: card.tabIndex >= 0, label: (card.getAttribute('aria-label') || '').slice(0, 40) };
+  const btn = document.querySelector('#cityShowcase .city-era-btn');
+  return { tag: btn.tagName, focusable: btn.tabIndex >= 0, label: (btn.getAttribute('aria-label') || '').slice(0, 60) };
 });
-check('home cards are real buttons', cardKeys.tag === 'BUTTON' && cardKeys.focusable,
+check('home era buttons are real buttons', cardKeys.tag === 'BUTTON' && cardKeys.focusable,
   `${cardKeys.tag}, tabIndex ${cardKeys.focusable}`);
-check('…and carry the world name in their accessible name',
-  /Fantasy World/.test(cardKeys.label), cardKeys.label);
+check('…and carry the era name in their accessible name',
+  /Frontier/.test(cardKeys.label), cardKeys.label);
 
-// Enter on a focused card opens the editor. The card is an entry point, not a
-// generator, so the editor arrives open and empty on purpose — what is being
-// tested is that the keyboard can walk through the door at all.
-// What the keyboard needs is a card, not its art: the plates are baked in a worker
-// and arrive over a few seconds, and this audit re-shows the home directly instead
-// of rebuilding it, so waiting for six canvases would wait forever.
-await page.waitForFunction(() => document.querySelectorAll('#styleCards .card').length === 6,
+await page.waitForFunction(() => document.querySelectorAll('#cityShowcase .city-era-btn').length === 6,
   null, { timeout: 10000 });
-await page.focus('#styleCards .card');
+await page.focus('#cityShowcase .city-era-btn[data-era="frontier"]');
 await page.keyboard.press('Enter');
-/* the card opens its own style and its own world, asynchronously, for the same
-   reason as the Randomize above */
 await page.waitForFunction(() => !document.getElementById('editor').hidden
-  && typeof S !== 'undefined' && S.style === 'fantasy' && S.objects.length > 20,
-  null, { timeout: 60000 }).catch(() => {});
+  && typeof S !== 'undefined' && S.subtheme === 'cityTopdown',
+  null, { timeout: 15000 }).catch(() => {});
 const openedByKeyboard = await page.evaluate(() => ({
   editor: !document.getElementById('editor').hidden,
-  style: S.style,
+  subtheme: S.subtheme,
+  modalOpen: !!document.getElementById('cityGenModal')?.classList.contains('open'),
 }));
-check('Enter on a focused card opens that style in the editor',
-  openedByKeyboard.editor === true && openedByKeyboard.style === 'fantasy',
+check('Enter on a focused era button opens the City Generator in the editor',
+  openedByKeyboard.editor === true && openedByKeyboard.subtheme === 'cityTopdown' && openedByKeyboard.modalOpen === true,
   JSON.stringify(openedByKeyboard));
 
 await page.evaluate(() => { openLivingWorld(); });

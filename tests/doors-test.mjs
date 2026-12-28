@@ -62,8 +62,7 @@ const goHome = async () => {
   // 2-core box, so a 30 s wall-clock timeout is one bad neighbour away from a
   // crash that says "TimeoutError" and nothing about plates. The timeout below
   // is a safety net for a wedged worker; the gate is `outstanding`.
-  await page.waitForFunction(() => window.platesState && window.platesState().painted === 6,
-    null, { timeout: 120000 });
+  await page.waitForSelector('#cityShowcase .city-era-btn', { timeout: 30000 });
 };
 const landHash = () => page.evaluate(() => {
   const c = document.createElement('canvas'); c.width = 80; c.height = 50;
@@ -74,17 +73,19 @@ const landHash = () => page.evaluate(() => {
 });
 
 await page.goto(BASE, { waitUntil: 'load', timeout: 120000 });
-await page.waitForTimeout(2400);
+await page.waitForTimeout(800);
 
 /* ------------------------------------------------------------ the doors ---- */
 console.log('\n— Every home control does something —');
 const clickable = await page.evaluate(() => {
   const buttons = [...document.querySelectorAll('#dashboard button')].map(b => b.textContent.trim().replace(/\s+/g, ' '));
+  const eras = document.querySelectorAll('#cityShowcase .city-era-btn').length;
   const cards = document.querySelectorAll('#styleCards .card').length;
-  return { buttons, cards };
+  return { buttons, eras, cards };
 });
-check('the home offers buttons and cards to test', clickable.buttons.length >= 8 && clickable.cards === 6,
-  `${clickable.buttons.length} buttons, ${clickable.cards} cards`);
+check('the home offers buttons and 6 city era shortcuts (0 old styleCards)',
+  clickable.buttons.length >= 12 && clickable.eras === 6 && clickable.cards === 0,
+  `${clickable.buttons.length} buttons, ${clickable.eras} eras, ${clickable.cards} old cards`);
 
 // mobile-width smoke test: nothing on the home may sit off the right edge
 const overflow = await page.evaluate(() => {
@@ -127,24 +128,12 @@ const selfTestHonest = await page.evaluate(async () => {
 check('the self-test reports a failure when something is actually broken', selfTestHonest === true,
   'it printed PASS for everything even with a control missing');
 
-/* -------------------------------------------------------- style cards ---- */
-console.log('\n— The six style cards each open their own theme —');
-const styleExpect = [
-  ['Fantasy World', 'fantasy'], ['Dark Fantasy', 'dark'], ['Vintage Map', 'vintage'],
-  ['Arctic Realm', 'arctic'], ['Desert World', 'desert'], ['Elven Forest', 'forest'],
-];
-for (const [label, style] of styleExpect) {
-  await goHome();
-  await page.click(`#styleCards .card:has-text("${label}")`);
-  /* A card opens its own world, and that world is placed asynchronously now: it
-     waits for the stamp art before it paints (generator.js). The fixed 1100 ms
-     was enough when the world was generated inline; under the battery's load the
-     card was still waiting for art at 1100 ms and the check read a blank map.
-     Wait for the state the card promises: a style set AND a world placed. */
-  await page.waitForFunction(style => !document.getElementById('editor').hidden
-    && window.__rf && window.__rf.S && window.__rf.S.style === style
-    && window.__rf.S.objects.length > 20,
-    style, { timeout: 30000 }).catch(() => {});
+/* -------------------------------------------------------- themes & doors ---- */
+console.log('\n— All six themes open with painted water —');
+const styleExpect = ['fantasy', 'dark', 'vintage', 'arctic', 'desert', 'forest'];
+for (const style of styleExpect) {
+  await page.evaluate(st => openEditor(st), style);
+  await page.waitForTimeout(250);
   const got = await page.evaluate(() => ({
     style: S.style,
     select: document.getElementById('styleSelect').value,
@@ -153,19 +142,11 @@ for (const [label, style] of styleExpect) {
       const g = c.getContext('2d'); g.drawImage(waterC, 0, 0, 20, 12);
       return [...g.getImageData(10, 6, 1, 1).data].slice(0, 3); })(),
   }));
-  check(`"${label}" opens the editor in ${style} with painted water`,
+  check(`openEditor("${style}") opens with painted water`,
     got.editor && got.style === style && got.select === style && got.sea.some(v => v > 0),
     JSON.stringify(got));
 }
 
-// The theme must survive the first Randomize, which repaints the sea.
-//
-// The sample used to be ONE pixel of the water layer, compared exactly. That was
-// not measuring the theme: a randomize makes a different world, so that pixel
-// may sit under a shallow shelf in the new one and not the old (measured:
-// 21,21,18 -> 20,20,17 — a one-step difference in the shelf's fade, while the
-// theme was intact). The theme is the STYLE and the sea's mean colour, so that
-// is what is compared: same style id, and a mean within a couple of levels.
 const seaMean = () => page.evaluate(() => {
   const c = document.createElement('canvas'); c.width = 60; c.height = 40;
   const g = c.getContext('2d'); g.drawImage(waterC, 0, 0, 60, 40);
@@ -174,9 +155,8 @@ const seaMean = () => page.evaluate(() => {
   for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i+1]; b += d[i+2]; n++; }
   return [Math.round(r/n), Math.round(gg/n), Math.round(b/n)];
 });
-await goHome();
-await page.click('#styleCards .card:has-text("Dark Fantasy")');
-await page.waitForTimeout(1100);
+await page.evaluate(() => openEditor('dark'));
+await page.waitForTimeout(400);
 const darkBefore = await seaMean();
 await page.click('#randomBtn');
 await page.waitForTimeout(2600);

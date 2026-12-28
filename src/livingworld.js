@@ -120,6 +120,9 @@ function lwConfig(){
     temper:document.getElementById('lwTemper')?.value||'balanced',
     theme:document.getElementById('lwTheme')?.value||'classic',
     scale:document.getElementById('lwScale')?.value||'continent',
+    atlasPreset:document.getElementById('lwAtlasPreset')?.value||'',
+    showBorders:!!document.getElementById('lwShowBorders')?.checked,
+    showLegend:!!document.getElementById('lwShowLegend')?.checked,
     targetContinents:+(document.getElementById('lwTargetCont')?.value||0),
     shape:(window.__lwDescMod&&window.__lwDescMod.shape)||'normal',
     reliefDir:(window.__lwDescMod&&window.__lwDescMod.reliefDir)||'none',
@@ -540,23 +543,38 @@ async function lwGenerate(){
     // - continent / world: tectonic multi-mass layout with clean margin falloff
     {
       const sc = (cfg.targetContinents > 0 && cfg.shape !== 'archipelago') ? 'world' : (cfg.scale || 'continent');
-      const m = sc === 'regional' ? 0.04 : (sc === 'island' ? 0.14 : 0.08);
+      const mBase = sc === 'regional' ? 0.05 : (sc === 'island' ? 0.14 : 0.11);
+      const sdOff = ((cfg.seed || 42) % 97) * 0.73;
       for(let y=0;y<GH;y++) for(let x=0;x<GW;x++){
         const i = lwIdx(x,y);
         const u = x/(GW-1), v = y/(GH-1);
-        const e = Math.min(1, Math.min(Math.min(u,1-u), Math.min(v,1-v)) / m);
+        const warpX = (fbm(u * 4.6 + 7.1 + sdOff, v * 5.2 + 2.9, 4) - 0.47) * 0.22;
+        const warpN = (fbm(u * 5.0 + 19.3, v * 3.8 + 11.7 + sdOff, 4) - 0.47) * 0.22;
+        const warpS = (fbm(u * 4.2 + 31.7 + sdOff, v * 4.6 + 5.3, 4) - 0.47) * 0.32
+                    + (fbm(u * 9.8 + 3.1, v * 7.8 + 17.9 + sdOff, 3) - 0.47) * 0.16;
+        const mL = Math.max(0.05, mBase + warpX);
+        const mR = Math.max(0.05, mBase - warpX * 0.85);
+        const mN = Math.max(0.05, mBase + warpN);
+        const mS = Math.max(0.10, mBase * 1.55 + warpS);
+        const ex = Math.min(1, Math.min(u / mL, (1 - u) / mR));
+        const ey = Math.min(1, Math.min(v / mN, (1 - v) / mS));
+        const e = Math.min(ex, ey);
         const edge = e*e*(3-2*e);
+        // Carve natural gulfs and peninsulas across the lower third so southern coasts curve organically
+        const southCarve = v > 0.62
+          ? Math.pow((v - 0.62) / 0.38, 1.25) * Math.max(0, 0.60 - fbm(u * 6.8 + 41.2 + sdOff, v * 5.6 + 9.7, 4)) * 0.90
+          : 0;
         if(sc === 'island'){
           const d = Math.hypot((u - 0.5) * 1.15, (v - 0.5) * 1.25);
-          LW.height[i] = LW.height[i] * 0.72 + Math.max(0, 1 - d * 1.65) * 0.58 - (1 - edge) * 0.60;
+          LW.height[i] = LW.height[i] * 0.72 + Math.max(0, 1 - d * 1.65) * 0.58 - (1 - edge) * 0.60 - southCarve * 0.5;
         } else if(sc === 'archipelago'){
           const isl = fbm(x * 0.045 + 13, y * 0.045 + 7, 4);
-          LW.height[i] = LW.height[i] * 0.58 + (isl - 0.42) * 0.78 - (1 - edge) * 0.55;
+          LW.height[i] = LW.height[i] * 0.58 + (isl - 0.42) * 0.78 - (1 - edge) * 0.55 - southCarve * 0.35;
         } else if(sc === 'regional'){
           const coast = Math.max(0, (u - 0.72) * 1.6);
-          LW.height[i] = LW.height[i] * 0.85 + 0.18 - coast * 0.48 - (1 - edge) * 0.25;
+          LW.height[i] = LW.height[i] * 0.85 + 0.18 - coast * 0.48 - (1 - edge) * 0.25 - southCarve * 0.4;
         } else {
-          LW.height[i] -= (1-edge)*0.55;
+          LW.height[i] -= (1-edge)*0.72 + southCarve;
         }
       }
     }
@@ -652,24 +670,56 @@ async function lwGenerate(){
     const climOff=(cfg.clim-0.5)*10;
     for(let y=0;y<GH;y++){
       const lat=(y/GH-0.5)*2;
-      const zonal=1700*Math.exp(-Math.pow(Math.abs(lat)-0.08,2)/0.07)+650*Math.exp(-Math.pow(Math.abs(lat)-0.55,2)/0.05)+220;
-      for(let x=0;x<GW;x++){
+      const zonal=1700*Math.exp(-Math.pow(Math.abs(lat)-0.08,2)/0.07)+650*Math.exp(-Math.pow(Math.abs(lat)-0.55,2)/0.05)+240;
+      // Windward-to-leeward 1D moisture sweep along latitude row for real orographic rain shadows
+      const windX=Math.abs(lat)<0.3?-1:(Math.abs(lat)<0.65?1:-1);
+      const xStart=windX>0?0:GW-1;
+      const xEnd=windX>0?GW:-1;
+      const xStep=windX;
+      let moisture=1.15;
+      let prevH=LW.height[lwIdx(xStart,y)];
+      for(let x=xStart; x!==xEnd; x+=xStep){
         const i=lwIdx(x,y);
-        const hNorm=Math.max(0,(LW.height[i]-LW.seaLevel)/(1-LW.seaLevel||1));
+        const h=LW.height[i];
+        const isWater=(h<=LW.seaLevel) || (LW.lake && LW.lake[i]);
+        const hNorm=Math.max(0,(h-LW.seaLevel)/(1-LW.seaLevel||1));
         LW.temp[i]=29-36*Math.abs(lat)-hNorm*13+climOff;
-        // wind direction by band (for orographic lookup)
-        const windX=Math.abs(lat)<0.3?-1:(Math.abs(lat)<0.65?1:-1);
-        const ux=Math.max(0,Math.min(GW-1,x-windX*3)), uy=y;
-        const upH=LW.height[lwIdx(ux,uy)];
-        let p=zonal*(0.45+0.55*Math.exp(-LW.coastDist[i]/55));
-        if(upH>LW.height[i]+0.03) p*=1.55; else if(upH<LW.height[i]-0.03) p*=0.62;
+        let rainFactor=1.0;
+        if(isWater){
+          // Recharge air mass over open sea / inland lakes
+          moisture=Math.min(1.38, moisture + 0.085);
+          prevH=LW.seaLevel;
+          rainFactor=0.95;
+        } else {
+          const dh=h - prevH;
+          if(dh > 0.008){
+            // Upslope condensation: heavy orographic rainfall on windward flanks
+            const lift=Math.min(0.65, dh * 9.5);
+            const cond=moisture * lift;
+            moisture=Math.max(0.14, moisture - cond * 0.92);
+            rainFactor=0.92 + cond * 2.15;
+          } else if(dh < -0.008){
+            // Leeward descent: adiabatic drying & real rain shadow
+            moisture=Math.max(0.12, moisture * 0.88);
+            rainFactor=0.38 + moisture * 0.42;
+          } else {
+            // Flat interior: gradual moisture depletion with distance from coast
+            const coastDecay=0.978;
+            rainFactor=0.45 + moisture * 0.68;
+            moisture=Math.max(0.14, moisture * coastDecay - 0.004);
+          }
+          // High ridges themselves intercept moisture sharply
+          if(hNorm > 0.55) moisture=Math.max(0.12, moisture - 0.045);
+          prevH=h;
+        }
+        let p=zonal * rainFactor * (0.72 + 0.28 * Math.exp(-LW.coastDist[i]/70));
         if(cfg.climDir==='north_cold') LW.temp[i] -= (1 - y/GH)*10;
         else if(cfg.climDir==='south_cold') LW.temp[i] -= (y/GH)*10;
         else if(cfg.climDir==='north_dry'){ p *= (0.35 + 0.85*(y/GH)); LW.temp[i] += (1-y/GH)*5; }
         else if(cfg.climDir==='south_dry'){ p *= (0.35 + 0.85*(1-y/GH)); LW.temp[i] += (y/GH)*5; }
         else if(cfg.climDir==='arid'){ p *= 0.35; LW.temp[i] += 5; }
         else if(cfg.climDir==='lush'){ p *= 1.55; }
-        LW.precip[i]=Math.max(0,p*(0.85+r()*0.3));
+        LW.precip[i]=Math.max(0,p*(0.88+r()*0.24));
       }
     }
   }
@@ -1297,7 +1347,62 @@ function lwRenderView(){
       put(i,((n>>16)&255)*k,((n>>8)&255)*k,(n&255)*k);
     }
     lwLegend(LW.realms.map(rm=>[rm.name,rm.color]));
-  } else { // final antique
+  } else { // final antique (or active Atlas preset)
+    const presetKey = document.getElementById('lwAtlasPreset')?.value || '';
+    const hasAtlas = !!(presetKey && typeof ATLAS_PRESETS !== 'undefined' && ATLAS_PRESETS[presetKey] && typeof synthesizeAtlasTerrain === 'function');
+    if(hasAtlas){
+      const cv = document.getElementById('lwCanvas');
+      const gg = cv.getContext('2d');
+      const preset = ATLAS_PRESETS[presetKey];
+      // Paint water base in preview
+      const wGrad = gg.createLinearGradient(0, 0, cv.width, cv.height);
+      wGrad.addColorStop(0, preset.waterTop);
+      wGrad.addColorStop(0.55, preset.waterBot);
+      wGrad.addColorStop(1, preset.waterDeep);
+      gg.fillStyle = wGrad;
+      gg.fillRect(0, 0, cv.width, cv.height);
+      // Synthesize crisp continuous terrain into offscreen buffer masked by land
+      const landC = makeCanvas(cv.width, cv.height), lc = landC.getContext('2d');
+      const maskS = makeCanvas(GW, GH), ms = maskS.getContext('2d');
+      const mImg = ms.createImageData(GW, GH);
+      for(let i=0;i<GN;i++){
+        const on = LW.height[i]>LW.seaLevel && !(LW.lake && LW.lake[i]);
+        mImg.data[i*4]=mImg.data[i*4+1]=mImg.data[i*4+2]=255; mImg.data[i*4+3]=on?255:0;
+      }
+      ms.putImageData(mImg, 0, 0);
+      synthesizeAtlasTerrain(lc, presetKey, {
+        height: LW.height, heightW: GW, heightH: GH, seaLevel: LW.seaLevel,
+        temp: LW.temp, precip: LW.precip, coastDist: LW.coastDist, flow: LW.flow,
+        lake: LW.lake, biome: LW.biome, realm: LW.realm
+      }, cv.width, cv.height);
+      lc.globalCompositeOperation = 'destination-in';
+      lc.drawImage(maskS, 0, 0, cv.width, cv.height);
+      lc.globalCompositeOperation = 'source-over';
+      gg.drawImage(landC, 0, 0);
+      // Skip the flat lwBlit since we painted directly at preview resolution
+      lwLegend([['Ocean', preset.waterBot], ['Shelf', preset.shelfInner], ['River', preset.riverColor]]);
+      // Draw rivers & overlays below (fall through to river stroke + settlements)
+      if(LW.rivers.length){
+        const rx = cv.width/GW, ry = cv.height/GH;
+        gg.save(); gg.lineCap='round'; gg.lineJoin='round';
+        LW.rivers.forEach(path=>{
+          if(path.length<2) return;
+          const rev = path.slice().reverse();
+          for(let i=0;i<rev.length-1;i++){
+            const frac = i / Math.max(1, rev.length-1);
+            gg.strokeStyle = preset.riverColor;
+            gg.lineWidth = Math.max(0.8, (0.4 + frac*1.4)*Math.max(1, rx*0.55));
+            gg.beginPath();
+            gg.moveTo(rev[i][0]*rx+rx/2, rev[i][1]*ry+ry/2);
+            gg.lineTo(rev[i+1][0]*rx+rx/2, rev[i+1][1]*ry+ry/2);
+            gg.stroke();
+          }
+        });
+        gg.restore();
+      }
+      if(typeof lwRenderHeraldryRow==='function') lwRenderHeraldryRow();
+      return;
+    }
     for(let i=0;i<GN;i++){
       if(LW.height[i]<=LW.seaLevel){
         const depth=LW.height[i]/LW.seaLevel;
@@ -1503,6 +1608,12 @@ function lwShareDecode(code){
     if(theme && cfg.theme) theme.value=cfg.theme;
     const scaleEl=document.getElementById('lwScale');
     if(scaleEl && cfg.scale) scaleEl.value=cfg.scale;
+    const apEl=document.getElementById('lwAtlasPreset');
+    if(apEl && typeof cfg.atlasPreset === 'string') apEl.value=cfg.atlasPreset;
+    const bdEl=document.getElementById('lwShowBorders');
+    if(bdEl && typeof cfg.showBorders === 'boolean') bdEl.checked=cfg.showBorders;
+    const lgEl=document.getElementById('lwShowLegend');
+    if(lgEl && typeof cfg.showLegend === 'boolean') lgEl.checked=cfg.showLegend;
 
     // hand-written cultures, including the relations matrix
     const manual=document.getElementById('lwCultManual');
@@ -1645,29 +1756,63 @@ function lwExportStyledMap(viewOverride, opts){
   }
   sg.putImageData(img, 0, 0);
 
-  // Upscale smoothly into 1600x1000 canvas
-  g.imageSmoothingEnabled = true;
-  g.drawImage(small, 0, 0, EW, EH);
+  // Upscale smoothly into 1600x1000 canvas (or synthesize continuous Atlas terrain!)
+  const exportAtlasKey = document.getElementById('lwAtlasPreset')?.value || '';
+  const exportAtlas = (view === 'final' && exportAtlasKey && typeof ATLAS_PRESETS !== 'undefined' && ATLAS_PRESETS[exportAtlasKey]) ? ATLAS_PRESETS[exportAtlasKey] : null;
+  if(exportAtlas && typeof synthesizeAtlasTerrain === 'function'){
+    const wGrad = g.createLinearGradient(0, 0, EW, EH);
+    wGrad.addColorStop(0, exportAtlas.waterTop);
+    wGrad.addColorStop(0.55, exportAtlas.waterBot);
+    wGrad.addColorStop(1, exportAtlas.waterDeep);
+    g.fillStyle = wGrad;
+    g.fillRect(0, 0, EW, EH);
+    const landC = makeCanvas(EW, EH), lc = landC.getContext('2d');
+    const maskS = makeCanvas(GW, GH), ms = maskS.getContext('2d');
+    const mImg = ms.createImageData(GW, GH);
+    for(let i=0;i<GN;i++){
+      const on = LW.height[i]>LW.seaLevel && !(LW.lake && LW.lake[i]);
+      mImg.data[i*4]=mImg.data[i*4+1]=mImg.data[i*4+2]=255; mImg.data[i*4+3]=on?255:0;
+    }
+    ms.putImageData(mImg, 0, 0);
+    synthesizeAtlasTerrain(lc, exportAtlasKey, {
+      height: LW.height, heightW: GW, heightH: GH, seaLevel: LW.seaLevel,
+      temp: LW.temp, precip: LW.precip, coastDist: LW.coastDist, flow: LW.flow,
+      lake: LW.lake, biome: LW.biome, realm: LW.realm
+    }, EW, EH);
+    lc.globalCompositeOperation = 'destination-in';
+    lc.drawImage(maskS, 0, 0, EW, EH);
+    lc.globalCompositeOperation = 'source-over';
+    g.drawImage(landC, 0, 0);
+  } else {
+    g.imageSmoothingEnabled = true;
+    g.drawImage(small, 0, 0, EW, EH);
+  }
 
   const sx = EW / GW, sy = EH / GH;
-  // 2. Smooth rivers
+  // 2. Smooth tapered rivers (reversed from upstream LW.rivers)
   if(LW.rivers.length){
     g.save();
     g.lineCap='round'; g.lineJoin='round';
-    g.strokeStyle='rgba(44,96,142,0.82)';
-    g.lineWidth=3.0;
+    const rCol = (exportAtlas && exportAtlas.riverColor) || 'rgba(44,96,142,0.85)';
+    const bCol = (exportAtlas && exportAtlas.riverBankColor) || null;
     LW.rivers.forEach(path=>{
       if(path.length<2) return;
-      g.beginPath();
-      path.forEach(([px,py], idx)=>{
-        const x=px*sx+sx/2, y=py*sy+sy/2;
-        if(!idx) g.moveTo(x,y);
-        else {
-          const [qx,qy]=path[idx-1];
-          g.quadraticCurveTo(qx*sx+sx/2, qy*sy+sy/2, (x+qx*sx+sx/2)/2, (y+qy*sy+sy/2)/2);
+      const rev = path.slice().reverse().map(([px,py]) => [px*sx+sx/2, py*sy+sy/2]);
+      const pts = (typeof _subdivideSmooth === 'function') ? _subdivideSmooth(rev, 1) : rev;
+      if(bCol){
+        g.strokeStyle = bCol;
+        for(let i=0;i<pts.length-1;i++){
+          const f = i / Math.max(1, pts.length-1);
+          g.lineWidth = Math.max(1.8, (1.4 + f*3.2) + 1.8);
+          g.beginPath(); g.moveTo(pts[i][0], pts[i][1]); g.lineTo(pts[i+1][0], pts[i+1][1]); g.stroke();
         }
-      });
-      g.stroke();
+      }
+      g.strokeStyle = rCol;
+      for(let i=0;i<pts.length-1;i++){
+        const f = i / Math.max(1, pts.length-1);
+        g.lineWidth = Math.max(1.1, 1.3 + f*3.0);
+        g.beginPath(); g.moveTo(pts[i][0], pts[i][1]); g.lineTo(pts[i+1][0], pts[i+1][1]); g.stroke();
+      }
     });
     g.restore();
   }
@@ -1810,109 +1955,787 @@ function lwExportStyledMap(viewOverride, opts){
   }
   return out.toDataURL('image/png');
 }
+/* ---------- Atlas Cartography Engine (M4) ---------- */
+function _atlasHash2(x, y){
+  let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263);
+  n = (n ^ (n >>> 13)) | 0;
+  n = Math.imul(n, 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+}
+function _atlasNoise(x, y){
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = _atlasHash2(xi, yi), b = _atlasHash2(xi + 1, yi);
+  const c = _atlasHash2(xi, yi + 1), d = _atlasHash2(xi + 1, yi + 1);
+  return (a + (b - a) * u) + ((c + (d - c) * u) - (a + (b - a) * u)) * v;
+}
+function _atlasFbm(x, y, oct){
+  let s = 0, a = 0.5, f = 1, norm = 0;
+  for(let i = 0; i < oct; i++){
+    s += _atlasNoise(x * f, y * f) * a;
+    norm += a; a *= 0.5; f *= 2.03;
+  }
+  return s / norm;
+}
+function _sampleBilinear(arr, sw, sh, fx, fy){
+  if(!arr || !sw || !sh) return 0;
+  const cx = Math.max(0, Math.min(sw - 1.001, fx));
+  const cy = Math.max(0, Math.min(sh - 1.001, fy));
+  const x0 = cx | 0, y0 = cy | 0;
+  const tx = cx - x0, ty = cy - y0;
+  const x1 = x0 + 1 < sw ? x0 + 1 : x0;
+  const y1 = y0 + 1 < sh ? y0 + 1 : y0;
+  const i00 = y0 * sw + x0, i10 = y0 * sw + x1;
+  const i01 = y1 * sw + x0, i11 = y1 * sw + x1;
+  const top = arr[i00] + (arr[i10] - arr[i00]) * tx;
+  const bot = arr[i01] + (arr[i11] - arr[i01]) * tx;
+  return top + (bot - top) * ty;
+}
+function _mix3(a, b, t){
+  const k = t < 0 ? 0 : t > 1 ? 1 : t;
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+}
+function _smoothstep(e0, e1, x){
+  const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0 || 1e-6)));
+  return t * t * (3 - 2 * t);
+}
+
+/* Continuous high-resolution terrain synthesizer replacing flat GWxGH biome fills.
+   Combines bilinear height, slope/rock outcrops, latitude, temperature, precipitation
+   (real rain shadow), river floodplain proximity, coastal distance, and multi-octave fBm. */
+function synthesizeAtlasTerrain(targetCtx, presetKey, src, outW, outH){
+  const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  const preset = (typeof ATLAS_PRESETS !== 'undefined' && ATLAS_PRESETS[presetKey]) ? ATLAS_PRESETS[presetKey] : null;
+  if(!preset || !src || !src.height || !src.heightW) return 0;
+  const tw = outW || W, th = outH || H;
+  // Synthesize at crisp 640x400 field then upscale smoothly + add fine WxH grain
+  const rw = Math.min(tw, 640);
+  const rh = Math.max(1, Math.round(rw * th / tw));
+  const sw = src.heightW, sh = src.heightH;
+  const Hfield = src.height, sea = src.seaLevel || 0;
+  const hSpan = Math.max(0.08, 1 - sea);
+  const Tfield = src.temp || null;
+  const Pfield = src.precip || null;
+  const Cfield = src.coastDist || null;
+  const Ffield = src.flow || null;
+  const Rfield = src.realm || null;
+  const realmTintAlpha = preset.realmTintAlpha || 0;
+  const realmColors = (typeof LW !== 'undefined' && Array.isArray(LW.realms))
+    ? LW.realms.map(rm => {
+        const n = parseInt(String(rm.color || '#8c6d46').replace('#',''), 16) || 0;
+        return [(n>>16)&255, (n>>8)&255, n&255];
+      }) : [];
+
+  const buf = makeCanvas(rw, rh), bg = buf.getContext('2d');
+  const img = bg.createImageData(rw, rh), d = img.data;
+  const invSpan = 1 / hSpan;
+  const id = preset.id;
+
+  // Color anchors per Atlas preset
+  const P = id === 'engraved' ? {
+    beach: [216,192,148], low: [204,174,124], mid: [176,144,96],
+    forest: [132,104,64], dry: [198,166,112], slope: [122,94,58],
+    peak: [228,208,168], snow: [232,216,182], valley: [188,160,110]
+  } : id === 'atlas_biomes' ? {
+    ice: [224,230,228], tundra: [198,208,204], taiga: [60,86,62],
+    temperate: [96,124,66], meadow: [132,150,76], steppe: [182,168,112],
+    desert: [214,184,124], badlands: [176,120,76], savanna: [152,146,84],
+    jungle: [54,94,48], swamp: [78,104,76], beach: [202,188,142],
+    rock: [138,130,116], snow: [234,238,236]
+  } : id === 'illustrated' ? {
+    ice: [222,226,216], tundra: [174,178,136], taiga: [64,82,36],
+    temperate: [126,136,52], meadow: [160,158,72], steppe: [176,154,84],
+    desert: [206,174,104], badlands: [154,114,68], savanna: [166,148,68],
+    jungle: [56,82,28], swamp: [88,100,52], beach: [204,184,122],
+    rock: [148,124,78], snow: [230,222,198]
+  } : { // continental macro realism
+    ice: [234,234,220], tundra: [182,186,162], taiga: [52,64,32],
+    temperate: [108,132,46], meadow: [140,154,60], steppe: [190,164,86],
+    desert: [204,172,96], autumn: [158,78,38], volcanic: [78,74,66],
+    jungle: [48,80,32], swamp: [82,98,52], beach: [200,174,106],
+    rock: [128,118,98], snow: [238,238,228]
+  };
+
+  for(let py = 0; py < rh; py++){
+    const v = py / rh;
+    const fy = v * (sh - 1);
+    const lat = Math.abs(v - 0.5) * 2; // 0 equator -> 1 poles
+    for(let px = 0; px < rw; px++){
+      const u = px / rw;
+      const fx = u * (sw - 1);
+      const h = _sampleBilinear(Hfield, sw, sh, fx, fy);
+      const hN = Math.max(0, (h - sea) * invSpan);
+      // Gradient slope for rock outcrops & ridge texture
+      const hx = _sampleBilinear(Hfield, sw, sh, fx + 1.0, fy) - _sampleBilinear(Hfield, sw, sh, fx - 1.0, fy);
+      const hy = _sampleBilinear(Hfield, sw, sh, fx, fy + 1.0) - _sampleBilinear(Hfield, sw, sh, fx, fy - 1.0);
+      const slope = Math.hypot(hx, hy) * 14;
+      const lit = Math.max(-1, Math.min(1, (-hx - hy) * 12));
+
+      // Multi-octave fBm for natural organic transitions & micro-detail
+      const nMacro = _atlasFbm(u * 6.5 + 3.1, v * 4.2 + 1.7, 3);
+      const nMed   = _atlasFbm(u * 20.0 + 11.4, v * 13.0 + 5.9, 3);
+      const nFine  = _atlasNoise(u * 68.0 + 27.3, v * 42.0 + 9.2);
+
+      // Climate signals (with graceful fallback when LW_WORLD comes from classic generator)
+      const temp = Tfield
+        ? _sampleBilinear(Tfield, sw, sh, fx, fy) + (nMacro - 0.5) * 4.0
+        : (28 - 36 * Math.pow(lat, 0.95) - hN * 14 + (nMacro - 0.5) * 7.5);
+      const precip = Pfield
+        ? _sampleBilinear(Pfield, sw, sh, fx, fy) + (nMacro - 0.5) * 180
+        : (620 + (1 - Math.abs(lat - 0.25)) * 450 + (nMed - 0.5) * 520);
+      const coast = Cfield ? _sampleBilinear(Cfield, sw, sh, fx, fy) : (hN * 18);
+      const flow  = Ffield ? _sampleBilinear(Ffield, sw, sh, fx, fy) : 0;
+      const riverBoost = _smoothstep(6, 48, flow);
+
+      let col;
+      if(id === 'engraved'){
+        // Warm aged sepia parchment engraving: tonal modeling via elevation, slope & stipple
+        col = _mix3(P.low, P.mid, _smoothstep(0.08, 0.55, hN + (nMacro - 0.5) * 0.22));
+        // Subtle darker woodland wash on moist lowlands
+        const woodMask = _smoothstep(480, 920, precip) * (1 - _smoothstep(0.45, 0.72, hN));
+        col = _mix3(col, P.forest, woodMask * 0.32 * (0.6 + 0.4 * nMed));
+        // Slight dry parchment warmth
+        const dryMask = 1 - _smoothstep(220, 520, precip);
+        col = _mix3(col, P.dry, dryMask * 0.28);
+        // Steep slopes carved darker with cross-hatch feel
+        const rockMask = _smoothstep(0.24, 0.72, slope + (nMed - 0.5) * 0.16);
+        col = _mix3(col, P.slope, rockMask * 0.52);
+        // High peaks keep bright antique parchment highlights
+        const peakMask = _smoothstep(0.62, 0.88, hN + (nMed - 0.5) * 0.12);
+        col = _mix3(col, P.peak, peakMask * 0.65);
+        // Bright coastal rim highlight
+        const beachMask = (1 - _smoothstep(0.4, 2.8, coast)) * 0.48;
+        col = _mix3(col, P.beach, beachMask);
+        // Directional etching shading & paper grain
+        const hatch = (Math.sin((px * 0.75 + py * 0.45) * 1.4) * 0.5 + 0.5) * rockMask * 0.14;
+        const shade = 0.90 + lit * 0.22 + (nFine - 0.5) * 0.16 + (nMed - 0.5) * 0.12 - hatch;
+        col = [col[0] * shade, col[1] * shade, col[2] * shade];
+      } else if(id === 'atlas_biomes'){
+        // Aldara: crisp desaturated natural biomes with unmistakable rain-shadow contrast
+        col = P.meadow;
+        const arid = 1 - _smoothstep(180, 520, precip);
+        const lush = _smoothstep(520, 1080, precip);
+        const warm = _smoothstep(10, 22, temp);
+        const cold = 1 - _smoothstep(-4, 9, temp);
+        const arctic = 1 - _smoothstep(-11, -2, temp);
+        // Lush temperate -> taiga/jungle
+        col = _mix3(col, P.temperate, lush * 0.72);
+        col = _mix3(col, P.jungle, lush * _smoothstep(19, 26, temp) * 0.55);
+        col = _mix3(col, P.taiga, cold * (0.45 + 0.4 * lush));
+        // Dry rain shadow: steppe -> sand desert -> terracotta badlands
+        col = _mix3(col, P.steppe, arid * 0.85);
+        col = _mix3(col, P.desert, _smoothstep(0.45, 0.88, arid + (nMacro - 0.5) * 0.25) * warm * 0.82);
+        const badMask = _smoothstep(0.32, 0.72, slope) * arid * 0.75 + (nMacro > 0.62 && arid > 0.35 ? 0.38 : 0);
+        col = _mix3(col, P.badlands, Math.min(0.85, badMask));
+        // Savanna transition in warm moderate rainfall
+        col = _mix3(col, P.savanna, warm * (1 - Math.abs(lush - 0.35) * 2.2) * 0.35);
+        // River floodplains greener even across semi-arid plains
+        col = _mix3(col, P.temperate, riverBoost * 0.48);
+        // Coastal sand edge
+        col = _mix3(col, P.beach, (1 - _smoothstep(0.4, 2.3, coast)) * 0.68);
+        // Tundra & polar ice
+        col = _mix3(col, P.tundra, _smoothstep(0.35, 0.85, cold + (nMed - 0.5) * 0.2) * 0.78);
+        col = _mix3(col, P.ice, arctic * 0.90);
+        // Steep rock outcrops & alpine snow peaks
+        const rockMask = _smoothstep(0.28, 0.75, slope + (nMed - 0.5) * 0.14);
+        col = _mix3(col, P.rock, rockMask * 0.68);
+        const snowLine = _smoothstep(0.60, 0.84, hN + (nMed - 0.5) * 0.16);
+        col = _mix3(col, P.snow, snowLine * 0.92);
+        // Directional relief shading & subtle texture
+        const shade = 0.92 + lit * 0.20 + (nMed - 0.5) * 0.13 + (nFine - 0.5) * 0.09;
+        col = [col[0] * shade, col[1] * shade, col[2] * shade];
+      } else if(id === 'illustrated'){
+        // Eldoria: lush warm olive-gold fantasy with rich ochre rocky highlands
+        const lush = _smoothstep(340, 920, precip);
+        const arid = 1 - _smoothstep(180, 480, precip);
+        const cold = 1 - _smoothstep(-3, 7, temp);
+        col = _mix3(P.meadow, P.temperate, lush * 0.68);
+        col = _mix3(col, P.taiga, lush * (0.28 + 0.35 * (nMed > 0.48 ? 1 : 0)) + cold * 0.32);
+        col = _mix3(col, P.steppe, arid * 0.65);
+        col = _mix3(col, P.desert, _smoothstep(0.55, 0.95, arid) * 0.55);
+        col = _mix3(col, P.temperate, riverBoost * 0.52);
+        // Subtle coastal golden sand beach
+        col = _mix3(col, P.beach, (1 - _smoothstep(0.4, 2.4, coast)) * 0.72);
+        // Warm ochre rock outcrops on highlands & steep slopes
+        const rockMask = Math.max(
+          _smoothstep(0.24, 0.72, slope + (nMed - 0.5) * 0.16),
+          _smoothstep(0.44, 0.76, hN + (nMacro - 0.5) * 0.14) * 0.65
+        );
+        col = _mix3(col, P.rock, rockMask * 0.80);
+        // Soft sunlit snow dusting on highest peaks
+        const snowLine = _smoothstep(0.74, 0.94, hN + (nMed - 0.5) * 0.12);
+        col = _mix3(col, P.snow, snowLine * 0.82);
+        const shade = 0.90 + lit * 0.25 + (nMed - 0.5) * 0.15 + (nFine - 0.5) * 0.10;
+        col = [col[0] * shade, col[1] * shade, col[2] * shade];
+      } else {
+        // Macro Continental: polar fjords/ice -> dark taiga -> fertile river plains -> steppe -> autumn/volcanic
+        const lush = _smoothstep(380, 980, precip);
+        const arid = 1 - _smoothstep(180, 520, precip);
+        const cold = 1 - _smoothstep(-2, 10, temp);
+        const polar = 1 - _smoothstep(-9, 1, temp + (1 - v) * 2.5);
+        // Polar ice cap strongly favors northern latitudes + jagged meltline noise
+        const polarCap = _smoothstep(0.76, 0.93, (1 - v) + (nMacro - 0.5) * 0.22 + (nMed - 0.5) * 0.10);
+        col = _mix3(P.meadow, P.temperate, lush * 0.78);
+        col = _mix3(col, P.taiga, Math.min(0.95, cold * 0.72 + (1 - v) * 0.25 * lush));
+        col = _mix3(col, P.steppe, arid * 0.80);
+        col = _mix3(col, P.desert, _smoothstep(0.55, 0.92, arid) * 0.52);
+        // Fertile green river basins cutting through plains
+        col = _mix3(col, P.temperate, riverBoost * 0.56);
+        // Autumn/rust & volcanic basalt peninsulas in warm southern zones or high-noise pockets
+        const southBias = _smoothstep(0.62, 0.88, v + (nMacro - 0.5) * 0.20);
+        const autumnMask = southBias * _smoothstep(0.45, 0.72, nMed) * 0.72;
+        col = _mix3(col, P.autumn, autumnMask);
+        const volcMask = southBias * _smoothstep(0.70, 0.88, nMacro + slope * 0.25) * 0.82;
+        col = _mix3(col, P.volcanic, volcMask);
+        // Sandy beaches & shoal rims
+        col = _mix3(col, P.beach, (1 - _smoothstep(0.4, 2.5, coast)) * 0.64);
+        // Tundra belt & polar snowfields
+        col = _mix3(col, P.tundra, Math.max(cold * 0.55, polar * 0.75));
+        const snowMask = Math.max(polarCap * 0.96, _smoothstep(0.64, 0.88, hN + (nMed - 0.5) * 0.16) * 0.92);
+        // Steep rock outcrops peeking through snow & hills
+        const rockMask = _smoothstep(0.26, 0.72, slope + (nMed - 0.5) * 0.15);
+        col = _mix3(col, P.rock, rockMask * 0.74);
+        col = _mix3(col, P.snow, snowMask * (1 - rockMask * 0.35));
+        const shade = 0.91 + lit * 0.24 + (nMed - 0.5) * 0.14 + (nFine - 0.5) * 0.11;
+        col = [col[0] * shade, col[1] * shade, col[2] * shade];
+      }
+
+      // Optional subtle realm tint (0 by default for engraved/illustrated/continental/atlas_biomes)
+      if(realmTintAlpha > 0 && Rfield && realmColors.length){
+        const rIdx = Rfield[(Math.round(fy) * sw) + Math.round(fx)];
+        if(rIdx !== 255 && realmColors[rIdx]){
+          col = _mix3(col, realmColors[rIdx], realmTintAlpha);
+        }
+      }
+
+      const o = (py * rw + px) * 4;
+      d[o]   = Math.max(0, Math.min(255, col[0] | 0));
+      d[o+1] = Math.max(0, Math.min(255, col[1] | 0));
+      d[o+2] = Math.max(0, Math.min(255, col[2] | 0));
+      d[o+3] = 255;
+    }
+  }
+  bg.putImageData(img, 0, 0);
+
+  targetCtx.save();
+  targetCtx.clearRect(0, 0, tw, th);
+  targetCtx.imageSmoothingEnabled = true;
+  if('imageSmoothingQuality' in targetCtx) targetCtx.imageSmoothingQuality = 'high';
+  targetCtx.drawImage(buf, 0, 0, tw, th);
+
+  // Subtle crisp micro-grain pass at full output resolution so terrain never looks blurred
+  if(tw >= 1000 && typeof waterGrainTexture === 'function'){
+    targetCtx.globalCompositeOperation = 'soft-light';
+    targetCtx.globalAlpha = id === 'engraved' ? 0.38 : 0.22;
+    const pat = targetCtx.createPattern(waterGrainTexture(), 'repeat');
+    if(pat){ targetCtx.fillStyle = pat; targetCtx.fillRect(0, 0, tw, th); }
+  }
+  targetCtx.restore();
+  const t1 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  return Math.round((t1 - t0) * 10) / 10;
+}
+
+/* Extract dashed colored boundary polylines between realms or biomes (Aldara style). */
+function extractRegionBorders(grid, height, seaLevel, gw, gh, mode){
+  if(!grid || !height || !gw || !gh) return [];
+  const pal = ['#f2eedc','#9ad96e','#5cc9c4','#f2c85b','#e68f4a','#d96b5a','#b49ee6','#8ac97e'];
+  const edgeMap = new Map();
+  const addEdge = (idA, idB, x0, y0, x1, y1) => {
+    const key = idA < idB ? (idA + ':' + idB) : (idB + ':' + idA);
+    if(!edgeMap.has(key)) edgeMap.set(key, { id: Math.max(idA, idB), segs: [] });
+    edgeMap.get(key).segs.push([x0, y0, x1, y1]);
+  };
+  for(let y = 1; y < gh - 1; y++){
+    for(let x = 1; x < gw - 1; x++){
+      const i = y * gw + x;
+      if(height[i] <= seaLevel) continue;
+      const a = grid[i];
+      if(a === 255 || (mode === 'biome' && a === 0)) continue;
+      const rI = i + 1, dI = i + gw;
+      if(height[rI] > seaLevel){
+        const b = grid[rI];
+        if(b !== a && b !== 255 && !(mode === 'biome' && b === 0)) addEdge(a, b, x + 1, y, x + 1, y + 1);
+      }
+      if(height[dI] > seaLevel){
+        const b = grid[dI];
+        if(b !== a && b !== 255 && !(mode === 'biome' && b === 0)) addEdge(a, b, x, y + 1, x + 1, y + 1);
+      }
+    }
+  }
+  const sx = W / gw, sy = H / gh;
+  const out = [];
+  let cIdx = 0;
+  edgeMap.forEach(entry => {
+    const segs = entry.segs;
+    if(segs.length < 4) return;
+    // Stitch unit segments into continuous polylines
+    const adj = new Map();
+    const pKey = (x, y) => x + ',' + y;
+    for(let k = 0; k < segs.length; k++){
+      const s = segs[k];
+      const k0 = pKey(s[0], s[1]), k1 = pKey(s[2], s[3]);
+      if(!adj.has(k0)) adj.set(k0, []);
+      if(!adj.has(k1)) adj.set(k1, []);
+      adj.get(k0).push(k);
+      adj.get(k1).push(k);
+    }
+    const used = new Uint8Array(segs.length);
+    const col = pal[(entry.id + cIdx++) % pal.length];
+    for(let k = 0; k < segs.length; k++){
+      if(used[k]) continue;
+      used[k] = 1;
+      const s0 = segs[k];
+      const chain = [[s0[0], s0[1]], [s0[2], s0[3]]];
+      const extend = (front) => {
+        let guard = 0;
+        while(guard++ < 400){
+          const pt = front ? chain[0] : chain[chain.length - 1];
+          const list = adj.get(pKey(pt[0], pt[1])) || [];
+          let nextIdx = -1;
+          for(let j = 0; j < list.length; j++){ if(!used[list[j]]){ nextIdx = list[j]; break; } }
+          if(nextIdx < 0) break;
+          used[nextIdx] = 1;
+          const ns = segs[nextIdx];
+          const np = (ns[0] === pt[0] && ns[1] === pt[1]) ? [ns[2], ns[3]] : [ns[0], ns[1]];
+          if(front) chain.unshift(np); else chain.push(np);
+        }
+      };
+      extend(false); extend(true);
+      if(chain.length >= 16){
+        // Subsample & gently smooth for sleek Aldara-style dashed borders
+        const raw = [];
+        for(let i = 0; i < chain.length; i++){
+          if(i === 0 || i === chain.length - 1 || i % 3 === 0){
+            raw.push([chain[i][0] * sx, chain[i][1] * sy]);
+          }
+        }
+        const pts = (typeof _subdivideSmooth === 'function' && raw.length >= 3) ? _subdivideSmooth(raw, 1) : raw;
+        out.push({ points: pts, color: col, width: 3.4, alpha: 0.90 });
+      }
+    }
+  });
+  return out;
+}
+
+/* Route water-only ocean sea lanes between ports (or coastal anchors) via BFS over water. */
+function generateSeaLanes(ports, seaDist, height, seaLevel, gw, gh){
+  if(!ports || ports.length < 2 || !height || !seaDist) return [];
+  const N = gw * gh;
+  const snapToWater = (sx, sy) => {
+    let best = -1, bestD = 9999;
+    const x0 = Math.max(0, Math.round(sx)), y0 = Math.max(0, Math.round(sy));
+    for(let r = 1; r <= 8; r++){
+      for(let dy = -r; dy <= r; dy++){
+        for(let dx = -r; dx <= r; dx++){
+          const nx = x0 + dx, ny = y0 + dy;
+          if(nx < 0 || ny < 0 || nx >= gw || ny >= gh) continue;
+          const ni = ny * gw + nx;
+          if(height[ni] <= seaLevel){
+            const d = Math.hypot(dx, dy);
+            if(d < bestD){ bestD = d; best = ni; }
+          }
+        }
+      }
+      if(best >= 0) break;
+    }
+    return best;
+  };
+  const nodes = [];
+  for(const p of ports){
+    const wIdx = snapToWater(p.x, p.y);
+    if(wIdx >= 0 && !nodes.some(n => Math.hypot((n%gw)-(wIdx%gw), ((n/gw)|0)-((wIdx/gw)|0)) < 14)){
+      nodes.push(wIdx);
+    }
+  }
+  if(nodes.length < 2) return [];
+  const lanes = [];
+  const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]];
+  // Connect each port to its nearest 1-2 other ports strictly across water
+  const seenPairs = new Set();
+  for(let a = 0; a < nodes.length; a++){
+    const ax = nodes[a] % gw, ay = (nodes[a] / gw) | 0;
+    const order = nodes.map((ni, idx) => ({ idx, d: Math.hypot((ni%gw)-ax, ((ni/gw)|0)-ay) }))
+      .filter(o => o.idx !== a && o.d >= 16)
+      .sort((u, v) => u.d - v.d)
+      .slice(0, 2);
+    for(const target of order){
+      const pk = a < target.idx ? (a+'-'+target.idx) : (target.idx+'-'+a);
+      if(seenPairs.has(pk)) continue;
+      seenPairs.add(pk);
+      const goal = nodes[target.idx];
+      const gx = goal % gw, gy = (goal / gw) | 0;
+      const prev = new Int32Array(N).fill(-1);
+      const cost = new Float32Array(N).fill(1e9);
+      const pq = [nodes[a]];
+      cost[nodes[a]] = 0;
+      let found = false, steps = 0;
+      while(pq.length && steps++ < 9500){
+        // Small frontier pop (prefer lowest f = g + h)
+        let bestK = 0, bestF = cost[pq[0]] + Math.hypot((pq[0]%gw)-gx, ((pq[0]/gw)|0)-gy);
+        for(let k = 1; k < pq.length; k++){
+          const idx = pq[k];
+          const f = cost[idx] + Math.hypot((idx%gw)-gx, ((idx/gw)|0)-gy);
+          if(f < bestF){ bestF = f; bestK = k; }
+        }
+        const cur = pq[bestK];
+        pq[bestK] = pq[pq.length - 1]; pq.pop();
+        if(cur === goal){ found = true; break; }
+        const cx = cur % gw, cy = (cur / gw) | 0;
+        for(let di = 0; di < dirs.length; di++){
+          const [dx, dy] = dirs[di];
+          const nx = cx + dx, ny = cy + dy;
+          if(nx < 1 || ny < 1 || nx >= gw - 1 || ny >= gh - 1) continue;
+          const ni = ny * gw + nx;
+          if(height[ni] > seaLevel) continue; // strictly water-only!
+          const stepCost = (dx && dy ? 1.414 : 1.0) + (seaDist[ni] < 2 ? 1.4 : 0) + (seaDist[ni] > 28 ? 0.25 : 0);
+          const nc = cost[cur] + stepCost;
+          if(nc < cost[ni]){
+            cost[ni] = nc;
+            prev[ni] = cur;
+            if(pq.length < 3500) pq.push(ni);
+          }
+        }
+      }
+      if(!found) continue;
+      const raw = [];
+      let c = goal;
+      while(c >= 0 && raw.length < 600){
+        raw.push([(c % gw) / gw * W, ((c / gw) | 0) / gh * H]);
+        c = prev[c];
+      }
+      if(raw.length < 6) continue;
+      // Subsample for graceful sweeping ocean arcs
+      const pts = [];
+      const stride = Math.max(4, Math.round(raw.length / 12));
+      for(let i = 0; i < raw.length; i++){
+        if(i === 0 || i === raw.length - 1 || i % stride === 0) pts.push(raw[i]);
+      }
+      lanes.push({ points: pts, kind: 'seaLane', smooth: true, width: 1.7, dash: [2.2, 6.8], alpha: 0.78 });
+    }
+  }
+  return lanes;
+}
+
+/* Live Atlas preset switcher callable from the Editor Scene tab. */
+function applyAtlasPreset(presetKey, opts){
+  opts = opts || {};
+  const key = (presetKey && typeof ATLAS_PRESETS !== 'undefined' && ATLAS_PRESETS[presetKey]) ? presetKey : null;
+  S.atlasPreset = key;
+  const preset = key ? ATLAS_PRESETS[key] : null;
+  if(preset){
+    // Keep S.renderMode vivid so CSS filter doesn't double-muddy preset colors
+    if(!opts.keepRenderMode) S.renderMode = 'vivid';
+    S.titleStyle = preset.titleStyle || 'box';
+    if(opts.syncDefaults){
+      S.showRegionBorders = !!preset.regionBorders;
+    }
+    // Update river & road colors cleanly to harmonize with preset
+    (S.paths || []).forEach(p => {
+      if(!p) return;
+      if(p.kind === 'river'){
+        p.color = preset.riverColor;
+        p.bankColor = preset.riverBankColor || null;
+      } else if(p.kind === 'road' && preset.roadColor){
+        p.color = preset.roadColor;
+      } else if(p.kind === 'seaLane'){
+        p.color = preset.seaLaneColor;
+      }
+    });
+    // Re-synthesize continuous terrain if LW_WORLD has elevation data
+    if(typeof LW_WORLD !== 'undefined' && LW_WORLD.height && LW_WORLD.height.length && typeof terrainCtx !== 'undefined' && terrainCtx){
+      synthesizeAtlasTerrain(terrainCtx, key, LW_WORLD, W, H);
+      LW_WORLD.atlasPreset = key;
+    }
+    // Re-extract region borders if available
+    if(typeof LW_WORLD !== 'undefined' && LW_WORLD.height && (LW_WORLD.biome || LW_WORLD.realm)){
+      const bMode = key === 'atlas_biomes' && LW_WORLD.biome ? 'biome' : 'realm';
+      const grid = bMode === 'biome' ? LW_WORLD.biome : (LW_WORLD.realm || LW_WORLD.biome);
+      S.regionBorders = extractRegionBorders(grid, LW_WORLD.height, LW_WORLD.seaLevel, LW_WORLD.heightW, LW_WORLD.heightH, bMode);
+    }
+    // Harmonize label colors
+    if(preset.labelPalette && Array.isArray(S.texts)){
+      S.texts.forEach(tx => {
+        if(tx.labelKind === 'water'){
+          tx.color = preset.labelPalette.water;
+          tx.halo = preset.labelPalette.waterHalo || preset.labelPalette.halo;
+        } else if(tx.labelKind === 'feature'){
+          tx.color = preset.labelPalette.feature;
+          tx.halo = preset.labelPalette.halo;
+        } else if(tx.labelKind === 'city'){
+          tx.color = preset.labelPalette.city;
+          tx.halo = preset.labelPalette.halo;
+        } else {
+          tx.color = preset.labelPalette.realm;
+          tx.halo = preset.labelPalette.halo;
+        }
+      });
+    }
+    // Gentle compass positioning per preset (unless user opted out)
+    if(!opts.keepCompass && preset.compassPos){
+      if(presetKey === 'engraved' || (typeof isLand === 'function' && isLand(preset.compassPos.x * W, preset.compassPos.y * H))){
+        S.compass = Object.assign(compassState(), lwBestOceanCompass(preset.compassPos.r, preset));
+      } else {
+        S.compass = Object.assign(compassState(), preset.compassPos);
+      }
+    }
+  } else {
+    S.titleStyle = 'box';
+  }
+  const rmEl = document.getElementById('renderModeSelect');
+  if(rmEl) rmEl.value = S.renderMode;
+  if(typeof paintWater === 'function') paintWater();
+  if(typeof paintShelf === 'function') paintShelf();
+  if(typeof markPixelsDirty === 'function') markPixelsDirty('terrain');
+  if(typeof syncFrameUI === 'function') syncFrameUI();
+  render();
+  if(!opts.silent) pushHistory();
+}
+
+function lwBestOceanCompass(rWanted, preset, opts){
+  opts = opts || {};
+  const fm = typeof frameMetrics === 'function' ? frameMetrics(W, H) : { x0: 44, y0: 44, x1: W - 44, y1: H - 44 };
+  const targetR = Math.max(0.056, Math.min(0.145, rWanted || 0.11));
+  const seaDist = opts.seaDist || (LW && LW.seaDist && LW.seaDist.length ? LW.seaDist : null);
+  const ht = opts.height || (LW && LW.height && LW.height.length ? LW.height : (typeof LW_WORLD !== 'undefined' ? LW_WORLD.height : null));
+  const sl = (opts.seaLevel != null) ? opts.seaLevel : (LW && LW.height && LW.height.length ? LW.seaLevel : (typeof LW_WORLD !== 'undefined' ? LW_WORLD.seaLevel : 0));
+  const gw = opts.gw || (ht === (typeof LW_WORLD !== 'undefined' && LW_WORLD.height) ? (LW_WORLD.heightW || GW) : GW);
+  const gh = opts.gh || (ht === (typeof LW_WORLD !== 'undefined' && LW_WORLD.height) ? (LW_WORLD.heightH || GH) : GH);
+
+  const reserved = [];
+  if(S.showLegend) reserved.push({ x0: fm.x0, y0: H * 0.40, x1: fm.x0 + 250, y1: fm.y1 });
+  if(S.showScale) reserved.push({ x0: fm.x0, y0: H - 115, x1: fm.x0 + 520, y1: fm.y1 });
+  if(preset && preset.bannerPos === 'bottom-right'){
+    reserved.push({ x0: fm.x1 - 470, y0: fm.y1 - 160, x1: fm.x1, y1: fm.y1 });
+  } else if(preset && preset.bannerPos === 'top-left'){
+    reserved.push({ x0: fm.x0, y0: fm.y0, x1: fm.x0 + 430, y1: fm.y0 + 140 });
+  } else if(preset && preset.bannerPos === 'bottom-center'){
+    reserved.push({ x0: W * 0.34, y0: fm.y1 - 140, x1: W * 0.66, y1: fm.y1 });
+  }
+  const hitsReserved = (px, py, pad) =>
+    reserved.some(rc => (px + pad > rc.x0 && px - pad < rc.x1 && py + pad > rc.y0 && py - pad < rc.y1));
+
+  const isWaterPx = (px, py) => {
+    if(px < 0 || py < 0 || px >= W || py >= H) return false;
+    if(ht && ht.length === gw * gh){
+      const gx = Math.max(0, Math.min(gw - 1, Math.floor(px / W * gw)));
+      const gy = Math.max(0, Math.min(gh - 1, Math.floor(py / H * gh)));
+      return ht[gy * gw + gx] <= sl;
+    }
+    return typeof isLand === 'function' ? !isLand(px, py) : true;
+  };
+
+  let best = { x: (preset && preset.compassPos && preset.compassPos.x) || 0.78, y: (preset && preset.compassPos && preset.compassPos.y) || 0.44, r: Math.min(targetR, 0.095) };
+  let bestScore = -1e9;
+  const maxR = targetR * W;
+  const stepX = 3, stepY = 3;
+
+  if(seaDist && seaDist.length === gw * gh && ht && ht.length === gw * gh){
+    const cellToPx = (W / gw + H / gh) * 0.5;
+    for(let gy = 4; gy < gh - 4; gy += stepY){
+      for(let gx = 4; gx < gw - 4; gx += stepX){
+        const ci = gy * gw + gx;
+        if(ht[ci] > sl) continue;
+        const sd = seaDist[ci];
+        if(sd < 5) continue;
+        const px = gx / gw * W, py = gy / gh * H;
+        const margin = Math.max(76, Math.min(maxR * 0.75, 110));
+        if(px < fm.x0 + margin || px > fm.x1 - margin || py < fm.y0 + margin || py > fm.y1 - margin) continue;
+        if(hitsReserved(px, py, Math.min(maxR * 0.85, sd * cellToPx * 0.9))) continue;
+        // Pick radius scaled gracefully to the open ocean pocket so watermark never sprawls over land
+        const sdPx = sd * cellToPx;
+        const fitR = Math.max(0.068, Math.min(targetR, 0.118, (sdPx * 0.92) / W));
+        const rPx = fitR * W;
+        let clear = 0;
+        for(let k = 0; k < 12; k++){
+          const a = k * Math.PI / 6;
+          if(isWaterPx(px + Math.cos(a) * rPx * 0.92, py + Math.sin(a) * rPx * 0.92)) clear++;
+          if(isWaterPx(px + Math.cos(a) * rPx * 0.50, py + Math.sin(a) * rPx * 0.50)) clear += 0.5;
+        }
+        // Subtle bonus for open upper-mid/east oceans reminiscent of Aram-Qaru
+        const prefX = Math.max(0, 1 - Math.abs(px / W - 0.78) * 1.2) * 5;
+        const prefY = Math.max(0, 1 - Math.abs(py / H - 0.44) * 1.2) * 3;
+        const score = sdPx * 1.5 + clear * 26 + prefX + prefY;
+        if(score > bestScore){
+          bestScore = score;
+          best = { x: Math.max(0.08, Math.min(0.92, px / W)), y: Math.max(0.10, Math.min(0.88, py / H)), r: fitR };
+        }
+      }
+    }
+  } else {
+    // Fallback when only canvas mask (isLand) is available
+    const cols = 18, rows = 12;
+    for(let ry = 1; ry < rows; ry++){
+      for(let rx = 1; rx < cols; rx++){
+        const px = fm.x0 + (fm.x1 - fm.x0) * (rx / cols);
+        const py = fm.y0 + (fm.y1 - fm.y0) * (ry / rows);
+        if(!isWaterPx(px, py) || hitsReserved(px, py, maxR * 0.7)) continue;
+        let clear = 0;
+        for(let k = 0; k < 16; k++){
+          const a = k * Math.PI / 8;
+          if(isWaterPx(px + Math.cos(a) * maxR * 0.82, py + Math.sin(a) * maxR * 0.82)) clear++;
+        }
+        if(clear > bestScore){
+          bestScore = clear;
+          best = { x: px / W, y: py / H, r: clear >= 14 ? targetR : Math.max(0.072, targetR * 0.72) };
+        }
+      }
+    }
+  }
+  return best;
+}
+
 function lwToEditor(viewOverride){
   if(!LW.height || !LW.height.length){ toast(t('toast.k.world_unfinished')); return; }
   const view = (typeof viewOverride === 'string' && viewOverride) ? viewOverride : (LW.view || 'final');
-  // land mask from simulation
-  const small=makeCanvas(GW,GH), sg=small.getContext('2d');
-  const img=sg.createImageData(GW,GH);
-  for(let i=0;i<GN;i++){
-    const land=LW.height[i]>LW.seaLevel&&!(LW.lake&&LW.lake[i]);
-    img.data[i*4]=land?255:0; img.data[i*4+1]=land?255:0; img.data[i*4+2]=land?255:0; img.data[i*4+3]=land?255:0;
-  }
-  sg.putImageData(img,0,0);
-  // terrain from active view
-  const tSmall=makeCanvas(GW,GH), tg=tSmall.getContext('2d');
-  const tImg=tg.createImageData(GW,GH);
-  const hypso=[[0,[31,58,82]],[0.36,[58,102,126]],[0.38,[123,148,89]],[0.52,[164,168,98]],[0.68,[157,123,79]],[0.82,[124,103,86]],[0.94,[232,226,213]]];
-  const grad=(t,stops)=>{
-    t=Math.max(0,Math.min(1,t));
-    for(let s=1;s<stops.length;s++){
-      if(t<=stops[s][0]){
-        const [p0,c0]=stops[s-1],[p1,c1]=stops[s];
-        const k=(t-p0)/(p1-p0||1);
-        return [c0[0]+(c1[0]-c0[0])*k, c0[1]+(c1[1]-c0[1])*k, c0[2]+(c1[2]-c0[2])*k];
-      }
-    }
-    return stops[stops.length-1][1];
-  };
-  for(let i=0;i<GN;i++){
-    let r=122, g=138, b=90;
-    if(view==='peoples' && LW.cultures && LW.cultures.length && LW.culture && LW.culture[i]>=0){
-      const c=LW.cultures[LW.culture[i]];
-      const n=parseInt((c&&c.color?c.color:'#8c6d46').slice(1),16);
-      const h=(LW.habit&&LW.habit[i]!=null)?(0.65+0.35*LW.habit[i]):1;
-      r=Math.min(255,Math.round(((n>>16)&255)*h));
-      g=Math.min(255,Math.round(((n>>8)&255)*h));
-      b=Math.min(255,Math.round((n&255)*h));
-    } else if((view==='realms'||view==='history') && LW.realms && LW.realms.length && LW.realm && LW.realm[i]>=0){
-      const rl=LW.realms[LW.realm[i]];
-      const n=parseInt((rl&&rl.color?rl.color:'#8c6d46').slice(1),16);
-      r=(n>>16)&255; g=(n>>8)&255; b=n&255;
-    } else if(view==='height'||view==='relief'||view==='erosion'){
-      const [hr,hg,hb]=grad(LW.height[i], hypso);
-      r=Math.round(hr); g=Math.round(hg); b=Math.round(hb);
-    } else if(view==='climate' && LW.temp && LW.moist){
-      const tp=LW.temp[i], ms=LW.moist[i];
-      r=Math.round(60+tp*180*(1-ms*0.4));
-      g=Math.round(80+ms*140);
-      b=Math.round(180-tp*130+ms*40);
-    } else if(LW.biome && BIOMES[LW.biome[i]]){
-      const col=BIOMES[LW.biome[i]].color; const n=parseInt(col.slice(1),16);
-      r=(n>>16)&255; g=(n>>8)&255; b=n&255;
-    }
-    tImg.data[i*4]=r; tImg.data[i*4+1]=g; tImg.data[i*4+2]=b; tImg.data[i*4+3]=255;
-  }
-  tg.putImageData(tImg,0,0);
-  const name=document.getElementById('lwName').value||'Living World';
-  const cfg=lwConfig();
+  const cfg = lwConfig();
+  const presetKey = (cfg.atlasPreset && typeof ATLAS_PRESETS !== 'undefined' && ATLAS_PRESETS[cfg.atlasPreset]) ? cfg.atlasPreset : null;
+  const preset = presetKey ? ATLAS_PRESETS[presetKey] : null;
   const scaleCfg=(typeof MAP_SCALES!=='undefined' && MAP_SCALES[cfg.scale])
     ? MAP_SCALES[cfg.scale]
     : { scaleWidth:1800, unit:'km', stampMult:0.96, compassR:0.068 };
   const sm=scaleCfg.stampMult||1;
-  openEditor('fantasy');
+
+  // land mask from simulation (smooth anti-aliased edge around seaLevel)
+  const small=makeCanvas(GW,GH), sg=small.getContext('2d');
+  const img=sg.createImageData(GW,GH);
+  const aaBand = 0.012;
+  for(let i=0;i<GN;i++){
+    const isLake = LW.lake && LW.lake[i];
+    const d = isLake ? -1 : (LW.height[i] - LW.seaLevel);
+    const a = d <= -aaBand ? 0 : d >= aaBand ? 255 : Math.round((d + aaBand) / (2 * aaBand) * 255);
+    img.data[i*4]=255; img.data[i*4+1]=255; img.data[i*4+2]=255; img.data[i*4+3]=a;
+  }
+  sg.putImageData(img,0,0);
+
+  const name=document.getElementById('lwName').value||'Living World';
+  openEditor('fantasy', null, { skipInitialRender: true });
   document.getElementById('mapName').value=name;
   S.mapScale=cfg.scale||'continent';
   S.scaleWidth=scaleCfg.scaleWidth;
   S.scaleUnit=scaleCfg.unit;
-  if(typeof syncFrameUI==='function') syncFrameUI();
+  S.atlasPreset = presetKey;
+  S.renderMode = preset ? 'vivid' : (S.renderMode || 'vivid');
+  S.titleStyle = preset ? (preset.titleStyle || 'box') : 'box';
+  S.showRegionBorders = !!cfg.showBorders;
+  S.showLegend = !!cfg.showLegend;
+
   landCtx.clearRect(0,0,W,H); landCtx.imageSmoothingEnabled=true; landCtx.drawImage(small,0,0,W,H);
   landDataCache=null; refreshLandCache();
-  terrainCtx.clearRect(0,0,W,H); terrainCtx.imageSmoothingEnabled=true; terrainCtx.drawImage(tSmall,0,0,W,H);
-  // Hand the real height field to the editor so drawRelief() shades real slopes
+
+  // Hand the full simulation fields to LW_WORLD so drawRelief() & live Atlas preset switching work
   if(typeof LW_WORLD!=='undefined'){
     LW_WORLD.height=Float32Array.from(LW.height);
     LW_WORLD.heightW=GW;
     LW_WORLD.heightH=GH;
     LW_WORLD.seaLevel=LW.seaLevel;
+    LW_WORLD.biome = LW.biome ? Uint8Array.from(LW.biome) : null;
+    LW_WORLD.temp = LW.temp ? Float32Array.from(LW.temp) : null;
+    LW_WORLD.precip = LW.precip ? Float32Array.from(LW.precip) : null;
+    LW_WORLD.coastDist = LW.coastDist ? Float32Array.from(LW.coastDist) : null;
+    LW_WORLD.flow = LW.flow ? Float32Array.from(LW.flow) : null;
+    LW_WORLD.realm = LW.realm ? Uint8Array.from(LW.realm) : null;
+    LW_WORLD.lake = LW.lake ? Uint8Array.from(LW.lake) : null;
+    LW_WORLD.atlasPreset = presetKey;
   }
-  // realm tint overlay
-  const rSmall=makeCanvas(GW,GH), rg=rSmall.getContext('2d');
-  const rImg=rg.createImageData(GW,GH);
-  for(let i=0;i<GN;i++){
-    const rid=LW.realm[i];
-    if(rid!==255&&LW.realms[rid]&&LW.height[i]>LW.seaLevel){
-      const n=parseInt(LW.realms[rid].color.slice(1),16);
-      rImg.data[i*4]=(n>>16)&255; rImg.data[i*4+1]=(n>>8)&255; rImg.data[i*4+2]=n&255; rImg.data[i*4+3]=46;
+
+  // Synthesize high-resolution continuous terrain (replacing flat 256x160 biome fills!)
+  let synthMs = 0;
+  if(view === 'final' || view === 'biomes' || preset){
+    synthMs = synthesizeAtlasTerrain(terrainCtx, presetKey || 'illustrated', LW_WORLD, W, H);
+  } else {
+    const tSmall=makeCanvas(GW,GH), tg=tSmall.getContext('2d');
+    const tImg=tg.createImageData(GW,GH);
+    const hypso=[[0,[31,58,82]],[0.36,[58,102,126]],[0.38,[123,148,89]],[0.52,[164,168,98]],[0.68,[157,123,79]],[0.82,[124,103,86]],[0.94,[232,226,213]]];
+    const grad=(t,stops)=>{
+      t=Math.max(0,Math.min(1,t));
+      for(let s=1;s<stops.length;s++){
+        if(t<=stops[s][0]){
+          const [p0,c0]=stops[s-1],[p1,c1]=stops[s];
+          const k=(t-p0)/(p1-p0||1);
+          return [c0[0]+(c1[0]-c0[0])*k, c0[1]+(c1[1]-c0[1])*k, c0[2]+(c1[2]-c0[2])*k];
+        }
+      }
+      return stops[stops.length-1][1];
+    };
+    for(let i=0;i<GN;i++){
+      let r=122, g=138, b=90;
+      if(view==='peoples' && LW.cultures && LW.cultures.length && LW.culture && LW.culture[i]>=0){
+        const c=LW.cultures[LW.culture[i]];
+        const n=parseInt((c&&c.color?c.color:'#8c6d46').slice(1),16);
+        const h=(LW.habit&&LW.habit[i]!=null)?(0.65+0.35*LW.habit[i]):1;
+        r=Math.min(255,Math.round(((n>>16)&255)*h));
+        g=Math.min(255,Math.round(((n>>8)&255)*h));
+        b=Math.min(255,Math.round((n&255)*h));
+      } else if((view==='realms'||view==='history') && LW.realms && LW.realms.length && LW.realm && LW.realm[i]>=0){
+        const rl=LW.realms[LW.realm[i]];
+        const n=parseInt((rl&&rl.color?rl.color:'#8c6d46').slice(1),16);
+        r=(n>>16)&255; g=(n>>8)&255; b=n&255;
+      } else if(view==='height'||view==='relief'||view==='erosion'){
+        const [hr,hg,hb]=grad(LW.height[i], hypso);
+        r=Math.round(hr); g=Math.round(hg); b=Math.round(hb);
+      } else if(view==='climate' && LW.temp && LW.precip){
+        const tp=Math.max(0, Math.min(1, (LW.temp[i] + 18) / 50));
+        const ms=Math.max(0, Math.min(1, LW.precip[i] / 1400));
+        r=Math.round(60+tp*180*(1-ms*0.4));
+        g=Math.round(80+ms*140);
+        b=Math.round(180-tp*130+ms*40);
+      } else if(LW.biome && BIOMES[LW.biome[i]]){
+        const col=BIOMES[LW.biome[i]].color; const n=parseInt(col.slice(1),16);
+        r=(n>>16)&255; g=(n>>8)&255; b=n&255;
+      }
+      tImg.data[i*4]=r; tImg.data[i*4+1]=g; tImg.data[i*4+2]=b; tImg.data[i*4+3]=255;
     }
+    tg.putImageData(tImg,0,0);
+    terrainCtx.clearRect(0,0,W,H); terrainCtx.imageSmoothingEnabled=true; terrainCtx.drawImage(tSmall,0,0,W,H);
   }
-  rg.putImageData(rImg,0,0);
-  terrainCtx.save(); terrainCtx.globalAlpha=0.5; terrainCtx.drawImage(rSmall,0,0,W,H); terrainCtx.restore();
+  window.__lastAtlasSynthMs = synthMs;
+
+  // Apply subtle realm tint only when preset allows it (keeps Atlas biomes clean!)
+  const tintAlpha = preset ? (preset.realmTintAlpha || 0) : 0.08;
+  if(tintAlpha > 0 && LW.realm && LW.realms){
+    const rSmall=makeCanvas(GW,GH), rg=rSmall.getContext('2d');
+    const rImg=rg.createImageData(GW,GH);
+    for(let i=0;i<GN;i++){
+      const rid=LW.realm[i];
+      if(rid!==255&&LW.realms[rid]&&LW.height[i]>LW.seaLevel){
+        const n=parseInt(LW.realms[rid].color.slice(1),16);
+        rImg.data[i*4]=(n>>16)&255; rImg.data[i*4+1]=(n>>8)&255; rImg.data[i*4+2]=n&255; rImg.data[i*4+3]=Math.round(tintAlpha*255);
+      }
+    }
+    rg.putImageData(rImg,0,0);
+    terrainCtx.save(); terrainCtx.drawImage(rSmall,0,0,W,H); terrainCtx.restore();
+  }
   if(typeof markPixelsDirty==='function') markPixelsDirty('all');
-  // settlements as PNG sprites
-  // Settlements use the scale that exists in the pack: a lone farmstead, a
-  // cluster of houses, a walled town, a cathedral city, a castle. Tents are for
-  // armies in the field, not for people who live somewhere — using them for
-  // villages made every small holding read as a war camp.
+
+  // Precompute road polylines for mountain pass clearance
+  const roadPolys = (LW.roads || []).map(rd => rd.points.map(([x,y]) => [x/GW*W, y/GH*H]));
+  const nearRoad = (px, py, pad) => {
+    const p2 = pad * pad;
+    for(let ri = 0; ri < roadPolys.length; ri++){
+      const pts = roadPolys[ri];
+      for(let i = 0; i < pts.length; i += 2){
+        const dx = pts[i][0] - px, dy = pts[i][1] - py;
+        if(dx*dx + dy*dy < p2) return true;
+      }
+    }
+    return false;
+  };
+
+  // Optional dashed regional/biome borders (Aldara style)
+  {
+    const bMode = (presetKey === 'atlas_biomes' && LW.biome) ? 'biome' : 'realm';
+    const bGrid = bMode === 'biome' ? LW.biome : LW.realm;
+    S.regionBorders = extractRegionBorders(bGrid, LW.height, LW.seaLevel, GW, GH, bMode);
+  }
+
+  // Settlements as PNG sprites
   const stampFor={
     capital:'png:castle', city:'png:city', town:'png:town',
     village:'png:village', hamlet:'png:hamlet',
     port:'png:docks', oasis:'png:oasis',
     fort:'png:fort'
   };
-  // The simulation tracks every holding; the drawn map only carries the ones
-  // that matter at this scale, or it turns into wallpaper. Capitals and cities
-  // always appear, villages and hamlets only when there is room.
   const drawnSettlements=LW.settlements.filter((s,i)=>{
     if(s.type==='capital'||s.type==='city'||s.type==='port') return true;
     if(i%2!==0) return false;
@@ -1920,7 +2743,7 @@ function lwToEditor(viewOverride){
   });
   const fitsOnLand = (px, py, sz) => {
     if (!isLand(px, py)) return false;
-    const rx = sz * 0.36, ry = sz * 0.24;
+    const rx = sz * 0.34, ry = sz * 0.22;
     let wet = 0;
     const pts = [
       [px - rx, py], [px + rx, py],
@@ -1946,26 +2769,40 @@ function lwToEditor(viewOverride){
     }
     return { x: px, y: py, ok: false };
   };
+  // Compute sea-facing orientation (flip + subtle rot) from LW.seaDist gradient for ports
+  const portFacing = (gx, gy) => {
+    if(!LW.seaDist) return { flip: false, rot: 0 };
+    const x0 = Math.max(1, Math.min(GW - 2, Math.round(gx)));
+    const y0 = Math.max(1, Math.min(GH - 2, Math.round(gy)));
+    const vx = (LW.seaDist[lwIdx(x0 + 1, y0)] || 0) - (LW.seaDist[lwIdx(x0 - 1, y0)] || 0);
+    const vy = (LW.seaDist[lwIdx(x0, y0 + 1)] || 0) - (LW.seaDist[lwIdx(x0, y0 - 1)] || 0);
+    return { flip: vx < 0, rot: Math.max(-14, Math.min(14, Math.round(vy * 4))) };
+  };
 
+  const sizeScale = presetKey === 'continental' ? 0.72 : (presetKey === 'engraved' ? 0.86 : 1.0);
   S.objects=drawnSettlements.map(s=>{
-    const baseSize={capital:76, city:64, port:54, town:48, oasis:44, village:36, hamlet:26}[s.type]||40;
-    let sz=Math.max(22, Math.round(baseSize * sm));
+    const baseSize={capital:74, city:60, port:50, town:46, oasis:42, village:34, hamlet:24}[s.type]||38;
+    let sz=Math.max(20, Math.round(baseSize * sm * sizeScale));
     let px=s.x/GW*W, py=s.y/GH*H;
-    if(s.type!=='port'){
+    let flip = false, rot = 0;
+    if(s.type==='port'){
+      const pf = portFacing(s.x, s.y);
+      flip = pf.flip; rot = pf.rot;
+    } else {
       const nudged=nudgeInland(px, py, sz);
       if(nudged.ok){ px=nudged.x; py=nudged.y; }
-      else { sz=Math.max(22, Math.round(sz * 0.72)); }
+      else { sz=Math.max(20, Math.round(sz * 0.72)); }
     }
     return newObj({
       type:stampFor[s.type]||'png:hamlet',
-      x:px, y:py,
-      // the sprite scales proportionally with the map scale and settlement rank
-      size:sz,
-      rot:0, flip:false, band: defaultBandFor(stampFor[s.type]||'hamlet')
+      x:px, y:py, size:sz, rot, flip,
+      band: defaultBandFor(stampFor[s.type]||'hamlet')
     });
   });
 
-  // Interlocked 3D mountain massifs & lush overlapping forest canopies from LW.height & LW.biome
+  // Continuous tectonic mountain chains (NO maxMassifs cap!) + moisture-guided dense forest canopies
+  const ridgeAnchors = [];
+  const forestAnchors = [];
   {
     const pr=mulberry32(((cfg.seed||42) ^ 0x51a7f3) >>> 0);
     let maxH=LW.seaLevel+0.01;
@@ -1973,7 +2810,7 @@ function lwToEditor(viewOverride){
     const hSpan=Math.max(0.05, maxH-LW.seaLevel);
     const settlePts=S.objects.map(o=>({x:o.x, y:o.y}));
     const nearSettlement=(px,py,pad)=>settlePts.some(s=>Math.hypot(s.x-px,s.y-py)<pad);
-    const placedMassifs=[];
+    const placedPeaks=[];
     const placedForest=[];
     const nearAny=(arr,px,py,d)=>arr.some(p=>Math.hypot(p.x-px,p.y-py)<d);
     const biomeAtPx=(px,py)=>{
@@ -1982,152 +2819,142 @@ function lwToEditor(viewOverride){
       return LW.biome[lwIdx(gx,gy)];
     };
 
-    // 1) Tightly interlocked 3D mountain massifs (back crests + overlapping front shoulders)
+    // 1) Continuous mountain spines along elevated ridges with road-pass clearance
+    // Layer relief genuinely: sparse towering snowpeak crests, rocky mountain spines, and rolling foothills flanking valleys
+    const mScale = presetKey === 'continental' ? 0.56 : (presetKey === 'engraved' ? 0.74 : 0.80);
+    const peakGap = Math.max(26, Math.round((presetKey === 'continental' ? 28 : presetKey === 'engraved' ? 30 : 34) * sm));
+    const maxPeaks = presetKey === 'continental' ? 92 : (presetKey === 'engraved' ? 86 : 74);
+    const maxSnow = presetKey === 'continental' ? 22 : (presetKey === 'engraved' ? 18 : 16);
+    const snowBase = presetKey === 'atlas_biomes' ? 0.86 : 0.88;
+    const ridgeAt = (gx, gy, h0) => {
+      const d = 4;
+      const sample = (sx, sy) => {
+        const cx = Math.max(0, Math.min(GW - 1, sx)), cy = Math.max(0, Math.min(GH - 1, sy));
+        return LW.height[lwIdx(cx, cy)];
+      };
+      const dx = h0 - 0.5 * (sample(gx - d, gy) + sample(gx + d, gy));
+      const dy = h0 - 0.5 * (sample(gx, gy - d) + sample(gx, gy + d));
+      const d1 = h0 - 0.5 * (sample(gx - d, gy - d) + sample(gx + d, gy + d));
+      const d2 = h0 - 0.5 * (sample(gx - d, gy + d) + sample(gx + d, gy - d));
+      return Math.max(0, dx, dy, d1, d2);
+    };
     const peakCandidates=[];
-    for(let gy=4; gy<GH-4; gy+=3){
-      for(let gx=4; gx<GW-4; gx+=3){
+    const hillCandidates=[];
+    for(let gy=3; gy<GH-3; gy+=2){
+      for(let gx=3; gx<GW-3; gx+=2){
         const ci=lwIdx(gx,gy);
-        if(LW.height[ci]<=LW.seaLevel || LW.lake[ci]) continue;
-        const hNorm=(LW.height[ci]-LW.seaLevel)/hSpan;
-        if(hNorm>=0.42) peakCandidates.push({gx, gy, hNorm});
-      }
-    }
-    peakCandidates.sort((a,b)=>b.hNorm-a.hNorm);
-    const maxMassifs=Math.min(10, Math.max(4, Math.round(8 / Math.max(0.85, Math.sqrt(sm)))));
-    const massifGap=Math.max(88, Math.round(115 * sm));
-    for(let i=0; i<peakCandidates.length && placedMassifs.length<maxMassifs; i++){
-      const c=peakCandidates[i];
-      const cx=c.gx/GW*W, cy=c.gy/GH*H;
-      const primaryKind = c.hNorm>0.64 ? 'png:snowpeak' : 'png:mountain';
-      const mainSz = Math.max(36, Math.round((70 + pr()*22) * sm));
-      if(!fitsOnLand(cx, cy, mainSz * 0.9)) continue;
-      if(nearSettlement(cx,cy,54*sm)) continue;
-      if(nearAny(placedMassifs, cx, cy, massifGap)) continue;
-      placedMassifs.push({x:cx, y:cy, hNorm:c.hNorm});
-
-      // Back row: 3 interlocking main crests across the ridge
-      const backOffsets = [
-        { dx: -mainSz*0.36, dy:  mainSz*0.03, sc: 0.86 + pr()*0.10 },
-        { dx:  0,           dy: -mainSz*0.05, sc: 1.00 + pr()*0.10 },
-        { dx:  mainSz*0.36, dy:  mainSz*0.04, sc: 0.84 + pr()*0.12 }
-      ];
-      for(const o of backOffsets){
-        const px=cx+o.dx+(pr()-0.5)*mainSz*0.08;
-        const py=cy+o.dy+(pr()-0.5)*mainSz*0.06;
-        const sz=Math.max(32, Math.round(mainSz*o.sc));
-        if(!fitsOnLand(px,py,sz) || nearSettlement(px,py,38*sm)) continue;
-        S.objects.push(newObj({
-          type:primaryKind, x:px, y:py, size:sz,
-          rot:(pr()-0.5)*4, flip:pr()<0.5, band:defaultBandFor(primaryKind)
-        }));
-      }
-      // Front row: 2-3 slightly lower shoulder peaks overlapping the base of the back row
-      const frontOffsets = [
-        { dx: -mainSz*0.20, dy: mainSz*0.18, sc: 0.78 + pr()*0.10 },
-        { dx:  mainSz*0.20, dy: mainSz*0.19, sc: 0.76 + pr()*0.10 }
-      ];
-      if(pr()<0.65) frontOffsets.push({ dx: (pr()-0.5)*mainSz*0.12, dy: mainSz*0.26, sc: 0.68 + pr()*0.10 });
-      for(const o of frontOffsets){
-        const px=cx+o.dx+(pr()-0.5)*mainSz*0.06;
-        const py=cy+o.dy+(pr()-0.5)*mainSz*0.04;
-        const sz=Math.max(28, Math.round(mainSz*o.sc));
-        if(!fitsOnLand(px,py,sz) || nearSettlement(px,py,34*sm)) continue;
-        const fKind = (c.hNorm>0.72 && pr()<0.65) ? 'png:snowpeak' : 'png:mountain';
-        S.objects.push(newObj({
-          type:fKind, x:px, y:py, size:sz,
-          rot:(pr()-0.5)*4, flip:pr()<0.5, band:defaultBandFor(fKind)
-        }));
-      }
-
-      // Foothill woodland skirt hugging the southern base of the massif (scaled ~0.46x mountain height)
-      const footY = cy + mainSz * 0.34;
-      const fb = biomeAtPx(cx, footY);
-      const fSzBase = Math.max(18, Math.round((30 + pr()*9) * sm));
-      if(fitsOnLand(cx, footY, fSzBase) && !nearSettlement(cx, footY, 32*sm) && (fb===4 || fb===5 || fb===9 || fb===6)){
-        const skirtCore = fb===9 ? 'png:jungle' : 'png:forest';
-        const skirtEdge = fb===4 ? 'png:pine' : 'png:forest';
-        const skirtCount = 5 + Math.floor(pr()*3);
-        for(let s=0; s<skirtCount; s++){
-          const fx = cx + ((s/(skirtCount-1)) - 0.5) * mainSz * 0.68 + (pr()-0.5)*fSzBase*0.25;
-          const fy = footY + (pr()-0.2) * fSzBase * 0.36;
-          const fsz = Math.max(16, Math.round(fSzBase * (0.85 + pr()*0.25)));
-          if(!fitsOnLand(fx,fy,fsz) || nearSettlement(fx,fy,28*sm)) continue;
-          const fKind = s % 2 === 0 ? skirtCore : skirtEdge;
-          S.objects.push(newObj({
-            type:fKind, x:fx, y:fy, size:fsz,
-            rot:(pr()-0.5)*5, flip:pr()<0.5, band:defaultBandFor(fKind)
-          }));
+        const h0=LW.height[ci];
+        if(h0<=LW.seaLevel || (LW.lake && LW.lake[ci])) continue;
+        const hNorm=(h0-LW.seaLevel)/hSpan;
+        const ridge=ridgeAt(gx, gy, h0) / hSpan;
+        if(hNorm>=0.48 || (hNorm>=0.40 && ridge>=0.10)){
+          const score = hNorm * 0.62 + Math.min(0.42, ridge * 1.45) * 0.38;
+          peakCandidates.push({gx, gy, hNorm, ridge, score});
+        } else if(hNorm>=0.22 && hNorm<0.50){
+          hillCandidates.push({gx, gy, hNorm, ridge, score: hNorm + ridge * 0.8 + pr()*0.15});
         }
       }
     }
+    peakCandidates.sort((a,b)=>b.score-a.score);
+    let snowCount = 0;
+    for(let i=0; i<peakCandidates.length && placedPeaks.length<maxPeaks; i++){
+      const c=peakCandidates[i];
+      const cx=c.gx/GW*W + (pr()-0.5)*12, cy=c.gy/GH*H + (pr()-0.5)*10;
+      // Keep natural mountain passes open where LW.roads cross ridges!
+      if(nearRoad(cx, cy, presetKey === 'continental' ? 20 : 28)) continue;
+      if(nearSettlement(cx, cy, 42*sm*mScale)) continue;
+      if(nearAny(placedPeaks, cx, cy, peakGap + (pr()-0.5)*6)) continue;
+      const latFrac = Math.abs(c.gy / GH - 0.5);
+      const polarBoost = latFrac > 0.36 ? (latFrac - 0.36) * 0.32 : 0;
+      const isSnow = snowCount < maxSnow && (c.hNorm + polarBoost) > snowBase;
+      const kind = isSnow ? 'png:snowpeak' : 'png:mountain';
+      const sz = Math.max(22, Math.round(((isSnow ? 52 : 48) + pr()*14) * sm * mScale));
+      if(!fitsOnLand(cx, cy, sz * 0.78)) continue;
+      if(isSnow) snowCount++;
+      placedPeaks.push({ x:cx, y:cy, hNorm:c.hNorm, isSnow });
+      if(isSnow || c.hNorm > 0.62) ridgeAnchors.push({ x:cx, y:cy, hNorm:c.hNorm });
+      S.objects.push(newObj({
+        type:kind, x:cx, y:cy, size:sz,
+        rot:(pr()-0.5)*4, flip:pr()<0.5, band:defaultBandFor(kind)
+      }));
+    }
+    // 1b) Rolling golden-green foothills flanking the mountain spines
+    hillCandidates.sort((a,b)=>b.score-a.score);
+    const maxHills = presetKey === 'continental' ? 38 : 30;
+    let hillsPlaced = 0;
+    const hillGap = Math.max(26, Math.round(32 * sm));
+    for(let i=0; i<hillCandidates.length && hillsPlaced<maxHills; i++){
+      const c=hillCandidates[i];
+      const cx=c.gx/GW*W + (pr()-0.5)*14, cy=c.gy/GH*H + (pr()-0.5)*10;
+      if(nearRoad(cx, cy, 22)) continue;
+      if(nearSettlement(cx, cy, 40*sm*mScale)) continue;
+      if(nearAny(placedPeaks, cx, cy, hillGap)) continue;
+      const sz = Math.max(22, Math.round((38 + pr()*12) * sm * mScale));
+      if(!fitsOnLand(cx, cy, sz * 0.76)) continue;
+      placedPeaks.push({ x:cx, y:cy, hNorm:c.hNorm, isSnow:false });
+      hillsPlaced++;
+      S.objects.push(newObj({
+        type:'png:hills', x:cx, y:cy, size:sz,
+        rot:(pr()-0.5)*4, flip:pr()<0.5, band:defaultBandFor('png:hills')
+      }));
+    }
 
-    // 2) Dense multi-stamp organic forest canopies (~0.45x mountain height) strictly inside coastlines
-    const forestCells=[];
-    for(let gy=4; gy<GH-4; gy+=4){
-      for(let gx=4; gx<GW-4; gx+=4){
+    // 2) Dense moisture- & rain-shadow-guided organic forest canopies
+    const fScale = presetKey === 'continental' ? 0.64 : (presetKey === 'engraved' ? 0.80 : 0.92);
+    const forestGap = Math.max(16, Math.round((presetKey === 'continental' ? 18 : 22) * sm));
+    const maxTrees = presetKey === 'continental' ? 230 : (presetKey === 'illustrated' ? 190 : 165);
+    const wetCandidates=[];
+    for(let gy=3; gy<GH-3; gy+=3){
+      for(let gx=3; gx<GW-3; gx+=3){
         const ci=lwIdx(gx,gy);
-        if(LW.height[ci]<=LW.seaLevel || LW.lake[ci]) continue;
+        if(LW.height[ci]<=LW.seaLevel || (LW.lake && LW.lake[ci])) continue;
         const b=LW.biome[ci];
-        if(b===4 || b===5 || b===9) forestCells.push({gx,gy,b});
+        const precip = LW.precip ? LW.precip[ci] : 600;
+        const flow = LW.flow ? LW.flow[ci] : 0;
+        const hNorm=(LW.height[ci]-LW.seaLevel)/hSpan;
+        // Favor wet windward slopes & river valleys; leave dry rain-shadow steppes/deserts open
+        if((b===4 || b===5 || b===9 || (b===6 && precip>540 && flow>12)) && hNorm < 0.56){
+          const score = precip + flow * 4 + pr() * 140;
+          wetCandidates.push({ gx, gy, b, score, precip });
+        }
       }
     }
-    for(let i=forestCells.length-1; i>0; i--){
-      const j=Math.floor(pr()*(i+1));
-      const tmp=forestCells[i]; forestCells[i]=forestCells[j]; forestCells[j]=tmp;
-    }
-    const maxClusters=Math.min(20, Math.max(7, Math.round(13 / Math.max(0.85, Math.sqrt(sm)))));
-    let clusters=0;
-    const clusterGap=Math.max(66, Math.round(82 * sm));
-    for(let k=0; k<forestCells.length && clusters<maxClusters; k++){
-      const c=forestCells[k];
-      const cx=c.gx/GW*W, cy=c.gy/GH*H;
-      const probeSz=Math.max(20, Math.round(36 * sm));
-      if(!fitsOnLand(cx, cy, probeSz)) continue;
-      if(nearSettlement(cx,cy,42*sm)) continue;
-      if(nearAny(placedMassifs, cx, cy, 42*sm)) continue;
-      if(nearAny(placedForest, cx, cy, clusterGap)) continue;
-      clusters++;
-      placedForest.push({x:cx, y:cy});
-      const coreType = c.b===9 ? 'png:jungle' : 'png:forest';
-      const edgeType = c.b===4 ? 'png:pine' : 'png:tree';
-      const count = 8 + Math.floor(pr()*5);
-      const radius = (26 + pr()*18) * sm;
-      const clusterPts=[];
-      for(let m=0; m<count; m++){
-        const frac = m < Math.ceil(count*0.58) ? (pr()*0.52) : (0.45 + pr()*0.55);
-        const ang = pr()*Math.PI*2;
-        const px = cx + Math.cos(ang)*radius*frac;
-        const py = cy + Math.sin(ang)*radius*frac*0.62;
-        const isCore = frac < 0.58;
-        const kind = isCore ? coreType : edgeType;
-        const sz = Math.max(16, Math.round((isCore ? (32 + pr()*11) : (23 + pr()*9)) * sm));
-        if(!fitsOnLand(px,py,sz)) continue;
-        if(nearSettlement(px,py,32*sm)) continue;
-        if(nearAny(clusterPts, px, py, sz * 0.24)) continue;
-        clusterPts.push({x:px, y:py});
-        S.objects.push(newObj({
-          type:kind, x:px, y:py, size:sz,
-          rot:(pr()-0.5)*6, flip:pr()<0.5, band:defaultBandFor(kind)
-        }));
-      }
+    wetCandidates.sort((a,b)=>b.score-a.score);
+    for(let i=0; i<wetCandidates.length && placedForest.length<maxTrees; i++){
+      const c=wetCandidates[i];
+      const cx=c.gx/GW*W + (pr()-0.5)*14, cy=c.gy/GH*H + (pr()-0.5)*10;
+      if(nearSettlement(cx, cy, 34*sm*fScale)) continue;
+      if(nearRoad(cx, cy, 16)) continue;
+      if(nearAny(placedPeaks, cx, cy, 24*sm*mScale)) continue;
+      if(nearAny(placedForest, cx, cy, forestGap)) continue;
+      const isEdge = pr() < 0.34;
+      const kind = c.b===9 ? 'png:jungle' : (c.b===4 ? 'png:pine' : (isEdge ? 'png:tree' : 'png:forest'));
+      const sz = Math.max(15, Math.round(((isEdge ? 22 : 31) + pr()*10) * sm * fScale));
+      if(!fitsOnLand(cx, cy, sz * 0.8)) continue;
+      placedForest.push({ x:cx, y:cy, b:c.b });
+      if(placedForest.length % 18 === 0) forestAnchors.push({ x:cx, y:cy, b:c.b });
+      S.objects.push(newObj({
+        type:kind, x:cx, y:cy, size:sz,
+        rot:(pr()-0.5)*6, flip:pr()<0.5, band:defaultBandFor(kind)
+      }));
     }
 
-    // 3) Biome accents: glaciers (1), desert dunes (7), swamps (10, 11)
+    // 3) Biome accents: glaciers (1), desert dunes/cacti (7), swamps (10, 11)
     let accents=0;
-    for(let tries=0; tries<180 && accents<14; tries++){
+    for(let tries=0; tries<240 && accents<20; tries++){
       const gx=4+Math.floor(pr()*(GW-8)), gy=4+Math.floor(pr()*(GH-8));
       const ci=lwIdx(gx,gy);
-      if(LW.height[ci]<=LW.seaLevel || LW.lake[ci]) continue;
+      if(LW.height[ci]<=LW.seaLevel || (LW.lake && LW.lake[ci])) continue;
       const b=LW.biome[ci];
-      let kind=null, baseSz=42;
-      if(b===1){ kind='png:glacier'; baseSz=48+pr()*14; }
-      else if(b===7){ kind=pr()<0.72?'png:dunes':'png:cactus'; baseSz=kind==='png:dunes'?44+pr()*12:22+pr()*8; }
-      else if(b===10||b===11){ kind='png:swamp'; baseSz=36+pr()*10; }
+      let kind=null, baseSz=38;
+      if(b===1){ kind='png:glacier'; baseSz=44+pr()*12; }
+      else if(b===7){ kind=pr()<0.68?'png:dunes':'png:cactus'; baseSz=kind==='png:dunes'?40+pr()*12:20+pr()*8; }
+      else if(b===10||b===11){ kind='png:swamp'; baseSz=34+pr()*10; }
       if(!kind) continue;
       const px=gx/GW*W, py=gy/GH*H;
-      const sz=Math.max(18, Math.round(baseSz * sm));
-      if(!fitsOnLand(px,py,sz) || nearSettlement(px,py,40*sm) || nearAny(placedMassifs,px,py,40*sm)) continue;
-      placedMassifs.push({x:px, y:py});
+      const sz=Math.max(16, Math.round(baseSz * sm * fScale));
+      if(!fitsOnLand(px,py,sz) || nearSettlement(px,py,38*sm) || nearAny(placedPeaks,px,py,28*sm)) continue;
+      placedPeaks.push({x:px, y:py});
       accents++;
       S.objects.push(newObj({
         type:kind, x:px, y:py, size:sz,
@@ -2136,43 +2963,76 @@ function lwToEditor(viewOverride){
     }
   }
 
-  // Life at sea, the same rule as the editor's generator (E2): ships on the
-  // water, never on a shore, one piece of life per stretch of sea. The Living
-  // World draws from the same catalogue into the same S.objects, so a ship
-  // generated here can be selected and deleted exactly like a hand-placed one.
+  // Life at sea: ships on open water with generous frame/UI margins so sails are never clipped
   {
     const shipPr = mulberry32(((cfg.seed||42) ^ 0x9e3779b9) >>> 0);
+    const padX = 68, padY = 64;
+    const shipReserved = [];
+    if(S.showLegend) shipReserved.push({ x0: 0, y0: H * 0.40, x1: 270, y1: H });
+    if(S.showScale) shipReserved.push({ x0: 0, y0: H - 118, x1: 540, y1: H });
+    if(preset && preset.bannerPos === 'bottom-right') shipReserved.push({ x0: W - 490, y0: H - 170, x1: W, y1: H });
+    else if(preset && preset.bannerPos === 'top-left') shipReserved.push({ x0: 0, y0: 0, x1: 450, y1: 150 });
+    else if(preset && preset.bannerPos === 'bottom-center') shipReserved.push({ x0: W * 0.34, y0: H - 150, x1: W * 0.66, y1: H });
+    if(preset && preset.compassPos && presetKey !== 'engraved'){
+      const cx0 = preset.compassPos.x * W, cy0 = preset.compassPos.y * H, cr = (preset.compassPos.r || 0.068) * W + 44;
+      shipReserved.push({ x0: cx0 - cr, y0: cy0 - cr, x1: cx0 + cr, y1: cy0 + cr });
+    }
+    const hitsShipRes = (px, py, pad) =>
+      shipReserved.some(rc => (px + pad > rc.x0 && px - pad < rc.x1 && py + pad > rc.y0 && py - pad < rc.y1));
     const ships=[];
     const want=3+Math.floor(shipPr()*3);
     for(let i=0;i<GN && ships.length<want;i++){
       const cell=Math.floor(shipPr()*GN);
-      if(LW.height[cell]>LW.seaLevel) continue;             // must be water
+      if(LW.height[cell]>LW.seaLevel) continue;
       const sd=LW.seaDist[cell];
-      if(sd<3 || sd>40) continue;                            // at sea, not in a puddle
+      if(sd<3 || sd>40) continue;
       const x=cell%GW, y=(cell/GW)|0;
-      if(ships.some(s=>Math.abs(s.x-x)+Math.abs(s.y-y)<14)) continue;
+      const px=x/GW*W, py=y/GH*H;
+      if(px < padX || px > W - padX || py < padY || py > H - padY) continue;
+      if(hitsShipRes(px, py, 32)) continue;
+      if(ships.some(s=>Math.abs(s.x-x)+Math.abs(s.y-y)<16)) continue;
       ships.push({x,y});
     }
-    /* newObj, not a bare push. The generator used to push ships straight into
-       S.objects, so every generated ship had no id — and `objById(undefined)`
-       returns the first object that also has no id, which is the first ship.
-       A right-click on the third ship would then move, lock, or delete the
-       first one. The object-id suite missed it because it builds its stamps
-       with newObj by hand and never runs the generator. */
-    for(const s of ships) S.objects.push(newObj({
-      type:'png:ship', x:s.x/GW*W, y:s.y/GH*H, size:Math.max(32, Math.round((48+shipPr()*16)*sm)),
-      rot:(shipPr()-.5)*20, flip:shipPr()<.5, band: defaultBandFor('ship')
-    }));
+    for(const s of ships){
+      const sz = Math.max(28, Math.round((44+shipPr()*14)*sm*sizeScale));
+      const sx = Math.max(padX, Math.min(W - padX, s.x/GW*W));
+      const sy = Math.max(padY, Math.min(H - padY, s.y/GH*H));
+      S.objects.push(newObj({
+        type:'png:ship', x:sx, y:sy, size:sz,
+        rot:(shipPr()-.5)*20, flip:shipPr()<.5, band: defaultBandFor('ship')
+      }));
+    }
   }
-  // North-to-South Y-sorting so overlapping relief ranges and forest canopies read with real 3D depth
   S.objects.sort((a,b)=>a.y-b.y);
 
-  // Roads from the simulation. They arrive as grid-cell paths and are drawn with
-  // the same three classes as the hand-drawn Road tool, so a highway generated
-  // here looks exactly like one drawn by hand.
+  // Land-safe Chaikin curve smoothing (keeps start/end fixed and prevents roads from cutting into water)
+  const isLandPxSim = (px, py) => {
+    const gx = Math.max(0, Math.min(GW - 1, Math.round(px / W * GW)));
+    const gy = Math.max(0, Math.min(GH - 1, Math.round(py / H * GH)));
+    return LW.height[lwIdx(gx, gy)] > LW.seaLevel;
+  };
+  const chaikinLandSafe = (pts, passes) => {
+    let cur = pts;
+    for(let pass = 0; pass < passes; pass++){
+      if(cur.length < 3) break;
+      const out = [cur[0]];
+      for(let i = 0; i < cur.length - 1; i++){
+        const a = cur[i], b = cur[i + 1];
+        const q = [a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25];
+        const r = [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75];
+        out.push(isLandPxSim(q[0], q[1]) ? q : a);
+        out.push(isLandPxSim(r[0], r[1]) ? r : b);
+      }
+      out.push(cur[cur.length - 1]);
+      cur = out;
+    }
+    return cur;
+  };
+
+  // Roads from the simulation (Chaikin-smoothed for organic winding paths, harmonized with preset roadColor)
   const roadPr = mulberry32(((cfg.seed||42) ^ 0x85ebca6b) >>> 0);
   const roadPaths = (LW.roads||[]).map(rd=>{
-    const pts=[];
+    const rawPts=[];
     for(let i=0;i<rd.points.length;i++){
       const [x,y]=rd.points[i];
       if(i>0 && i<rd.points.length-1){
@@ -2180,101 +3040,160 @@ function lwToEditor(viewOverride){
         if((x-px)===0&&(nx-x)===0) continue;
         if((y-py)===0&&(ny-y)===0) continue;
       }
-      pts.push([x/GW*W,y/GH*H]);
+      rawPts.push([x/GW*W,y/GH*H]);
     }
+    const pts = chaikinLandSafe(rawPts, 2);
     const cls = ROAD_CLASSES[rd.roadClass||'road'];
     return {points:pts, kind:'road', roadClass:rd.roadClass||'road', seed:roadPr()*6.28,
-      wobble:cls.wobble, color:cls.color, width:cls.width, dash:cls.dash};
+      wobble:preset ? cls.wobble * 0.35 : cls.wobble, color:(preset&&preset.roadColor)||cls.color, width:cls.width, dash:cls.dash};
   });
 
-  // Rivers arrive as grid-cell paths, which have hard 90-degree corners. Smooth
-  // them before handing them to the editor, otherwise every bend is a staircase
-  // and the whole network reads as dashed blue lines over the land.
-  S.paths=roadPaths.concat(LW.rivers.map(path=>{
+  // Rivers: REVERSE upstream->downstream so tapered widths widen cleanly toward river mouths!
+  const riverPaths = LW.rivers.map(path=>{
+    const rev = path.slice().reverse();
     const pts=[];
-    for(let i=0;i<path.length;i++){
-      const [x,y]=path[i];
-      if(i>0){
-        const [px,py]=path[i-1];
-        // drop points that continue in a straight line: they add corners without
-        // adding shape
-        const [nx,ny]=path[i+1]||[x,y];
+    for(let i=0;i<rev.length;i++){
+      const [x,y]=rev[i];
+      if(i>0 && i<rev.length-1){
+        const [px,py]=rev[i-1], [nx,ny]=rev[i+1];
         if((x-px)===0 && (nx-x)===0) continue;
         if((y-py)===0 && (ny-y)===0) continue;
       }
       pts.push([x/GW*W,y/GH*H]);
     }
-    return {points:pts, kind:'river', color:'#3a7ca5', width:3.4, dash:false};
-  }));
-  // Coats of arms travel with the world. They were drawn in the Living World's
-  // own final view and nowhere else, so the moment you opened a generated world
-  // in the editor the nations lost their identities — the one thing the heraldry
-  // step exists for. Each realm's shield becomes a real object on the Heraldry
-  // band, at its capital, so it can be moved, resized (Scale), recoloured by
-  // regenerating, and hidden with its layer.
-  LW.realms.forEach(rm=>{
-    const cap = LW.cultures[rm.id] && LW.cultures[rm.id].capital;
-    if(!cap || !rm.heraldry) return;
-    S.objects.push(newObj({
-      type:'heraldry', heraldry: rm.heraldry, x: cap.x/GW*W, y: cap.y/GH*H + 46,
-      size: Math.max(28, Math.round(38 * sm)), rot:0, flip:false, band:'stampHeraldry', realm: rm.name
-    }));
+    return {
+      points:pts, kind:'river',
+      color:(preset&&preset.riverColor)||'#3a7ca5',
+      bankColor:(preset&&preset.riverBankColor)||null,
+      width:presetKey==='engraved'?2.8:4.0,
+      smooth:true, tapered:true, dash:false
+    };
   });
 
-  // Proportional, unobtrusive compass positioned in open water away from landmasses
-  if(typeof seaSpotForCompass==='function' && typeof compassState==='function'){
-    const compR = scaleCfg.compassR || 0.064;
-    S.compass = Object.assign(compassState(), seaSpotForCompass(compR), { r: compR });
+  // Automatic ocean sea lanes between coastal ports (strictly water-only!)
+  const portList = LW.settlements.filter(s => s.type === 'port');
+  const seaLanePaths = generateSeaLanes(portList, LW.seaDist, LW.height, LW.seaLevel, GW, GH);
+  if(preset && preset.seaLaneColor){
+    seaLanePaths.forEach(sl => { sl.color = preset.seaLaneColor; });
+  }
+
+  S.paths = roadPaths.concat(riverPaths, seaLanePaths);
+
+  // Coats of arms (skipped in pure monochrome engraved preset for authentic Aram-Qaru ink look)
+  if(presetKey !== 'engraved'){
+    LW.realms.forEach(rm=>{
+      const cap = LW.cultures[rm.id] && LW.cultures[rm.id].capital;
+      if(!cap || !rm.heraldry) return;
+      S.objects.push(newObj({
+        type:'heraldry', heraldry: rm.heraldry, x: cap.x/GW*W, y: cap.y/GH*H + 44,
+        size: Math.max(26, Math.round(36 * sm * sizeScale)), rot:0, flip:false, band:'stampHeraldry', realm: rm.name
+      }));
+    });
+  }
+
+  // Compass rose placement tuned to preset — engraved watermark always searches deepest open sea!
+  if(typeof compassState==='function'){
+    if(preset && preset.compassPos){
+      const wantsSeaSearch = (presetKey === 'engraved') || isLandPxSim(preset.compassPos.x * W, preset.compassPos.y * H);
+      if(wantsSeaSearch){
+        S.compass = Object.assign(compassState(), lwBestOceanCompass(preset.compassPos.r, preset, { seaDist: LW.seaDist, height: LW.height, seaLevel: LW.seaLevel, gw: GW, gh: GH }));
+      } else {
+        S.compass = Object.assign(compassState(), preset.compassPos);
+      }
+    } else if(typeof seaSpotForCompass==='function'){
+      const compR = scaleCfg.compassR || 0.064;
+      S.compass = Object.assign(compassState(), seaSpotForCompass(compR), { r: compR });
+    }
     if(typeof syncCompassUI==='function') syncCompassUI();
   }
 
-  // Fine-tuned cartographic labels: realms + capitals/cities with zero overlap
-  // (respecting frame margins, compass rose, heraldry shields, and small islands).
-  S.texts = placeLwEditorLabels(scaleCfg);
+  // Cartographic labels including curved mountain, river, forest, and ocean labels
+  S.texts = placeLwEditorLabels(scaleCfg, { preset, ridgeAnchors, forestAnchors });
   S.routes = [];
   if(typeof seedLoreFromLivingWorld === 'function') seedLoreFromLivingWorld(LW, GW, GH);
+  if(typeof syncFrameUI === 'function') syncFrameUI();
   paintWater(); paintShelf(); render(); pushHistory();
   toast(t('toast.k.living_world_opened_in_editor_scul'));
 }
 
-function placeLwEditorLabels(scaleCfg){
+function placeLwEditorLabels(scaleCfg, opts){
+  opts = opts || {};
+  const preset = opts.preset || (typeof activeAtlasPreset === 'function' ? activeAtlasPreset() : null);
+  const lp = (preset && preset.labelPalette) || {
+    realm: INK, city: INK, feature: INK, water: '#24475a',
+    halo: 'rgba(239,227,194,0.88)', waterHalo: 'rgba(218,236,242,0.68)'
+  };
+  const isEngraved = preset && preset.id === 'engraved';
   const texts = [];
   const placed = []; // { x, y, hw, hh }
   const mCv = typeof makeCanvas === 'function' ? makeCanvas(8, 8) : null;
   const mG = mCv ? mCv.getContext('2d') : null;
-  const measureBox = (text, size) => {
+  const measureBox = (text, size, tracking, font) => {
+    const f = font || 'Cinzel, Georgia, serif';
     let w;
     if(mG){
-      mG.font = `700 ${size}px Georgia`;
+      mG.font = `700 ${size}px ${f}`;
       w = mG.measureText(text).width;
     } else {
-      w = text.length * size * 0.57;
+      w = text.length * size * 0.68;
     }
-    return { hw: w / 2, hh: size * 0.58 };
+    w += Math.max(0, (tracking || 0) * Math.max(0, String(text||'').length - 1));
+    // Extra safety margin for Cinzel uppercase & curved arcs
+    w *= 1.08;
+    return { hw: w / 2, hh: size * 0.64 };
   };
   const fm = typeof frameMetrics === 'function' ? frameMetrics(W, H) : { x0: 44, y0: 44, x1: W - 44, y1: H - 44 };
   const cs = typeof compassState === 'function' ? compassState() : (S.compass || { x: 0.72, y: 0.66, r: 0.064 });
   const compX = cs.x * W, compY = cs.y * H, compR = cs.r * W;
   const shields = S.objects.filter(o => o.band === 'stampHeraldry');
-  const majorStamps = S.objects.filter(o => o.band !== 'stampHeraldry' && /castle|city|town|village|capital|mountain|snowpeak/.test(String(o.type || '')));
+  const ships = S.objects.filter(o => /(?:^|:)ship$/.test(String(o.type || '')));
+  const majorStamps = S.objects.filter(o => o.band !== 'stampHeraldry' && /castle|city|town|village|capital|mountain|snowpeak|(?:^|:)ship$/.test(String(o.type || '')));
+
+  // Reserve approximate zones for Legend box and title banner/cartouche so labels stay clear
+  const reservedRects = [];
+  if(S.showLegend){
+    reservedRects.push({ x0: fm.x0, y0: H * 0.42, x1: fm.x0 + 230, y1: fm.y1 });
+  }
+  if(S.showTitle){
+    const titlePos = (S.titleStyle === 'scroll')
+      ? ((preset && preset.bannerPos) || 'bottom-right')
+      : 'bottom-center';
+    if(titlePos === 'bottom-right'){
+      reservedRects.push({ x0: fm.x1 - 460, y0: fm.y1 - 150, x1: fm.x1, y1: fm.y1 });
+    } else if(titlePos === 'top-left'){
+      reservedRects.push({ x0: fm.x0, y0: fm.y0, x1: fm.x0 + 420, y1: fm.y0 + 130 });
+    } else if(titlePos === 'bottom-center'){
+      reservedRects.push({ x0: W * 0.33, y0: fm.y1 - 145, x1: W * 0.67, y1: fm.y1 });
+    }
+  }
+
+  const hitsReserved = (x, y, hw, hh) =>
+    reservedRects.some(r => (x + hw > r.x0 && x - hw < r.x1 && y + hh > r.y0 && y - hh < r.y1));
 
   const inFrame = (x, y, hw, hh) =>
-    x - hw >= fm.x0 + 12 && x + hw <= fm.x1 - 12 &&
-    y - hh >= fm.y0 + 10 && y + hh <= fm.y1 - 10;
+    x - hw >= fm.x0 + 22 && x + hw <= fm.x1 - 22 &&
+    y - hh >= fm.y0 + 18 && y + hh <= fm.y1 - 18 &&
+    !hitsReserved(x, y, hw, hh);
 
   const overlapsPlaced = (x, y, hw, hh) =>
-    placed.some(b => Math.abs(b.x - x) < b.hw + hw + 14 && Math.abs(b.y - y) < b.hh + hh + 10);
+    placed.some(b => Math.abs(b.x - x) < b.hw + hw + 12 && Math.abs(b.y - y) < b.hh + hh + 8);
 
   const hitsCompass = (x, y, hw, hh) => {
-    if(!S.showCompass) return false;
+    if(!S.showCompass || isEngraved) return false;
     const dx = Math.max(0, Math.abs(x - compX) - hw);
     const dy = Math.max(0, Math.abs(y - compY) - hh);
-    return Math.hypot(dx, dy) < compR + 14;
+    return Math.hypot(dx, dy) < compR * 1.48;
   };
 
+  const hitsShip = (x, y, hw, hh) =>
+    ships.some(o => {
+      const r = (o.size || 56) * 0.65;
+      return Math.abs(o.x - x) < hw + r + 10 && Math.abs(o.y - y) < hh + r + 10;
+    });
+
   const clampToFrame = (x, y, hw, hh) => [
-    Math.max(fm.x0 + 14 + hw, Math.min(fm.x1 - 14 - hw, x)),
-    Math.max(fm.y0 + 12 + hh, Math.min(fm.y1 - 12 - hh, y))
+    Math.max(fm.x0 + 24 + hw, Math.min(fm.x1 - 24 - hw, x)),
+    Math.max(fm.y0 + 20 + hh, Math.min(fm.y1 - 20 - hh, y))
   ];
 
   const stampPenalty = (x, y, hw, hh) => {
@@ -2284,8 +3203,14 @@ function placeLwEditorLabels(scaleCfg){
       if(Math.abs(o.x - x) < hw + r + 4 && Math.abs(o.y - y) < hh + r + 4) pen += 180;
     }
     for(let i = 0; i < majorStamps.length; i++){
-      const o = majorStamps[i], r = (o.size || 44) * 0.42;
-      if(Math.abs(o.x - x) < hw + r && Math.abs(o.y - y) < hh + r * 0.7) pen += 38;
+      const o = majorStamps[i], tp = String(o.type || '');
+      const isShip = /(?:^|:)ship$/.test(tp);
+      const isUrban = /castle|city|town|village|capital/.test(tp);
+      const r = (o.size || (isShip ? 56 : 44)) * (isShip ? 0.62 : isUrban ? 0.54 : 0.44);
+      const ry = isShip ? r + 6 : (isUrban ? r * 0.90 : r * 0.72);
+      if(Math.abs(o.x - x) < hw + r && Math.abs(o.y - y) < hh + ry){
+        pen += isShip ? 200 : (isUrban ? 170 : 60);
+      }
     }
     return pen;
   };
@@ -2307,7 +3232,6 @@ function placeLwEditorLabels(scaleCfg){
     const capY = cap ? cap.y / GH * H : (count ? (sy / count) / GH * H : H / 2);
     const cx = count ? (sx / count) / GW * W : capX;
     const cy = count ? (sy / count) / GH * H : capY;
-    // Pick up to 14 evenly distributed territory sample points
     const samples = [];
     if(cells.length){
       const step = Math.max(1, Math.floor(cells.length / 14));
@@ -2315,30 +3239,24 @@ function placeLwEditorLabels(scaleCfg){
     }
     return { rm, cap, capX, capY, cx, cy, area: count, samples };
   }).filter(info => info.cap || info.area > 0);
-
-  // Largest realms claim primary territory first
   realmInfo.sort((a, b) => b.area - a.area);
 
   const scaleKey = S.mapScale || 'continent';
-  const baseRealmSize = scaleKey === 'island' ? (realmInfo.length >= 5 ? 24 : 26)
-                      : scaleKey === 'archipelago' ? 28
-                      : scaleKey === 'regional' ? 29
-                      : scaleKey === 'world' ? 34 : 32;
-  const realmSizes = [baseRealmSize, Math.max(20, baseRealmSize - 4), Math.max(18, baseRealmSize - 8)];
+  const baseRealmSize = scaleKey === 'island' ? (realmInfo.length >= 5 ? 23 : 25)
+                      : scaleKey === 'archipelago' ? 26
+                      : scaleKey === 'regional' ? 27
+                      : scaleKey === 'world' ? 30 : 28;
+  const realmSizes = [baseRealmSize, Math.max(19, baseRealmSize - 4), Math.max(17, baseRealmSize - 7)];
+  const realmTrack = isEngraved ? 5 : (preset && preset.id === 'illustrated' ? 2.5 : 1.2);
 
   // 1. Place realm names
   realmInfo.forEach(info => {
-    // Outward push direction away from nearest neighbor realm (helps separate cramped islands)
-    let pushX = 0, pushY = -1;
-    let minD = Infinity;
+    const labelText = isEngraved ? String(info.rm.name).toUpperCase() : info.rm.name;
+    let pushX = 0, pushY = -1, minD = Infinity;
     realmInfo.forEach(other => {
       if(other === info) return;
       const d = Math.hypot(info.cx - other.cx, info.cy - other.cy);
-      if(d < minD && d > 0.1){
-        minD = d;
-        pushX = (info.cx - other.cx) / d;
-        pushY = (info.cy - other.cy) / d;
-      }
+      if(d < minD && d > 0.1){ minD = d; pushX = (info.cx - other.cx) / d; pushY = (info.cy - other.cy) / d; }
     });
     const baseAngle = Math.atan2(pushY, pushX);
     const anchorX = info.area > 20 ? info.cx * 0.62 + info.capX * 0.38 : info.capX;
@@ -2346,13 +3264,10 @@ function placeLwEditorLabels(scaleCfg){
 
     let chosen = null;
     for(const sz of realmSizes){
-      const { hw, hh } = measureBox(info.rm.name, sz);
+      const { hw, hh } = measureBox(labelText, sz, realmTrack);
       const candidates = [
-        [anchorX, anchorY],
-        [info.capX, info.capY - 36],
-        [info.cx, info.cy],
-        [anchorX + pushX * 42, anchorY + pushY * 36],
-        ...info.samples
+        [anchorX, anchorY], [info.capX, info.capY - 36], [info.cx, info.cy],
+        [anchorX + pushX * 42, anchorY + pushY * 36], ...info.samples
       ];
       const rings = [28, 56, 88, 124, 164, 208, 256, 310];
       for(const r of rings){
@@ -2372,58 +3287,183 @@ function placeLwEditorLabels(scaleCfg){
         const cellRid = LW.realm[lwIdx(gx, gy)];
         const onOwn = cellRid === info.rm.id;
         const onAnyLand = LW.height[lwIdx(gx, gy)] > LW.seaLevel;
-        const dist = Math.hypot(lx - anchorX, ly - anchorY);
-        const terrPen = onOwn ? 0 : (onAnyLand ? 34 : 52);
-        const score = dist + terrPen + stampPenalty(lx, ly, hw, hh);
-        if(score < bestScore){
-          bestScore = score;
-          best = { x: lx, y: ly, hw, hh, size: sz };
-        }
+        const score = Math.hypot(lx - anchorX, ly - anchorY) + (onOwn ? 0 : (onAnyLand ? 34 : 96)) + stampPenalty(lx, ly, hw, hh);
+        if(score < bestScore){ bestScore = score; best = { x: lx, y: ly, hw, hh, size: sz }; }
       }
       if(best){ chosen = best; break; }
     }
     if(chosen){
       placed.push({ x: chosen.x, y: chosen.y, hw: chosen.hw, hh: chosen.hh });
-      texts.push({ text: info.rm.name, x: Math.round(chosen.x), y: Math.round(chosen.y), size: chosen.size, font: 'Georgia', color: INK });
+      texts.push({
+        text: labelText, x: Math.round(chosen.x), y: Math.round(chosen.y),
+        size: chosen.size, font: 'Cinzel, Georgia, serif', color: lp.realm, halo: lp.halo,
+        tracking: realmTrack, arc: isEngraved ? 0 : 12, labelKind: 'realm'
+      });
     }
   });
 
-  // 2. Place capitals first, then major cities (never overlapping realm or other city labels)
-  const baseCitySize = scaleKey === 'island' ? 17 : scaleKey === 'archipelago' || scaleKey === 'regional' ? 18 : scaleKey === 'world' ? 20 : 19;
-  const citySizes = [baseCitySize, Math.max(14, baseCitySize - 3)];
+  // Helper to keep urban labels anchored strictly on land (prevent floating over open ocean)
+  const isLandPx = (x, y) => {
+    const gx = Math.max(0, Math.min(GW - 1, Math.floor(x / W * GW)));
+    const gy = Math.max(0, Math.min(GH - 1, Math.floor(y / H * GH)));
+    return LW.height[lwIdx(gx, gy)] > LW.seaLevel;
+  };
+  const labelLandFrac = (x, y, hw) => {
+    const xs = [x, x - hw * 0.65, x + hw * 0.65, x - hw * 0.3, x + hw * 0.3];
+    let on = 0;
+    for(let i = 0; i < xs.length; i++){ if(isLandPx(xs[i], y)) on++; }
+    return on / xs.length;
+  };
+
+  // 2. Place capitals first, then major cities
+  const baseCitySize = scaleKey === 'island' ? 16 : scaleKey === 'world' ? 18 : 17;
+  const citySizes = [baseCitySize, Math.max(13, baseCitySize - 3)];
   const settlements = LW.settlements
-    .filter(s => s.type === 'capital' || s.type === 'city')
-    .sort((a, b) => (a.type === 'capital' ? 0 : 1) - (b.type === 'capital' ? 0 : 1));
+    .filter(s => s.type === 'capital' || s.type === 'city' || s.type === 'port')
+    .sort((a, b) => (a.type === 'capital' ? 0 : a.type === 'city' ? 1 : 2) - (b.type === 'capital' ? 0 : b.type === 'city' ? 1 : 2));
 
   settlements.forEach(s => {
     const sx = s.x / GW * W, sy = s.y / GH * H;
+    const isPort = s.type === 'port';
     let chosen = null;
     for(const sz of citySizes){
-      const { hw, hh } = measureBox(s.name, sz);
-      // Preferred positions around the settlement (capitals have a heraldry shield at sy + 46)
+      const fontSz = isPort ? Math.max(12, sz - 3) : sz;
+      const { hw, hh } = measureBox(s.name, fontSz, 0.5);
       const offsets = s.type === 'capital'
-        ? [[0, -34], [0, -48], [hw + 28, -8], [-(hw + 28), -8], [hw + 26, 16], [-(hw + 26), 16], [0, 86], [0, -64], [hw + 34, -34], [-(hw + 34), -34], [0, 104]]
-        : [[0, 30], [0, -30], [hw + 24, 0], [-(hw + 24), 0], [hw + 20, 22], [-(hw + 20), 22], [hw + 20, -22], [-(hw + 20), -22], [0, 48], [0, -48]];
-      let best = null, bestScore = Infinity;
-      for(let i = 0; i < offsets.length; i++){
-        const [lx, ly] = clampToFrame(sx + offsets[i][0], sy + offsets[i][1], hw, hh);
-        if(!inFrame(lx, ly, hw, hh)) continue;
-        if(overlapsPlaced(lx, ly, hw, hh)) continue;
-        if(hitsCompass(lx, ly, hw, hh)) continue;
-        const dist = Math.hypot(lx - sx, ly - sy);
-        const score = dist + i * 6 + stampPenalty(lx, ly, hw, hh);
-        if(score < bestScore){
-          bestScore = score;
-          best = { x: lx, y: ly, hw, hh, size: sz };
+        ? [[0, -34], [0, -48], [-(hw + 26), -8], [hw + 26, -8], [-(hw + 24), 18], [hw + 24, 18], [-(hw + 24), -28], [hw + 24, -28], [0, 56], [0, -64], [0, 86]]
+        : [[0, 28], [0, -28], [-(hw + 22), 0], [hw + 22, 0], [-(hw + 18), 20], [hw + 18, 20], [-(hw + 18), -20], [hw + 18, -20]];
+      const candidates = offsets.map(o => [sx + o[0], sy + o[1]]);
+      if(!isPort){
+        // Extra inland ring so coastal capitals/cities never get pushed out into the ocean
+        const rings = [46, 70, 96];
+        for(const r of rings){
+          for(let k = 0; k < 12; k++){
+            const a = (k * Math.PI * 2) / 12;
+            candidates.push([sx + Math.cos(a) * r, sy + Math.sin(a) * r * 0.85]);
+          }
         }
+      }
+      let best = null, bestScore = Infinity;
+      for(let i = 0; i < candidates.length; i++){
+        const [lx, ly] = clampToFrame(candidates[i][0], candidates[i][1], hw, hh);
+        if(!inFrame(lx, ly, hw, hh) || overlapsPlaced(lx, ly, hw, hh) || hitsCompass(lx, ly, hw, hh)) continue;
+        let waterPen = 0;
+        if(!isPort){
+          const centerLand = isLandPx(lx, ly);
+          const frac = labelLandFrac(lx, ly, hw);
+          waterPen = (centerLand ? 0 : 1200) + (1 - frac) * 520;
+        }
+        const score = Math.hypot(lx - sx, ly - sy) + (i < offsets.length ? i * 5 : 42) + stampPenalty(lx, ly, hw, hh) + waterPen;
+        if(score < bestScore){ bestScore = score; best = { x: lx, y: ly, hw, hh, size: fontSz }; }
       }
       if(best){ chosen = best; break; }
     }
     if(chosen){
       placed.push({ x: chosen.x, y: chosen.y, hw: chosen.hw, hh: chosen.hh });
-      texts.push({ text: s.name, x: Math.round(chosen.x), y: Math.round(chosen.y), size: chosen.size, font: 'Georgia', color: INK });
+      texts.push({
+        text: s.name, x: Math.round(chosen.x), y: Math.round(chosen.y),
+        size: chosen.size, font: 'Georgia, serif',
+        color: isPort ? lp.water : lp.city,
+        halo: isPort ? (lp.waterHalo || lp.halo) : lp.halo,
+        italic: isPort, arc: isPort ? -8 : 0, labelKind: 'city'
+      });
     }
   });
+
+  // 3. Curved geographic labels: mountain range, main river, forest, and open seas
+  const isPt = (typeof getLang === 'function' && getLang() === 'pt');
+  const rngL = mulberry32(7731);
+  const pick = arr => arr[Math.floor(rngL() * arr.length)];
+  const rangeNames = isPt
+    ? ['Serra do Vento Frio', 'Espinha do Norte', 'Picos de Cinza', 'Cordilheira de Ferro']
+    : ['Frostspine Range', 'Ironcrest Peaks', 'Ashfall Mountains', 'Highreach Ridge'];
+  const riverNames = isPt
+    ? ['Rio Claro', 'Rio Eldor', 'Rio Sereno', 'Rio das Águas']
+    : ['Silverflow River', 'Eldor River', 'Clearwater River', 'Whispering River'];
+  const forestNames = isPt
+    ? ['Bosque Sussurrante', 'Floresta Velha', 'Mata Verde', 'Bosque da Bruma']
+    : ['Whispering Woods', 'Elderwood', 'Greenreach Forest', 'Mistveil Woods'];
+  const seaNames = isPt
+    ? ['Mar da Tempestade', 'Oceano do Amanhecer', 'Mar de Âmbar', 'Baía Serena']
+    : ['Storm Sea', 'Dawn Ocean', 'Amber Sea', 'Serene Bay'];
+
+  // 3a. Curved mountain range label along highest cluster
+  if(opts.ridgeAnchors && opts.ridgeAnchors.length >= 2){
+    const r = opts.ridgeAnchors[0];
+    const rText = pick(rangeNames);
+    const { hw, hh } = measureBox(rText, 17, 2.5);
+    if(inFrame(r.x, r.y, hw, hh) && !overlapsPlaced(r.x, r.y, hw * 0.8, hh) && !hitsCompass(r.x, r.y, hw, hh)){
+      placed.push({ x: r.x, y: r.y, hw: hw * 0.8, hh });
+      texts.push({
+        text: isEngraved ? rText.toUpperCase() : rText,
+        x: Math.round(r.x), y: Math.round(r.y), size: 17, font: 'Georgia, serif',
+        color: lp.feature, halo: lp.halo, italic: !isEngraved, tracking: isEngraved ? 3.0 : 2.0,
+        arc: 18, alpha: 0.90, labelKind: 'feature'
+      });
+    }
+  }
+  // 3b. Curved river label following the longest river polyline
+  if(LW.rivers && LW.rivers.length){
+    const longest = LW.rivers.slice().sort((a, b) => b.length - a.length)[0];
+    if(longest && longest.length >= 16){
+      const midIdx = Math.floor(longest.length * 0.5);
+      const start = Math.max(0, midIdx - 6), end = Math.min(longest.length - 1, midIdx + 6);
+      const curve = [];
+      for(let i = start; i <= end; i += 2){
+        curve.push([longest[i][0] / GW * W, longest[i][1] / GH * H]);
+      }
+      if(curve.length >= 3){
+        const midPt = curve[Math.floor(curve.length / 2)];
+        const rvName = pick(riverNames);
+        const { hw, hh } = measureBox(rvName, 14, 1.5);
+        if(inFrame(midPt[0], midPt[1], hw * 0.7, hh) && !overlapsPlaced(midPt[0], midPt[1], hw * 0.65, hh)){
+          placed.push({ x: midPt[0], y: midPt[1], hw: hw * 0.65, hh });
+          texts.push({
+            text: rvName, x: Math.round(midPt[0]), y: Math.round(midPt[1]),
+            size: 14, font: 'Georgia, serif', color: lp.water, halo: lp.waterHalo || lp.halo,
+            italic: true, tracking: 1.5, curve, alpha: 0.92, labelKind: 'water'
+          });
+        }
+      }
+    }
+  }
+  // 3c. Curved forest label
+  if(opts.forestAnchors && opts.forestAnchors.length){
+    const fa = opts.forestAnchors[0];
+    const fn = pick(forestNames);
+    const { hw, hh } = measureBox(fn, 15, 1.8);
+    if(inFrame(fa.x, fa.y, hw, hh) && !overlapsPlaced(fa.x, fa.y, hw * 0.75, hh) && !hitsCompass(fa.x, fa.y, hw, hh)){
+      placed.push({ x: fa.x, y: fa.y, hw: hw * 0.75, hh });
+      texts.push({
+        text: isEngraved ? fn.toUpperCase() : fn,
+        x: Math.round(fa.x), y: Math.round(fa.y), size: 15, font: 'Georgia, serif',
+        color: lp.feature, halo: lp.halo, italic: !isEngraved, tracking: 1.8,
+        arc: 14, alpha: 0.88, labelKind: 'feature'
+      });
+    }
+  }
+  // 3d. Open-sea curved ocean names
+  if(LW.seaDist){
+    let seaPlaced = 0;
+    for(let tries = 0; tries < 220 && seaPlaced < 2; tries++){
+      const gx = 16 + Math.floor(rngL() * (GW - 32));
+      const gy = 14 + Math.floor(rngL() * (GH - 28));
+      const sd = LW.seaDist[lwIdx(gx, gy)];
+      if(sd < 12) continue;
+      const sx = gx / GW * W, sy = gy / GH * H;
+      const sName = seaNames[(seaPlaced + Math.floor(rngL() * 2)) % seaNames.length];
+      const lbl = isEngraved ? sName.toUpperCase() : sName;
+      const { hw, hh } = measureBox(lbl, 19, 3.2);
+      if(!inFrame(sx, sy, hw, hh) || overlapsPlaced(sx, sy, hw + 20, hh + 20) || hitsCompass(sx, sy, hw, hh) || hitsShip(sx, sy, hw, hh)) continue;
+      placed.push({ x: sx, y: sy, hw: hw + 10, hh: hh + 10 });
+      texts.push({
+        text: lbl, x: Math.round(sx), y: Math.round(sy), size: 19, font: 'Cinzel, Georgia, serif',
+        color: lp.water, halo: lp.waterHalo || lp.halo, italic: !isEngraved,
+        tracking: 3.4, arc: seaPlaced === 0 ? 14 : -12, alpha: 0.82, labelKind: 'water'
+      });
+      seaPlaced++;
+    }
+  }
 
   return texts;
 }
@@ -2431,6 +3471,7 @@ function openLivingWorld(){
   // Same reason as openEditor: a plate finishing behind this screen would reset
   // the canvases the generator is about to write into.
   document.getElementById('dashboard').style.display='none';
+  if(typeof ensureCanvasFonts === 'function') ensureCanvasFonts();
   abandonPlates();
   document.getElementById('editor').hidden=true;
   document.getElementById('livingWorld').hidden=false;
@@ -2504,6 +3545,16 @@ document.getElementById('lwDiceBtn').onclick=()=>{document.getElementById('lwSee
       if(ln && lnv){ ln.value = preset.lwLand;   lnv.textContent = String(preset.lwLand); }
     }
     lwFirstTouchPreview();
+  });
+  const apEl = document.getElementById('lwAtlasPreset');
+  if(apEl) apEl.addEventListener('change', e=>{
+    const v = e.target.value;
+    if(v === 'atlas_biomes'){
+      const bd = document.getElementById('lwShowBorders'); if(bd) bd.checked = true;
+    } else if(v === 'engraved'){
+      const lg = document.getElementById('lwShowLegend'); if(lg) lg.checked = true;
+    }
+    if(LW.height && LW.height.length){ LW.view = 'final'; lwBuildStageList(); lwBuildTabs(); lwRenderView(); }
   });
 }
 // The seed field and the dice are settings too: typing a seed should show it.

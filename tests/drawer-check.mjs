@@ -10,7 +10,7 @@ page.on('pageerror', e => errors.push('pageerror: ' + e.message));
 page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 await page.goto(url);
 await page.waitForTimeout(800);
-await page.click('#styleCards .card:first-child');
+await page.click('.hero-acts button[onclick*="openEditor"]');
 await page.waitForTimeout(900);
 const state = () => page.evaluate(() => ({
   smallUI: document.body.classList.contains('small-ui'),

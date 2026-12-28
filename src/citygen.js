@@ -2099,7 +2099,8 @@
     if(typeof invalidateRelief === 'function') invalidateRelief();
     if(typeof paintWater === 'function') paintWater();
     if(typeof paintShelf === 'function') paintShelf();
-    if(typeof buildSpriteGrid === 'function') buildSpriteGrid();
+    if(typeof syncStampScopeToMap === 'function' && applySubtheme) syncStampScopeToMap('city');
+    else if(typeof buildSpriteGrid === 'function') buildSpriteGrid();
     if(typeof buildLayers === 'function') buildLayers();
     if(typeof buildObjectList === 'function') buildObjectList();
     if(typeof syncFrameUI === 'function') syncFrameUI();

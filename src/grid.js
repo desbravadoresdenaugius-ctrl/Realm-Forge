@@ -76,9 +76,12 @@ function drawChartCartography(g){
   // compassState() has already clamped x/y to the chart window: the rose has to
   // sit inside the paper's window or its ring runs under the lip.
   const C = compassState();
+  const atlas = (typeof activeAtlasPreset === 'function') ? activeAtlasPreset() : null;
+  const cStyle = (atlas && atlas.compassStyle) || 'gold';
+  const cAlpha = (atlas && typeof atlas.compassAlpha === 'number') ? atlas.compassAlpha : 1;
   const cx = C.x * W, cy = C.y * H;
-  if (C.rhumb) drawRhumbLines(g, cx, cy, W, H, 32);
-  drawCompassRose(g, cx, cy, C.r * W, { rot: C.rot });
+  if (C.rhumb) drawRhumbLines(g, cx, cy, W, H, 32, { style: cStyle, alpha: cStyle === 'engraved' ? 0.12 : cStyle === 'silver' ? 0.08 : 0.20 });
+  drawCompassRose(g, cx, cy, C.r * W, { rot: C.rot, style: cStyle, alpha: cAlpha });
 }
 /* The compass properties, resolved with defaults so a map saved before E4b — or
    one that never touched the compass — still draws. */
@@ -132,11 +135,18 @@ function drawMarginRules(g){
 }
 function drawFrame(g){
   if(S.showGrid) drawGrid(g);
+  if(S.showLegend && typeof drawCartoLegend === 'function'){
+    drawCartoLegend(g, W, H);
+  }
   if(S.showTitle){
     // the plate worker draws the frame too, and has no page to read a name from
     const nameEl = typeof document !== 'undefined' ? document.getElementById('mapName') : null;
     const title = (nameEl && nameEl.value) || 'Untitled Realm';
-    drawCartouche(g, W, H, title);
+    if(S.titleStyle === 'scroll' && typeof drawScrollBanner === 'function'){
+      drawScrollBanner(g, W, H, title);
+    } else {
+      drawCartouche(g, W, H, title);
+    }
   }
   if(S.showScale && typeof drawScaleBar === 'function'){
     drawScaleBar(g, W, H);
