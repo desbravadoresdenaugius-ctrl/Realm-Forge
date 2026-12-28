@@ -59,7 +59,7 @@ check('every control on the landing page has an accessible name',
 /* -------------------------------------------------------------- editor ---- */
 await page.click('text=Create a world map');
 await page.waitForTimeout(1200);
-await page.click('#randomBtn');
+await page.click('#genMenuBtn'); await page.click('#randomBtn');
 /* Randomize is asynchronous: the generated world waits for the stamp art before
    it paints (generator.js), about 1.7 s from cold and longer when the machine is
    holding other suites. The fixed 1400 ms audited an editor with no world in it,

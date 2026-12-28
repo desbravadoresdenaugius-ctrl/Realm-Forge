@@ -336,6 +336,9 @@ function setTool(t, opts){
   S.tool=t;
   S._hoverPt = null; S._hoverGizmo = null;
   if(S.measuring && typeof setMeasureMode==='function') setMeasureMode(false);
+  if(t==='stamp' && typeof buildSpriteGrid==='function' && document.querySelector('#spriteGrid img[data-defer-thumb]')){
+    requestAnimationFrame(()=>buildSpriteGrid());
+  }
   /* Picking a tool normally drops the selection — switching to Land+ with a
      castle "selected" would leave the property panel editing something the tool
      cannot touch. The object list is the exception: choosing a row sets the
@@ -619,6 +622,7 @@ document.getElementById('showTitle').addEventListener('change',e=>{S.showTitle=e
   if(ap) ap.addEventListener('change', e=>{
     if(typeof applyAtlasPreset === 'function') applyAtlasPreset(e.target.value, { syncDefaults: false });
     else { S.atlasPreset = e.target.value || null; paintWater(); if(typeof paintShelf==='function') paintShelf(); render(); pushHistory(); }
+    if(typeof buildSpriteGrid === 'function') buildSpriteGrid();
   });
   const ts = document.getElementById('titleStyleSelect');
   if(ts) ts.addEventListener('change', e=>{ S.titleStyle = e.target.value === 'scroll' ? 'scroll' : 'box'; render(); pushHistory(); });
@@ -654,6 +658,7 @@ document.getElementById('zoomOutBtn').onclick=()=>setZoom(S.view.scale*.83);
 function setZenMode(on){
   const ed = document.getElementById('editor');
   const active = !!on && ed && !ed.hidden;
+  if(active && typeof closeAllTopMenus === 'function') closeAllTopMenus();
   document.body.classList.toggle('zen-mode', active);
   const zb = document.getElementById('zenBtn');
   if(zb){ zb.classList.toggle('active', active); zb.setAttribute('aria-pressed', active ? 'true' : 'false'); }
@@ -692,7 +697,105 @@ document.getElementById('fitBtn').onclick=fitView;
 }
 document.getElementById('randomBtn').onclick=()=>generateWorld();
 document.getElementById('clearBtn').onclick=()=>{ if(confirm(t('dialog.clear_map'))){landCtx.clearRect(0,0,W,H);terrainCtx.clearRect(0,0,W,H);S.objects=[];S.texts=[];S.paths=[];S.lines=[];S.shapes=[];S.lore=[];S.routes=[];S.selectedLore=null;landDataCache=null;lightCtx.clearRect(0,0,W,H);shadeCtx.clearRect(0,0,W,H);if(typeof markPixelsDirty==='function') markPixelsDirty('all');if(typeof buildLorePanel==='function') buildLorePanel();render();pushHistory();toast(t('toast.k.map_cleared'))} };
-document.getElementById('backBtn').onclick=()=>{setMeasureMode(false);setZenMode(false);document.getElementById('editor').hidden=true;document.getElementById('dashboard').style.display='flex'; buildDashboard();};
+document.getElementById('backBtn').onclick=()=>{if(typeof closeAllTopMenus==='function') closeAllTopMenus();setMeasureMode(false);setZenMode(false);document.getElementById('editor').hidden=true;document.getElementById('dashboard').style.display='flex'; buildDashboard();};
+
+/* ---- Topbar dropdown menus (.top-menu) ---- */
+function _topMenuItems(panel){
+  return panel ? [...panel.querySelectorAll('[role="menuitem"]:not([disabled])')] : [];
+}
+function closeAllTopMenus(opts){
+  const menus = [...document.querySelectorAll('#editor .top-menu')];
+  let restoreTrigger = null;
+  let closed = false;
+  menus.forEach(menu => {
+    const trig = menu.querySelector('.top-menu-trigger');
+    const panel = menu.querySelector('.top-menu-panel');
+    if(!panel || panel.hidden) return;
+    panel.hidden = true;
+    if(trig){
+      trig.setAttribute('aria-expanded', 'false');
+      if(!restoreTrigger) restoreTrigger = trig;
+    }
+    closed = true;
+  });
+  if(closed && opts && opts.restoreFocus && restoreTrigger){
+    restoreTrigger.focus();
+  }
+  return closed;
+}
+function openTopMenu(menu, opts){
+  if(!menu) return;
+  const trig = menu.querySelector('.top-menu-trigger');
+  const panel = menu.querySelector('.top-menu-panel');
+  if(!trig || !panel) return;
+  closeAllTopMenus();
+  panel.hidden = false;
+  trig.setAttribute('aria-expanded', 'true');
+  const items = _topMenuItems(panel);
+  if(items.length && opts && opts.focusLast) items[items.length - 1].focus();
+  else if(items.length && opts && opts.focusFirst) items[0].focus();
+}
+{
+  const menus = [...document.querySelectorAll('#editor .top-menu')];
+  menus.forEach(menu => {
+    const trig = menu.querySelector('.top-menu-trigger');
+    const panel = menu.querySelector('.top-menu-panel');
+    if(!trig || !panel) return;
+    trig.addEventListener('click', () => {
+      if(panel.hidden) openTopMenu(menu);
+      else closeAllTopMenus();
+    });
+    trig.addEventListener('keydown', e => {
+      if(e.key === 'Enter' || e.key === ' '){
+        e.preventDefault();
+        if(panel.hidden) openTopMenu(menu, { focusFirst: true });
+        else closeAllTopMenus({ restoreFocus: true });
+      } else if(e.key === 'ArrowDown'){
+        e.preventDefault();
+        openTopMenu(menu, { focusFirst: true });
+      } else if(e.key === 'ArrowUp'){
+        e.preventDefault();
+        openTopMenu(menu, { focusLast: true });
+      }
+    });
+    panel.addEventListener('keydown', e => {
+      const items = _topMenuItems(panel);
+      if(!items.length) return;
+      const idx = items.indexOf(document.activeElement);
+      if(e.key === 'ArrowDown'){
+        e.preventDefault();
+        items[(idx + 1 + items.length) % items.length].focus();
+      } else if(e.key === 'ArrowUp'){
+        e.preventDefault();
+        items[(idx - 1 + items.length) % items.length].focus();
+      } else if(e.key === 'Home'){
+        e.preventDefault();
+        items[0].focus();
+      } else if(e.key === 'End'){
+        e.preventDefault();
+        items[items.length - 1].focus();
+      } else if(e.key === 'Escape'){
+        e.preventDefault();
+        e.stopPropagation();
+        closeAllTopMenus({ restoreFocus: true });
+      } else if(e.key === 'Tab'){
+        closeAllTopMenus();
+      }
+    });
+    // Capture phase closes menu before the action handler moves focus to modals/canvas.
+    panel.addEventListener('click', e => {
+      const tgt = e.target;
+      if(tgt && typeof tgt.closest === 'function' && tgt.closest('[role="menuitem"]')){
+        closeAllTopMenus();
+      }
+    }, true);
+  });
+  document.addEventListener('pointerdown', e => {
+    const tgt = e.target;
+    if(tgt && typeof tgt.closest === 'function' && tgt.closest('#editor .top-menu')) return;
+    closeAllTopMenus();
+  });
+}
 // The Scale slider promised a placed stamp's size and delivered nothing visible:
 // it wrote S.objects[i].size, but `render()` is the *editor* render and reads the
 // canvas at editor zoom — and `input` fires on every pixel of the drag, so each
@@ -1532,6 +1635,10 @@ window.addEventListener('keydown',e=>{
   const tgt = e.target;
   const inField = !!(tgt && typeof tgt.closest === 'function' && tgt.closest('input,select,textarea'));
   if(e.key==='Escape' && !inField){
+    if(typeof closeAllTopMenus === 'function' && closeAllTopMenus({ restoreFocus: true })){
+      e.preventDefault();
+      return;
+    }
     const modalIds = ['helpModal','skillsModal','testModal','pixelModal'];
     const hadModal = modalIds.some(id => { const el=document.getElementById(id); return el && el.classList.contains('open'); });
     if(hadModal){
@@ -1924,17 +2031,23 @@ function buildSpriteCatSelect(force){
 const _vecThumbCache = {};
 function buildSpriteGrid(){
   const el=document.getElementById('spriteGrid'); if(!el) return; el.innerHTML='';
+  if(typeof spritesStarted!=='undefined' && !spritesStarted && typeof ensureSpritesScheduled==='function' && typeof homeOnScreen==='function' && !homeOnScreen()){
+    ensureSpritesScheduled('stampGrid');
+  }
   buildSpriteCatSelect();
   const q=(document.getElementById('spriteSearch').value||'').toLowerCase().trim();
   const cat=document.getElementById('spriteCat').value||'All';
   const ids=[...SPRITE_IDS, ...Object.keys(spriteImages).filter(k=>!SPRITE_IDS.includes(k))];
+  const gridHidden = (el.offsetParent === null);
+  const frag = document.createDocumentFragment();
   let shown=0;
   ids.forEach(id=>{
     if(!stampBelongsToScope(id, _stampScope)) return;
-    const isVec = (typeof isVectorStamp === 'function') ? isVectorStamp(id) : (typeof id === 'string' && (id.startsWith('regional_') || id.startsWith('td_')));
+    const isVec = (typeof isVectorStamp === 'function') ? isVectorStamp(id) : (typeof id === 'string' && (id.startsWith('regional_') || id.startsWith('td_') || id.startsWith('rl_')));
     const img = spriteImages[id];
     const isMissing = !isVec && !img && spriteSource[id]==='missing';
-    if(!img && !isMissing && !isVec) return;
+    const started = (typeof spritesStarted !== 'undefined') && spritesStarted;
+    if(!img && !isMissing && !isVec && !started) return;
     if(isVec && !spriteSource[id]) spriteSource[id] = 'vector';
     const meta=SPRITE_META[id]||{name:id.charAt(0).toUpperCase()+id.slice(1),cat:'Custom'};
     const displayCat = stampCategoryForScope(id, meta, _stampScope);
@@ -1945,34 +2058,44 @@ function buildSpriteGrid(){
     shown++;
     const d=document.createElement('div');
     const isCityPx = typeof id === 'string' && id.startsWith('td_');
-    d.className='stamp-item'+(isCityPx?' is-pixel':'')+(('png:'+id)===S.stamp?' active':'');
+    const isRelief = typeof id === 'string' && id.startsWith('rl_');
+    const isReg = typeof id === 'string' && id.startsWith('regional_');
+    const isPxThumb = isCityPx || isRelief || isReg;
+    d.className='stamp-item'+((isCityPx||isReg)?' is-pixel':'')+(isRelief?' is-relief':'')+(('png:'+id)===S.stamp?' active':'');
     d.dataset.stampId='png:'+id;
     d.setAttribute('role','option');
     d.tabIndex=-1;
     d.setAttribute('aria-selected',('png:'+id)===S.stamp ? 'true' : 'false');
     d.setAttribute('aria-label', meta.name + ' stamp, ' + displayCat + ' category, id ' + 'png:'+id);
     const im=document.createElement('img');
-    if(img && !isVec){
+    im.alt=''; im.loading='lazy'; im.title=meta.name+' \u00b7 '+displayCat;
+    if(!isVec && img){
       im.src=img.src;
+    } else if(!isVec && !isMissing && started){
+      im.src=spriteUrl(id);
     } else if(isVec){
       // Lazy thumbnail generation: only renders stamps visible in active scope/filter.
       const cityEra = (S.cityMeta && S.cityMeta.era) || 'frontier';
-      const thumbKey = (isCityPx ? 'px1|' : '') + (S.style || 'fantasy') + '|' + (S.subtheme || '') + '|' + cityEra + '|' + id;
+      const atlasPreset = S.atlasPreset || '';
+      const thumbKey = (isPxThumb ? 'px2|' : '') + (S.style || 'fantasy') + '|' + atlasPreset + '|' + (S.subtheme || '') + '|' + cityEra + '|' + id;
       if(!_vecThumbCache[thumbKey]){
-        const tc=document.createElement('canvas'); tc.width=isCityPx ? 128 : 96; tc.height=isCityPx ? 128 : 96;
-        const tg=tc.getContext('2d');
-        tg.imageSmoothingEnabled=!isCityPx;
-        if(!isCityPx && 'imageSmoothingQuality' in tg) tg.imageSmoothingQuality='high';
-        if(typeof drawStamp==='function') drawStamp(tg, id, tc.width/2, tc.height/2, isCityPx ? tc.width : 72, 0, false, isCityPx ? { era: cityEra } : undefined);
-        _vecThumbCache[thumbKey]=tc.toDataURL('image/png');
+        if(isVec && gridHidden){
+          im.dataset.deferThumb = id;
+        } else {
+          const tc=document.createElement('canvas'); tc.width=isPxThumb ? 128 : 96; tc.height=isPxThumb ? 128 : 96;
+          const tg=tc.getContext('2d');
+          tg.imageSmoothingEnabled=!isPxThumb;
+          if(!isPxThumb && 'imageSmoothingQuality' in tg) tg.imageSmoothingQuality='high';
+          if(typeof drawStamp==='function') drawStamp(tg, id, tc.width/2, tc.height/2, isCityPx ? tc.width : (isPxThumb ? 112 : 72), 0, false, isCityPx ? { era: cityEra } : undefined);
+          _vecThumbCache[thumbKey]=tc.toDataURL('image/png');
+        }
       }
-      im.src=_vecThumbCache[thumbKey];
+      if(_vecThumbCache[thumbKey]) im.src=_vecThumbCache[thumbKey];
     } else {
       const tc=document.createElement('canvas'); tc.width=48; tc.height=48;
       if(typeof drawStamp==='function') drawStamp(tc.getContext('2d'), id, 24, 24, 34, 0, false);
       im.src=tc.toDataURL('image/png');
     }
-    im.alt=''; im.loading='lazy'; im.title=meta.name+' \u00b7 '+displayCat;
     d.appendChild(im);
     if(spriteSource[id]==='classic' || isMissing){
       const badge=document.createElement('span'); badge.className='kit-badge';
@@ -1987,8 +2110,9 @@ function buildSpriteGrid(){
       el.querySelectorAll('.stamp-item.focus-ring').forEach(x=>x.classList.remove('focus-ring'));
       d.classList.add('focus-ring');
     });
-    el.appendChild(d);
+    frag.appendChild(d);
   });
+  el.appendChild(frag);
   // one tab stop: the first visible item, or the selected one if it is on screen
   const items=[...el.querySelectorAll('.stamp-item')];
   if(items.length){
@@ -2256,7 +2380,7 @@ function syncObjectList(){
   const rows = objectRows();
   const totalAll = S.objects.length + S.texts.length + S.paths.length;
   const cnt = document.getElementById('objCount');
-  if (cnt) cnt.textContent = totalAll ? '— ' + rows.length + ' of ' + totalAll : '';
+  if (cnt) cnt.textContent = totalAll ? t('obj.count', { n: rows.length, total: totalAll }) : '';
   const empty = document.getElementById('objEmpty');
 
   // The list is rebuilt only when what it shows changed: rebuilding on every
@@ -2489,7 +2613,6 @@ function buildLayers(){
 
     const isLocked = isStampGroup ? targets.every(t=>t.locked) : L.locked;
     const lock=document.createElement('button'); lock.className='icobtn'+(isLocked?' btn-gold':''); lock.textContent=isLocked?'Locked':'Open'; lock.title=isLocked?'Locked, click to unlock':'Unlocked, click to lock';
-    lock.style.fontSize='9px';
     lock.addEventListener('click',e=>{e.stopPropagation();const next=!isLocked;targets.forEach(t=>{t.locked=next;});buildLayers();});
 
     main.appendChild(vis); main.appendChild(name); main.appendChild(lock);

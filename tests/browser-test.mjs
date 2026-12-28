@@ -67,7 +67,7 @@ check('Canvas present', await page.locator('#mapCanvas').isVisible());
 await page.screenshot({ path: OUT + '02-editor-blank.png' });
 
 // Randomize world
-await page.click('#randomBtn');
+await page.click('#genMenuBtn'); await page.click('#randomBtn');
 await page.waitForTimeout(1200);
 const objCount = await page.evaluate(() => { try { return S.objects.length; } catch(e) { return -1; } });
 check('Randomize generates objects', objCount > 10, `objects=${objCount}`);
@@ -87,8 +87,8 @@ const relief = await page.evaluate(() => {
 });
 check('Randomize paints a landmass', relief.landPx > 20000, `${relief.landPx} land px`);
 check('Randomize places stamps', relief.objects > 40, `${relief.objects} objects`);
-check('Randomize uses the watercolour pack',
-  await page.evaluate(() => window.__rf.S.objects.every(o => o.type.startsWith('png:'))));
+check('Randomize uses the watercolour pack and procedural rl_* relief',
+  await page.evaluate(() => window.__rf.S.objects.every(o => o.type.startsWith('png:') || o.type.startsWith('rl_'))));
 await page.screenshot({ path: OUT + '03-editor-random.png' });
 
 // Tool switching
@@ -144,8 +144,8 @@ const download = await dl;
 check('Export PNG triggers download', !!download, download ? download.suggestedFilename() : 'no download event');
 
 // Save / load
-await page.click('#saveBtn'); await page.waitForTimeout(300);
-await page.click('#loadBtn'); await page.waitForTimeout(600);
+await page.click('#fileMenuBtn'); await page.click('#saveBtn'); await page.waitForTimeout(300);
+await page.click('#fileMenuBtn'); await page.click('#loadBtn'); await page.waitForTimeout(600);
 check('Save/Load run without error', true);
 
 // Console errors

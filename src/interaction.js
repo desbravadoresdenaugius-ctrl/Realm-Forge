@@ -605,16 +605,19 @@ canvas.addEventListener('pointerdown', e=>{
           because a hit test lands on the stamp under the cursor before the
           placement branch. With Many on, the placed stamp is deliberately NOT
           selected, so the next press places a new one. */
-    const jitter = (S.stampJitter ?? 7) * Math.PI / 180;
+    const jitter = S.stampJitter ?? 7;
     const n = S.objects.length;
     const last = n ? S.objects[n-1] : null;
     const sameStroke = S.placeDrag && last && last.type===S.stamp && last.band===band;
     const spacing = (S.stampSize||S.brushSize) * 0.55;
     if(!(sameStroke && Math.hypot(p.x-last.x, p.y-last.y) < spacing)){
       const rawType = (typeof S.stamp === 'string' && S.stamp.startsWith('png:')) ? S.stamp.slice(4) : S.stamp;
+      const defaultTone = S.style === 'desert' ? 'arid' : (S.style === 'arctic' ? 'arctic' : (S.style === 'dark' ? 'volcanic' : 'temperate'));
       const objMeta = (typeof rawType === 'string' && rawType.startsWith('td_'))
         ? { era: (S.cityMeta && S.cityMeta.era) || 'frontier', seed: ((Math.random() * 0xffffffff) >>> 0) || 1337 }
-        : undefined;
+        : ((typeof rawType === 'string' && rawType.startsWith('rl_'))
+          ? { mirror: Math.random() < 0.45, biomeTone: defaultTone }
+          : undefined);
       S.objects.push(newObj({
         type:S.stamp, x:p.x, y:p.y, size:S.stampSize||S.brushSize,
         rot: jitter ? (Math.random()*2-1)*jitter : 0,
@@ -817,11 +820,14 @@ canvas.addEventListener('pointermove', e=>{
     const last = n ? S.objects[n-1] : null;
     const spacing = (S.stampSize||S.brushSize) * 0.55;
     if(!last || Math.hypot(p.x-last.x, p.y-last.y) >= spacing){
-      const jitter = (S.stampJitter ?? 7) * Math.PI / 180;
+      const jitter = S.stampJitter ?? 7;
       const rawType = (typeof S.stamp === 'string' && S.stamp.startsWith('png:')) ? S.stamp.slice(4) : S.stamp;
+      const defaultTone = S.style === 'desert' ? 'arid' : (S.style === 'arctic' ? 'arctic' : (S.style === 'dark' ? 'volcanic' : 'temperate'));
       const objMeta = (typeof rawType === 'string' && rawType.startsWith('td_'))
         ? { era: (S.cityMeta && S.cityMeta.era) || 'frontier', seed: ((Math.random() * 0xffffffff) >>> 0) || 1337 }
-        : undefined;
+        : ((typeof rawType === 'string' && rawType.startsWith('rl_'))
+          ? { mirror: Math.random() < 0.45, biomeTone: defaultTone }
+          : undefined);
       S.objects.push(newObj({
         type:S.stamp, x:p.x, y:p.y, size:S.stampSize||S.brushSize,
         rot: jitter ? (Math.random()*2-1)*jitter : 0,

@@ -217,15 +217,17 @@ try {
     const idsAll = [...SPRITE_IDS];
     const tdIds = idsAll.filter(id => id.startsWith('td_'));
     const regIds = idsAll.filter(id => id.startsWith('regional_'));
+    const rlIds = idsAll.filter(id => id.startsWith('rl_'));
     const tdVecOk = tdIds.filter(id => spriteSource[id] === 'vector').length;
     const regVecOk = regIds.filter(id => spriteSource[id] === 'vector').length;
-    return { world, city, all, tdTotal: tdIds.length, regTotal: regIds.length, tdVecOk, regVecOk };
+    const rlVecOk = rlIds.filter(id => spriteSource[id] === 'vector').length;
+    return { world, city, all, tdTotal: tdIds.length, regTotal: regIds.length, rlTotal: rlIds.length, tdVecOk, regVecOk, rlVecOk };
   });
 
   check(
-    '#stampScopeSwitch world: 57 estampas incl. Regional',
-    scopeInfo.world.count === 57 && scopeInfo.world.cats.some(c => /^Regional\s*\(5\)$/.test(c)),
-    `count=${scopeInfo.world.count} cats=[${scopeInfo.world.cats.join(', ')}]`
+    '#stampScopeSwitch world: 82 estampas incl. Regional (5) e 25 rl_*',
+    scopeInfo.world.count === 82 && scopeInfo.rlTotal === 25 && scopeInfo.world.cats.some(c => /^Regional\s*\(5\)$/.test(c)),
+    `count=${scopeInfo.world.count} rl=${scopeInfo.rlTotal} cats=[${scopeInfo.world.cats.join(', ')}]`
   );
   const PT_URBAN_CATS = [
     'Edifícios',
@@ -242,9 +244,9 @@ try {
     `count=${scopeInfo.city.count} cats=[${scopeInfo.city.cats.join(', ')}]`
   );
   check(
-    '#stampScopeSwitch all: 93 estampas e spriteSource === "vector"',
-    scopeInfo.all.count === 93 && scopeInfo.tdVecOk === 36 && scopeInfo.regVecOk === 5,
-    `count=${scopeInfo.all.count} tdVec=${scopeInfo.tdVecOk}/36 regVec=${scopeInfo.regVecOk}/5`
+    '#stampScopeSwitch all: 118 estampas e spriteSource === "vector"',
+    scopeInfo.all.count === 118 && scopeInfo.tdVecOk === 36 && scopeInfo.regVecOk === 5 && scopeInfo.rlVecOk === 25,
+    `count=${scopeInfo.all.count} tdVec=${scopeInfo.tdVecOk}/36 regVec=${scopeInfo.regVecOk}/5 rlVec=${scopeInfo.rlVecOk}/25`
   );
 
   // ============================================================================

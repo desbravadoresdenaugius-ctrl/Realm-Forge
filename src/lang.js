@@ -149,6 +149,16 @@ const T = {
   'editor.export':          { en: 'Export',         pt: 'Exportar' },
   'editor.view3d':          { en: 'View in 3D',     pt: 'Ver em 3D' },
   'editor.regionalCrop':    { en: 'Regional Crop',  pt: 'Recorte Regional' },
+  'editor.undo':            { en: 'Undo (Ctrl+Z)',  pt: 'Desfazer (Ctrl+Z)' },
+  'editor.redo':            { en: 'Redo (Ctrl+Y)',  pt: 'Refazer (Ctrl+Y)' },
+  'editor.menu.generate':   { en: 'Generate',       pt: 'Gerar' },
+  'editor.menu.file':       { en: 'File',           pt: 'Arquivo' },
+  'editor.menu.generate.aria': { en: 'Generate menu', pt: 'Menu de geração' },
+  'editor.menu.file.aria':  { en: 'File menu',      pt: 'Menu de arquivo' },
+  'editor.zoom.controls':   { en: 'Zoom controls',  pt: 'Controles de zoom' },
+  'editor.zoom.out':        { en: 'Zoom out',       pt: 'Afastar zoom' },
+  'editor.zoom.in':         { en: 'Zoom in',        pt: 'Aproximar zoom' },
+  'editor.zoom.fit':        { en: 'Fit to screen',  pt: 'Ajustar à tela' },
   'regional.title':         { en: 'Regional Sub-map Crop', pt: 'Recorte de Sub-mapa Regional' },
   'regional.desc':          { en: 'Crop a region of the world map into a detailed local map.', pt: 'Recorte uma região do mapa-múndi em um mapa local detalhado.' },
   'regional.presets':       { en: 'Presets', pt: 'Predefinições' },
@@ -728,6 +738,7 @@ T['obj.nomatch']     = { en: 'Nothing matches {what}.',  pt: 'Nada corresponde a
 T['obj.thisfilter']  = { en: 'this filter', pt: 'este filtro' };
 T['obj.empty']       = { en: 'Nothing on the map yet. Pick a tool and click the map.',
                          pt: 'Nada no mapa ainda. Escolha uma ferramenta e clique no mapa.' };
+T['obj.count']       = { en: '— {n} of {total}', pt: '— {n} de {total}' };
 
 /* ---- living world: the configuration panel ---- */
 T['lw.subtitle']       = { en: 'Living world generator', pt: 'Gerador de mundo vivo' };
@@ -844,6 +855,12 @@ T['roll.seed']           = { en: 'seed {seed}', pt: 'semente {seed}' };
 T['roll.first']          = { en: 'first roll', pt: 'primeiro sorteio' };
 T['roll.count']          = { en: '{n} rolls', pt: '{n} sorteios' };
 T['roll.after']          = { en: 'Not the coast you wanted? Roll again, hold the dice down, or keep this one and edit it.', pt: 'Não era o litoral que você queria? Lance novamente, segure o botão ou mantenha este mapa para editar.' };
+T['roll.preset.label']       = { en: 'World style', pt: 'Estilo do mundo' };
+T['roll.preset.illustrated'] = { en: 'Illustrated Fantasy', pt: 'Fantasia Ilustrada' };
+T['roll.preset.atlas_biomes'] = { en: 'Biome Atlas', pt: 'Atlas de Biomas' };
+T['roll.preset.engraved']    = { en: 'Engraved Parchment', pt: 'Pergaminho Gravado' };
+T['roll.preset.continental'] = { en: 'Continental Realism', pt: 'Realismo Continental' };
+T['roll.preset.random']      = { en: 'Surprise me', pt: 'Sortear estilo' };
 T['lw.canvas.ready']     = { en: 'Configure a world, then press Generate', pt: 'Configure o mundo e clique em Gerar' };
 T['lw.cancelled']        = { en: 'Cancelled — the world was not finished. Press Generate to start again.', pt: 'Cancelado — o mundo não foi concluído. Clique em Gerar para recomeçar.' };
 T['toast.k.desc_empty']       = { en: 'Write a short description of your world first', pt: 'Escreva uma breve descrição do seu mundo primeiro' };
@@ -921,7 +938,7 @@ const UI_TEXT = {
   'Pan moves the view. Drag anywhere on the map to slide it, scroll to zoom at the pointer, and double-click to fit the whole sheet back in the window.':'Mover desloca a visualização. Arraste o mapa para movê-lo, role para aproximar no ponteiro e dê dois cliques para ajustar a folha à janela.','Fit to window':'Ajustar à janela','Reset zoom':'Redefinir zoom','Shortcuts':'Atalhos','Scroll':'Rolar','Zoom at pointer':'Zoom no ponteiro','Dbl-click':'Dois cliques',
   'Select moves what is already on the map. Click a stamp or a label to pick it up, drag to move it, and the arrows nudge it one pixel at a time.':'Selecionar move o que já está no mapa. Clique numa estampa ou num rótulo para selecioná-lo; arraste para mover ou use as setas para deslocar um pixel.',
   'Map element':'Elemento do mapa','Stamp options':'Opções da estampa','Shape options':'Opções da forma','Scroll over a stamp to resize it, or press Delete to remove the selection.':'Role sobre uma estampa para redimensioná-la ou pressione Delete para remover a seleção.','On the selected stamp':'Na estampa selecionada','Right-click':'Clique direito','Every verb on it':'Todas as ações','Lock / unlock':'Travar / destravar','Rename':'Renomear','Add to the selection':'Adicionar à seleção','Marquee':'Seleção retangular','Tools':'Ferramentas','Land':'Terra','Move view':'Mover visualização','This sheet':'Ajuda e atalhos',
-  'Light & Shadow':'Luz e sombra','Open':'Visível','Blend':'Mesclagem','Normal':'Normal','Multiply':'Multiplicar','Screen':'Tela','Overlay':'Sobrepor','Darken':'Escurecer','Filter':'Filtro','None':'Nenhum','Sepia':'Sépia','Grayscale':'Escala de cinza','Vintage':'Antigo','Cold':'Frio','Warm':'Quente','Inky':'Tinta','Faded':'Desbotado','Soft blur':'Desfoque suave','Night':'Noite','Labels':'Rótulos','Rivers & Roads':'Rios e estradas','Land & Terrain':'Terra e terreno','Water':'Água','+ Add layer':'+ Adicionar camada','Drag to reorder. Click a layer to select it, then set opacity and blending.':'Arraste para reordenar. Clique numa camada para selecioná-la e ajuste opacidade e mesclagem.',
+  'Light & Shadow':'Luz e sombra','Open':'Visível','Locked':'Travado','Blend':'Mesclagem','Normal':'Normal','Multiply':'Multiplicar','Screen':'Tela','Overlay':'Sobrepor','Darken':'Escurecer','Filter':'Filtro','None':'Nenhum','Sepia':'Sépia','Grayscale':'Escala de cinza','Vintage':'Antigo','Cold':'Frio','Warm':'Quente','Inky':'Tinta','Faded':'Desbotado','Soft blur':'Desfoque suave','Night':'Noite','Labels':'Rótulos','Rivers & Roads':'Rios e estradas','Land & Terrain':'Terra e terreno','Water':'Água','+ Add layer':'+ Adicionar camada','Drag to reorder. Click a layer to select it, then set opacity and blending.':'Arraste para reordenar. Clique numa camada para selecioná-la e ajuste opacidade e mesclagem.',
   'Objects':'Objetos','Everything':'Tudo','Stamps':'Estampas','Roads & rivers':'Estradas e rios','Nothing on the map yet. Pick a tool and click the map.':'Ainda não há nada no mapa. Escolha uma ferramenta e clique no mapa.',
   'Frame':'Moldura','Gold — warm paper, scroll corners':'Dourada — papel quente, cantos enrolados','Ink — narrow, printed, corner ticks':'Tinta — estreita, impressa, cantos marcados','Plate mark — wide cream, fine double rule':'Prancha — creme larga, filete duplo','None — the map runs to the edge':'Nenhuma — o mapa vai até a borda','Choose a frame to set the paper margin as well as the rules — your drawing area changes with it.':'Escolha uma moldura para definir as margens do papel e os filetes — a área de desenho também muda.',
   'Compass size:':'Tamanho da bússola:','% of the width':'% da largura','Compass rotation:':'Rotação da bússola:','Rhumb lines':'Linhas de rumo','With the Select tool, drag the ring of the rose. With any other tool, press "Move on the map" and drag anywhere. It stays inside the frame.':'Com a ferramenta Selecionar, arraste o anel da rosa. Com qualquer outra ferramenta, toque em "Mover no mapa" e arraste em qualquer ponto. Ela permanece dentro da moldura.','Move on the map':'Mover no mapa','Compass position X:':'Posição X da rosa:','Compass position Y:':'Posição Y da rosa:','Place at the open sea':'Posicionar em mar aberto','Grid: off. Turn it on with the Grid tool in the toolbar.':'Grade: desligada. Ative-a na ferramenta Grade da barra de ferramentas.','Compass rose':'Rosa dos ventos','Map title cartouche':'Cartucho do título do mapa','Aged parchment (grain, folds, stains)':'Pergaminho envelhecido (textura, dobras, manchas)',
@@ -1477,7 +1494,38 @@ Object.assign(UI_TEXT, {
   'Show cartographic legend': 'Mostrar legenda cartográfica',
   'Map legend box': 'Caixa de legenda do mapa',
   'Show dashed region borders': 'Mostrar fronteiras regionais tracejadas',
-  'Dashed region borders': 'Fronteiras regionais tracejadas'
+  'Dashed region borders': 'Fronteiras regionais tracejadas',
+  'Generate': 'Gerar',
+  'File': 'Arquivo',
+  'Generate menu': 'Menu de geração',
+  'File menu': 'Menu de arquivo',
+  'Zoom controls': 'Controles de zoom',
+  // 25 procedural rl_* relief stamp names (aligned with explorer_relief_s1 / Worker M2A)
+  'Mountain Spire': 'Agulha de Montanha',
+  'Twin Peaks': 'Picos Gêmeos',
+  'Mountain Ridge': 'Crista de Montanha',
+  'Broad Mountain': 'Montanha Larga',
+  'Mountain Crag': 'Penhasco de Montanha',
+  'Snowpeak Horn': 'Corno Nevado',
+  'Twin Snowpeaks': 'Picos Nevados Gêmeos',
+  'Snowpeak Ridge': 'Crista Nevada',
+  'Broad Snowpeak': 'Pico Nevado Largo',
+  'Snow Arête': 'Aresta Nevada',
+  'Rolling Hill': 'Colina Suave',
+  'Twin Hills': 'Colinas Gêmeas',
+  'Hill Ridge': 'Crista de Colinas',
+  'Hill Cluster': 'Grupo de Colinas',
+  'Wooded Hill': 'Colina Arborizada',
+  'Rocky Spur': 'Contraforte Rochoso',
+  'Foothill Slope': 'Encosta de Sopé',
+  'Rocky Knoll': 'Cômoro Rochoso',
+  'Mountain Saddle': 'Sela de Montanha',
+  'Scree Apron': 'Talude de Cascalho',
+  'Mountain Pass': 'Passo de Montanha',
+  'Canyon Gorge': 'Desfiladeiro',
+  'High Plateau': 'Planalto Alto',
+  'Basin Hollow': 'Bacia Escavada',
+  'Cliff Escarpment': 'Escarpa de Falésia'
 });
 Object.assign(T, {
   'lw.atlaspreset':             { en:'Atlas preset', pt:'Estilo Atlas' },

@@ -232,6 +232,13 @@
   .rollside .btn.btn-gold{background:var(--rust2);border-color:var(--rust2);color:#fff}
   .rollside .btn.btn-gold:hover{background:#9a4f22;border-color:#9a4f22}
   .rollside .btn:disabled{opacity:.45;cursor:not-allowed}
+  .rollside .btn.is-rolling{opacity:.72;cursor:wait}
+  .roll-preset-row{display:flex;flex-direction:column;gap:4px;margin-bottom:2px}
+  .roll-preset-row label{font-family:'Cinzel',Georgia,serif;font-size:var(--t-mini);letter-spacing:.12em;
+    text-transform:uppercase;color:var(--rust)}
+  .roll-preset-row select{background:var(--paper);border:1px solid var(--rule2);color:var(--ink);
+    padding:8px 10px;border-radius:2px;font-family:'IMFellEnglish',Georgia,serif;font-size:var(--t-body);cursor:pointer}
+  .roll-preset-row select:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
   .rollside .fine{margin:2px 0 0;font-size:var(--t-body);color:var(--muted);font-style:italic;
     line-height:1.55}
   .rollfacts{margin:8px 0 0;padding:12px 0 0;border-top:1px solid var(--rule);display:grid;
@@ -271,6 +278,49 @@
   .topbar .spacer{flex:1}
   .icon-btn{background:#2e2416;border:1px solid var(--line);color:var(--parch);min-width:34px;height:34px;border-radius:2px;font-size:var(--t-lead);padding:0 8px}
   .icon-btn:hover,.icon-btn.active{background:#2b2118;border-color:var(--gold2)}
+  .top-sep{display:inline-block;width:1px;height:20px;background:var(--line);flex-shrink:0}
+  /* Scoped strictly to #editor .topbar so #livingWorld .topbar stays unaffected */
+  #editor .topbar{flex-wrap:nowrap;min-height:44px;padding:5px 10px;gap:6px;overflow:visible}
+  #editor .topbar .logo{flex-shrink:0}
+  #editor .topbar .logo h1{font-size:var(--t-lead);white-space:nowrap}
+  #editor .topbar .logo-mark{width:28px;height:28px;font-size:var(--t-body)}
+  #editor #mapName{min-width:120px;width:170px;flex:0 1 210px;padding:4px 8px;font-size:var(--t-small)}
+  #editor .topbar .autosave-dot{flex-shrink:0}
+  #editor .topbar .spacer{flex:1 1 8px;min-width:8px}
+  #editor .topbar .icon-btn{min-width:30px;height:30px;font-size:var(--t-body);padding:0 5px;flex-shrink:0}
+  #editor .topbar .top-actions{display:inline-flex;align-items:center;gap:5px;flex-wrap:nowrap;flex-shrink:0}
+  #editor .topbar .btn-sm{padding:5px 9px;font-size:var(--t-mini);white-space:nowrap}
+  #editor .topbar .editor-lang-select{padding:4px 7px;font-size:var(--t-mini);min-width:48px}
+  #editor .top-menu{position:relative;display:inline-flex;flex-shrink:0}
+  #editor .top-menu-trigger{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+  #editor .top-menu-trigger[aria-expanded="true"]{background:#3a2c1e;border-color:var(--gold2);color:var(--gold2)}
+  #editor .top-menu-caret{font-size:var(--t-micro);line-height:1;opacity:.85;transition:transform .14s ease}
+  #editor .top-menu-trigger[aria-expanded="true"] .top-menu-caret{transform:rotate(180deg)}
+  #editor .top-menu-panel{
+    position:absolute;top:calc(100% + 5px);right:0;z-index:60;min-width:196px;
+    display:flex;flex-direction:column;gap:2px;padding:4px;
+    background:var(--panel);border:1px solid var(--line-strong);border-radius:2px;
+    box-shadow:0 10px 28px rgba(0,0,0,.55)
+  }
+  #editor .top-menu-panel[hidden]{display:none !important}
+  #editor .top-menu-item{
+    width:100%;display:flex;align-items:center;justify-content:flex-start;
+    text-align:left;white-space:nowrap;padding:7px 10px;
+    font-size:var(--t-small);letter-spacing:.04em;text-transform:none;
+    border-color:transparent;background:transparent;color:var(--parch)
+  }
+  #editor .top-menu-item:hover,
+  #editor .top-menu-item:focus-visible{
+    background:#342819;border-color:rgba(201,168,106,.45);color:var(--gold2);outline:none
+  }
+  #editor .top-menu-item--danger:hover,
+  #editor .top-menu-item--danger:focus-visible{
+    background:rgba(155,48,38,.28);border-color:rgba(218,104,92,.65);color:#f5b7af
+  }
+  #editor .top-menu-sep{border:0;height:1px;background:var(--line);margin:3px 4px;opacity:.75}
+  @media (max-width:1120px){
+    #editor .topbar .logo > div:last-child{display:none}
+  }
   .editor-main{flex:1;display:flex;min-height:0;position:relative}
   .toolbar{width:54px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:8px 4px;gap:4px;overflow-y:auto;flex-shrink:0;transition:width .16s ease,padding .16s ease}
   .toolbar.collapsed{width:0;padding:0;border-right:0;overflow:hidden}
@@ -290,7 +340,23 @@
   .canvas-wrap{flex:1;background:#14100a;position:relative;overflow:hidden}
   #mapCanvas{background:#1a3a52;border:1px solid #2b2118;cursor:crosshair;touch-action:none;position:absolute;left:50%;top:50%;transform-origin:center center}
   #brushCursor{position:absolute;border:1.5px solid rgba(255,255,255,.85);border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);box-shadow:0 0 0 1px rgba(0,0,0,.5);display:none;z-index:5}
+  .canvas-zoom-pill{
+    position:absolute;right:12px;bottom:12px;z-index:12;
+    display:inline-flex;align-items:center;gap:2px;padding:3px 4px;
+    background:rgba(36,28,18,.94);border:1px solid var(--line);border-radius:3px;
+    box-shadow:0 6px 18px rgba(0,0,0,.48)
+  }
+  .canvas-zoom-pill .icon-btn{
+    min-width:28px;height:28px;padding:0 5px;font-size:var(--t-body);
+    background:transparent;border-color:transparent
+  }
+  .canvas-zoom-pill .icon-btn:hover,
+  .canvas-zoom-pill .icon-btn:focus-visible{
+    background:#342819;border-color:var(--gold2);color:var(--gold2)
+  }
+  .canvas-zoom-pill .top-sep{height:16px;margin:0 2px}
   .canvas-hint{position:absolute;left:12px;bottom:12px;right:12px;background:rgba(10,22,36,.88);border:1px solid var(--line);border-radius:2px;padding:7px 11px;font-family:Georgia,serif;font-size:var(--t-small);color:#c8d4e2;line-height:1.5;z-index:6;transition:opacity .5s}
+  #editor .canvas-hint{right:172px}
   .canvas-hint.faded{opacity:0;pointer-events:none}
   .canvas-hint b{color:var(--gold2)}
   .panel{width:260px;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:10px;flex-shrink:0;transition:width .16s ease,padding .16s ease}
@@ -306,6 +372,10 @@
   .drawer-tab-left{left:0;border-left:0;border-radius:0 6px 6px 0}
   .drawer-tab-right{right:0;border-right:0;border-radius:6px 0 0 6px}
   .canvas-wrap:has(#toolFlyout:not([hidden])) .drawer-tab-left{left:248px}
+  #canvasWrap:has(#toolFlyout:not([hidden])) .canvas-hint{left:260px}
+  .icobtn{background:#1a140d;border:1px solid var(--line);color:var(--parch);cursor:pointer;border-radius:2px;font-family:Georgia,serif;font-size:var(--t-small);line-height:1;padding:4px 7px}
+  .icobtn:hover,.icobtn:focus-visible{background:#2b2118;border-color:var(--gold2);color:var(--gold2)}
+  .icobtn.btn-gold{background:var(--gold);border-color:var(--gold2);color:#1a140d}
   .dock,.veil{display:none !important}
   .panel h5{margin:12px 0 6px;color:var(--parch);font-size:var(--t-lead);border-bottom:1px solid var(--line);padding-bottom:4px}
   .panel h5:first-child{margin-top:0}
@@ -373,7 +443,7 @@
   .stamp-item:hover{border-color:var(--gold)}
   .stamp-item.active{border-color:var(--gold);background:#3a2e1c}
   .stamp-item canvas,.stamp-item img{width:44px;height:44px;object-fit:contain;image-rendering:auto}
-  .stamp-item.is-pixel img{image-rendering:pixelated;image-rendering:crisp-edges}
+  .stamp-item.is-pixel img, .stamp-item.is-relief img{image-rendering:pixelated;image-rendering:crisp-edges}
   .stamp-item div{font-family:Georgia,serif;font-size:var(--t-micro);color:var(--muted);margin-top:2px;line-height:1.2}
   /* The catalogue is a listbox with a roving tabindex: a programmatic focus has
      to be as visible as a keyboard one, because focus() from an arrow key is
@@ -396,7 +466,7 @@
   .layer-main{display:flex;align-items:center;gap:6px;padding:5px 6px;cursor:grab}
   .layer-main .lyr-name{flex:1;font-size:var(--t-body);color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .layer-main input[type=checkbox]{flex:0 0 auto;margin:0;accent-color:var(--gold)}
-  .layer-main .icobtn{width:22px;height:22px;padding:0;font-size:var(--t-small);line-height:1;border-radius:2px}
+  .layer-main .icobtn{width:auto;min-width:44px;height:22px;padding:0 6px;font-size:var(--t-mini);line-height:1;border-radius:2px;white-space:nowrap;flex:0 0 auto}
   .layer-props{padding:2px 6px 6px;display:none}
   .layer-row.sel .layer-props{display:block}
   .layer-props .lp-row{display:flex;align-items:center;gap:6px;margin-top:3px}
@@ -649,7 +719,17 @@ body.small-ui #editor .top-actions{
   background:var(--panel);border-top:1px solid var(--line);
   box-shadow:0 -18px 40px rgba(0,0,0,.5)}
 body.small-ui #editor .top-actions.open{display:grid}
+body.small-ui #editor .top-actions .top-menu{display:contents}
+body.small-ui #editor .top-actions .top-menu-trigger{display:none}
+body.small-ui #editor .top-actions .top-menu-panel,
+body.small-ui #editor .top-actions .top-menu-panel[hidden]{
+  position:static;display:contents !important;min-width:0;padding:0;border:0;box-shadow:none;background:none
+}
+body.small-ui #editor .top-actions .top-menu-sep{display:none}
+body.small-ui #editor .top-actions .top-menu-item{text-align:center;justify-content:center}
 body.small-ui #editor .top-actions .btn{min-height:46px;font-size:var(--t-body)}
+body.small-ui #editor .canvas-zoom-pill{bottom:calc(var(--dock-h,52px) + 10px);right:10px}
+body.small-ui #editor .canvas-hint{right:12px;bottom:calc(var(--dock-h,52px) + 52px)}
 body.small-ui #editor .statusbar{display:none}
 
 body.small-ui #editorDock{
@@ -853,7 +933,7 @@ body.small-ui #editor .canvas-hint{display:none}
 }
 
 /* ---- Onda 1 visual craft: dark-surface contrast, antique gold controls & legend ---- */
-#zoomLabel{ color:var(--parch); font-variant-numeric:tabular-nums; }
+#zoomLabel{ font-family:Georgia,serif; font-size:var(--t-small); min-width:44px; text-align:center; color:var(--parch); font-variant-numeric:tabular-nums; user-select:none; }
 #lwName{
   background:#1a140d; border:1px solid var(--line); color:var(--parch);
   padding:7px 10px; border-radius:2px; font-size:var(--t-lead); min-width:170px;
@@ -929,8 +1009,12 @@ body.small-ui #editor .canvas-hint{display:none}
 .zen-exit:hover{ background:#34281a; border-color:var(--gold2); color:#fff; }
 body.zen-mode #editor .topbar,
 body.zen-mode #editor .toolbar,
+body.zen-mode #editor .drawer,
+body.zen-mode #editor .drawer-tab,
+body.zen-mode #editor #toolFlyout,
 body.zen-mode #editor .panel,
 body.zen-mode #editor .statusbar,
+body.zen-mode #editor .canvas-zoom-pill,
 body.zen-mode #editor #hintBox,
 body.zen-mode #editor #editorDock{ display:none !important; }
 body.zen-mode #editor .editor-main{ height:100vh; }

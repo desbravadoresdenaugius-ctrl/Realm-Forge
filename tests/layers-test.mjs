@@ -44,7 +44,7 @@ await page.waitForTimeout(1200);
 await settlePlates();
 await page.click('text=Create a world map');
 await page.waitForTimeout(1200);
-await page.click('#randomBtn');
+await page.click('#genMenuBtn'); await page.click('#randomBtn');
 await page.waitForTimeout(800);
 
 // panel present
@@ -108,10 +108,10 @@ check('Delete layer works', await page.locator('.layer-row').count() === 10);
 
 // save/load persists layers
 await page.evaluate(() => { window.__rf.S.layers.find(l=>l.id==='stampProps').opacity = 0.66; });
-await page.click('#saveBtn'); await page.waitForTimeout(200);
+await page.click('#fileMenuBtn'); await page.click('#saveBtn'); await page.waitForTimeout(200);
 await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(1000);
 await page.click('text=Create a world map'); await page.waitForTimeout(1000);
-await page.click('#loadBtn'); await page.waitForTimeout(800);
+await page.click('#fileMenuBtn'); await page.click('#loadBtn'); await page.waitForTimeout(800);
 check('Layers persist through save/load', Math.abs((await page.evaluate(() => window.__rf.S.layers.find(l=>l.id==='stampProps').opacity)) - 0.66) < 0.01);
 
 await page.screenshot({ path: 'tests/results/16-layers.png' });

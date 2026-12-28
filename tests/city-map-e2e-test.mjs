@@ -86,21 +86,26 @@ const catalogInfo = await page.evaluate(() => {
   const uniqueIds = new Set(ids).size;
   const regIds = ids.filter(id => id.startsWith('regional_'));
   const tdIds = ids.filter(id => id.startsWith('td_'));
-  const pngIds = ids.filter(id => !id.startsWith('regional_') && !id.startsWith('td_'));
-  // Switch scope to 'all' so both 36 td_* and 5 regional_* render thumbnails together
+  const rlIds = ids.filter(id => id.startsWith('rl_'));
+  const pngIds = ids.filter(id => !id.startsWith('regional_') && !id.startsWith('td_') && !id.startsWith('rl_'));
+  // Switch to stamp tool and scope 'all' so 36 td_*, 5 regional_*, and 25 rl_* render thumbnails together
   const prevSub = S.subtheme;
+  const prevTool = S.tool;
   const prevScope = typeof getStampScope === 'function' ? getStampScope() : 'world';
+  if (typeof setTool === 'function') setTool('stamp');
   S.subtheme = 'cityTopdown';
   if (subSel) subSel.value = 'cityTopdown';
   if (typeof setStampScope === 'function') setStampScope('all');
   else if (typeof buildSpriteGrid === 'function') buildSpriteGrid();
   const tdVecSources = tdIds.filter(id => spriteSource[id] === 'vector').length;
   const regVecSources = regIds.filter(id => spriteSource[id] === 'vector').length;
+  const rlVecSources = rlIds.filter(id => spriteSource[id] === 'vector').length;
   const thumbImgs = [...document.querySelectorAll('#spriteGrid img')].filter(im => im.src && im.src.startsWith('data:image/')).length;
   S.subtheme = prevSub;
   if (subSel) subSel.value = prevSub || '';
   if (typeof setStampScope === 'function') setStampScope(prevScope);
   else if (typeof buildSpriteGrid === 'function') buildSpriteGrid();
+  if (typeof setTool === 'function' && prevTool) setTool(prevTool);
   const toolBtns = document.querySelectorAll('.tool-btn').length;
   const cityBtn = document.getElementById('cityGenBtn');
   const inTopActions = !!(cityBtn && cityBtn.closest('#topActions'));
@@ -112,8 +117,10 @@ const catalogInfo = await page.evaluate(() => {
     pngCount: pngIds.length,
     regCount: regIds.length,
     tdCount: tdIds.length,
+    rlCount: rlIds.length,
     tdVecSources,
     regVecSources,
+    rlVecSources,
     thumbImgs,
     toolBtns,
     hasCityGenBtn: !!cityBtn,
@@ -123,13 +130,13 @@ const catalogInfo = await page.evaluate(() => {
 
 check('Catalog: cityTopdown option present in #subthemeSelect', catalogInfo.hasCityTopdownOpt);
 check('Catalog: Object.keys(STYLES).length === 6', catalogInfo.stylesCount === 6, `got ${catalogInfo.stylesCount}`);
-check('Catalog: SPRITE_IDS has 93 unique IDs (52 PNG + 5 regional_* + 36 td_*)',
-  catalogInfo.totalSprites === 93 && catalogInfo.uniqueIds === 93 &&
-  catalogInfo.pngCount === 52 && catalogInfo.regCount === 5 && catalogInfo.tdCount === 36,
-  JSON.stringify({ total: catalogInfo.totalSprites, uniq: catalogInfo.uniqueIds, png: catalogInfo.pngCount, reg: catalogInfo.regCount, td: catalogInfo.tdCount }));
+check('Catalog: SPRITE_IDS has 118 unique IDs (52 PNG + 5 regional_* + 36 td_* + 25 rl_*)',
+  catalogInfo.totalSprites === 118 && catalogInfo.uniqueIds === 118 &&
+  catalogInfo.pngCount === 52 && catalogInfo.regCount === 5 && catalogInfo.tdCount === 36 && catalogInfo.rlCount === 25,
+  JSON.stringify({ total: catalogInfo.totalSprites, uniq: catalogInfo.uniqueIds, png: catalogInfo.pngCount, reg: catalogInfo.regCount, td: catalogInfo.tdCount, rl: catalogInfo.rlCount }));
 check('Catalog: Vector thumbnails populated with spriteSource[id] === "vector"',
-  catalogInfo.tdVecSources === 36 && catalogInfo.regVecSources === 5 && catalogInfo.thumbImgs >= 41,
-  JSON.stringify({ tdVec: catalogInfo.tdVecSources, regVec: catalogInfo.regVecSources, dataImgs: catalogInfo.thumbImgs }));
+  catalogInfo.tdVecSources === 36 && catalogInfo.regVecSources === 5 && catalogInfo.rlVecSources === 25 && catalogInfo.thumbImgs >= 66,
+  JSON.stringify({ tdVec: catalogInfo.tdVecSources, regVec: catalogInfo.regVecSources, rlVec: catalogInfo.rlVecSources, dataImgs: catalogInfo.thumbImgs }));
 check('Toolbar invariant: exactly 15 .tool-btn & #cityGenBtn lives in #topActions',
   catalogInfo.toolBtns === 15 && catalogInfo.hasCityGenBtn && catalogInfo.inTopActions,
   JSON.stringify({ toolBtns: catalogInfo.toolBtns, hasCityGenBtn: catalogInfo.hasCityGenBtn, inTopActions: catalogInfo.inTopActions }));
@@ -137,6 +144,7 @@ check('Toolbar invariant: exactly 15 .tool-btn & #cityGenBtn lives in #topAction
 // ============================================================================
 // 2. #cityGenBtn opens #cityGenModal & Generates All 6 Eras
 // ============================================================================
+await page.click('#genMenuBtn');
 await page.click('#cityGenBtn');
 await page.waitForTimeout(150);
 const modalOpen = await page.evaluate(() => {
@@ -497,7 +505,7 @@ await page.waitForTimeout(400);
 await page.click('.hero-acts button[onclick*="openEditor"]', { timeout: 60000 });
 await page.waitForSelector('#editor:not([hidden])', { timeout: 60000 });
 await page.waitForTimeout(400);
-await page.click('#cityGenBtn');
+await page.click('#genMenuBtn'); await page.click('#cityGenBtn');
 await page.waitForTimeout(150);
 
 const ptCheck = await page.evaluate(() => {

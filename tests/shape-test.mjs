@@ -48,7 +48,7 @@ await page.waitForTimeout(1200);
 await settlePlates();
 await page.click('text=Create a world map');
 await page.waitForTimeout(1200);
-await page.click('#randomBtn'); await page.waitForTimeout(800);
+await page.click('#genMenuBtn'); await page.click('#randomBtn'); await page.waitForTimeout(800);
 
 const box = await page.locator('#mapCanvas').boundingBox();
 
@@ -98,12 +98,12 @@ check('Fill opacity edits selected shape', Math.abs((await page.evaluate(() => w
 // behaviour, not slack: the draft bar (offered on every editor open) restores over
 // whatever is on the canvas, so it is discarded before Load; and the plates are
 // baked in a worker now, so the home is given time to settle before the door.
-await page.click('#saveBtn'); await page.waitForTimeout(300);
+await page.click('#fileMenuBtn'); await page.click('#saveBtn'); await page.waitForTimeout(300);
 await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(2500);
 if (await page.locator('#autosaveBar.show').count()) await page.click('#autosaveDiscardBtn');
 await page.click('text=Create a world map'); await page.waitForTimeout(1200);
 if (await page.locator('#autosaveBar.show').count()) await page.click('#autosaveDiscardBtn');
-await page.click('#loadBtn'); await page.waitForTimeout(1000);
+await page.click('#fileMenuBtn'); await page.click('#loadBtn'); await page.waitForTimeout(1000);
 check('Shapes and lines persist', await page.evaluate(() => window.__rf.S.shapes.length === 1 && window.__rf.S.lines.length === 1));
 
 // undo removes shape

@@ -103,6 +103,16 @@
         <div class="rollmeta"><span id="rollSeed">seed 0</span><span id="rollCount">first roll</span></div>
       </div>
       <div class="rollside">
+        <div class="roll-preset-row">
+          <label for="rollPreset" data-i18n="roll.preset.label">World style</label>
+          <select id="rollPreset" aria-label="World style" data-i18n-attr="aria-label:roll.preset.label">
+            <option value="illustrated" selected data-i18n="roll.preset.illustrated">Illustrated Fantasy</option>
+            <option value="atlas_biomes" data-i18n="roll.preset.atlas_biomes">Biome Atlas</option>
+            <option value="engraved" data-i18n="roll.preset.engraved">Engraved Parchment</option>
+            <option value="continental" data-i18n="roll.preset.continental">Continental Realism</option>
+            <option value="random" data-i18n="roll.preset.random">Surprise me</option>
+          </select>
+        </div>
         <button class="btn btn-gold btn-lg" id="rollBtn">Roll the dice</button>
         <button class="btn btn-lg" id="rollKeepBtn" disabled>Keep this world</button>
         <p class="fine" id="rollHint">Press the dice, or hold them down to keep rolling. Keeping a world opens it in the editor with its seed already in the name.</p>
@@ -142,30 +152,37 @@
   <div class="topbar">
     <div class="logo" title="Desbravadores de Naugius — RealmForge"><div class="logo-mark"><img src="assets/brand/den-symbol.png" alt=""></div><div><h1>REALM<span>FORGE</span></h1></div></div>
     <input id="mapName" value="Untitled Realm" title="Map name" aria-label="Map name" data-i18n-attr="title:editor.mapname;aria-label:editor.mapname;value:editor.untilerealm" class="maptitle">
-      <span id="autosaveDot" class="autosave-dot" title="Autosaved to this browser"></span>
-    <button class="icon-btn" id="undoBtn" title="Undo (Ctrl+Z)">↩</button>
-    <button class="icon-btn" id="redoBtn" title="Redo (Ctrl+Y)">↪</button>
-    <span style="width:1px;height:24px;background:var(--line)"></span>
-    <button class="icon-btn" id="zoomOutBtn" title="Zoom out">−</button>
-    <span id="zoomLabel" style="font-family:Georgia;font-size:var(--t-body);min-width:44px;text-align:center">100%</span>
-    <button class="icon-btn" id="zoomInBtn" title="Zoom in">+</button>
-    <button class="icon-btn" id="fitBtn" title="Fit to screen">⛶</button>
-    <button class="icon-btn" id="measureBtn" title="Measure distance (M)" aria-label="Measure distance (M)" aria-pressed="false">📐</button>
-    <button class="icon-btn" id="zenBtn" title="Presentation mode (F)" aria-label="Presentation mode (F)" aria-pressed="false">⤢</button>
+    <span id="autosaveDot" class="autosave-dot" title="Autosaved to this browser"></span>
+    <button class="icon-btn" id="undoBtn" type="button" title="Undo (Ctrl+Z)" aria-label="Undo (Ctrl+Z)" data-i18n-attr="title:editor.undo;aria-label:editor.undo">↩</button>
+    <button class="icon-btn" id="redoBtn" type="button" title="Redo (Ctrl+Y)" aria-label="Redo (Ctrl+Y)" data-i18n-attr="title:editor.redo;aria-label:editor.redo">↪</button>
+    <span class="top-sep" aria-hidden="true"></span>
+    <button class="icon-btn" id="measureBtn" type="button" title="Measure distance (M)" aria-label="Measure distance (M)" aria-pressed="false">📐</button>
+    <button class="icon-btn" id="zenBtn" type="button" title="Presentation mode (F)" aria-label="Presentation mode (F)" aria-pressed="false">⤢</button>
     <div class="spacer"></div>
+    <div class="top-actions" id="topActions">
+      <div class="top-menu" id="genMenu">
+        <button class="btn btn-sm top-menu-trigger" id="genMenuBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="genMenuList" aria-label="Generate menu" title="Generate menu" data-i18n-attr="aria-label:editor.menu.generate.aria;title:editor.menu.generate.aria"><span data-i18n="editor.menu.generate">Generate</span><span class="top-menu-caret" aria-hidden="true">▾</span></button>
+        <div class="top-menu-panel" id="genMenuList" role="menu" aria-labelledby="genMenuBtn" hidden>
+          <button class="btn btn-sm top-menu-item" id="randomBtn" type="button" role="menuitem">Randomize</button>
+          <button class="btn btn-sm top-menu-item" id="cityGenBtn" type="button" role="menuitem" data-i18n="editor.cityGen" aria-label="City Generator" data-i18n-attr="aria-label:editor.cityGen">City Generator</button>
+          <button class="btn btn-sm top-menu-item" id="regionalCropBtn" type="button" role="menuitem" data-i18n="editor.regionalCrop">Regional Crop</button>
+        </div>
+      </div>
+      <div class="top-menu" id="fileMenu">
+        <button class="btn btn-sm top-menu-trigger" id="fileMenuBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="fileMenuList" aria-label="File menu" title="File menu" data-i18n-attr="aria-label:editor.menu.file.aria;title:editor.menu.file.aria"><span data-i18n="editor.menu.file">File</span><span class="top-menu-caret" aria-hidden="true">▾</span></button>
+        <div class="top-menu-panel" id="fileMenuList" role="menu" aria-labelledby="fileMenuBtn" hidden>
+          <button class="btn btn-sm top-menu-item" id="saveBtn" type="button" role="menuitem">Save</button>
+          <button class="btn btn-sm top-menu-item" id="loadBtn" type="button" role="menuitem">Load</button>
+          <hr class="top-menu-sep" role="separator">
+          <button class="btn btn-sm top-menu-item top-menu-item--danger" id="clearBtn" type="button" role="menuitem">Clear</button>
+        </div>
+      </div>
+      <button class="btn btn-sm" id="view3dBtn" type="button" data-i18n="editor.view3d">View in 3D</button>
+      <button class="btn btn-gold btn-sm" id="exportBtn" type="button">Export PNG</button>
+      <button class="btn btn-sm" id="backBtn" type="button">← Dashboard</button>
+    </div>
     <select id="editorLangSelect" class="lang-select editor-lang-select" aria-label="Language" title="Language"></select>
-    <span class="top-actions" id="topActions">
-      <button class="btn btn-sm" id="randomBtn">Randomize</button>
-      <button class="btn btn-sm" id="view3dBtn" data-i18n="editor.view3d">View in 3D</button>
-      <button class="btn btn-sm" id="regionalCropBtn" data-i18n="editor.regionalCrop">Regional Crop</button>
-      <button class="btn btn-sm" id="cityGenBtn" data-i18n="editor.cityGen" aria-label="City Generator">City Generator</button>
-      <button class="btn btn-sm" id="saveBtn">Save</button>
-      <button class="btn btn-sm" id="loadBtn">Load</button>
-      <button class="btn btn-sm" id="clearBtn">Clear</button>
-      <button class="btn btn-gold btn-sm" id="exportBtn">Export PNG</button>
-      <button class="btn btn-sm" id="backBtn">← Dashboard</button>
-    </span>
-    <button class="icon-btn top-more" id="topMoreBtn" aria-label="More actions" aria-expanded="false" aria-controls="topActions" title="More actions (Save, Load, Export…)">⋯</button>
+    <button class="icon-btn top-more" id="topMoreBtn" type="button" aria-label="More actions" aria-expanded="false" aria-controls="topActions" title="More actions (Save, Load, Export…)">⋯</button>
   </div>
 
   <div class="editor-main">
@@ -559,6 +576,13 @@
       <button class="drawer-tab drawer-tab-left" id="toolsDrawerTab" type="button" aria-label="Toggle tools drawer" aria-expanded="true" title="Toggle tools drawer">⚒</button>
       <button class="drawer-tab drawer-tab-right" id="optionsDrawerTab" type="button" aria-label="Toggle options drawer" aria-expanded="true" title="Toggle options drawer">⚙</button>
       <div id="brushCursor"></div>
+      <div class="canvas-zoom-pill" id="zoomControls" role="group" aria-label="Zoom controls" data-i18n-attr="aria-label:editor.zoom.controls">
+        <button class="icon-btn" id="zoomOutBtn" type="button" title="Zoom out" aria-label="Zoom out" data-i18n-attr="title:editor.zoom.out;aria-label:editor.zoom.out">−</button>
+        <span id="zoomLabel">100%</span>
+        <button class="icon-btn" id="zoomInBtn" type="button" title="Zoom in" aria-label="Zoom in" data-i18n-attr="title:editor.zoom.in;aria-label:editor.zoom.in">+</button>
+        <span class="top-sep" aria-hidden="true"></span>
+        <button class="icon-btn" id="fitBtn" type="button" title="Fit to screen" aria-label="Fit to screen" data-i18n-attr="title:editor.zoom.fit;aria-label:editor.zoom.fit">⛶</button>
+      </div>
       <div class="canvas-hint" id="hintBox"><b>Tip:</b> Click <b>Randomize</b> for an instant world, or sculpt land with Land+. Scroll to zoom, drag with Pan to move.</div>
     </div>
 

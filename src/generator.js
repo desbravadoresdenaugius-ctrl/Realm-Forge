@@ -85,13 +85,9 @@ function generateWorld(seed, opts){
   // column and the map read as a pattern of land rather than a world with an
   // ocean. One side is chosen at random and the seeds are pushed away from it.
   const stId = S.style || 'fantasy';
-  const openSide = stId === 'dark'    ? 'bottom'
-                 : stId === 'vintage' ? 'left'
-                 : stId === 'arctic'  ? 'bottom'
-                 : stId === 'desert'  ? 'right'
-                 : stId === 'forest'  ? 'left'
-                 : (rng() < 0.7 ? 'right' : (rng() < 0.5 ? 'left' : 'bottom'));
-  const bias = (u, v) => openSide === 'right' ? u : openSide === 'left' ? 1-u : v;
+  const _sides = ['right', 'left', 'bottom', 'top'];
+  const openSide = _sides[Math.floor(rng() * _sides.length)];
+  const bias = (u, v) => openSide === 'right' ? u : openSide === 'left' ? 1-u : openSide === 'top' ? 1-v : v;
   const seeds = [];
   const nSeeds = stId === 'dark' ? (5 + Math.floor(rng()*2))
                : stId === 'arctic' ? (4 + Math.floor(rng()*2))
@@ -99,11 +95,13 @@ function generateWorld(seed, opts){
   for(let i=0;i<nSeeds;i++){
     let best=null, bestD=-1;
     for(let a=0;a<24;a++){
-      let x = 0.14+rng()*0.72;
-      if(openSide==='right' || openSide==='left') x = x*(0.52 + 0.48*rng());
-      let y = 0.14+rng()*0.72;
-      if(openSide==='bottom') y = y*(0.52 + 0.48*rng());
-      const rSpan = stId === 'dark' ? (0.16+rng()*0.13) : (0.22+rng()*0.16);
+      let x = 0.16+rng()*0.68;
+      if(openSide==='right') x = 0.16 + rng()*0.50;
+      else if(openSide==='left') x = 0.34 + rng()*0.50;
+      let y = 0.18+rng()*0.64;
+      if(openSide==='bottom') y = 0.18 + rng()*0.46;
+      else if(openSide==='top') y = 0.36 + rng()*0.46;
+      const rSpan = stId === 'dark' ? (0.16+rng()*0.13) : (0.20+rng()*0.15);
       const cand = {x, y, w:0.60+rng()*0.75, R:rSpan};
       let dmin = 1e9;
       for(const sd of seeds){ const dx=cand.x-sd.x, dy=cand.y-sd.y; dmin = Math.min(dmin, dx*dx+dy*dy); }
@@ -111,73 +109,89 @@ function generateWorld(seed, opts){
     }
     seeds.push(best);
   }
+  const genSeed = (seed | 0) || (Math.floor(rng()*0x7fffffff) || 42);
+  const envCx = 0.5 + (rng()-0.5)*0.28, envCy = 0.5 + (rng()-0.5)*0.22;
+  const envRot = rng()*Math.PI*2;
+  const envCos = Math.cos(envRot), envSin = Math.sin(envRot);
+  const envAspect = 0.68 + rng()*0.72;
+  const envFreq = 2 + Math.floor(rng()*2);
+  const envPhA = rng()*Math.PI*2, envPhB = rng()*Math.PI*2;
+  const landShare = stId === 'dark'   ? (0.29 + rng()*0.09)
+                  : stId === 'arctic' ? (0.30 + rng()*0.09)
+                  : stId === 'desert' ? (0.29 + rng()*0.09)
+                  : stId === 'vintage'? (0.29 + rng()*0.09)
+                  : stId === 'forest' ? (0.29 + rng()*0.09)
+                  : (0.29 + rng()*0.10);
+  const smooth01 = (a, b, x) => { const t = Math.max(0, Math.min(1, (x-a)/(b-a||1e-6))); return t*t*(3-2*t); };
   let mn=1e9, mx=-1e9;
   for(let y=0;y<NY;y++){
     for(let x=0;x<NX;x++){
       const u = x/NX, v = y/NY;
-      // domain warp: two low-frequency fields displace the sample point
-      const wx = u*4.2 + fbm(u*3.1+11.3, v*3.1+4.7, 3)*1.6 - 0.8;
-      const wy = v*4.2 + fbm(u*3.1+7.9,  v*3.1+19.2, 3)*1.6 - 0.8;
-      // continental mass: distance to the nearest seed, softened
-      // Compact support, not a Gaussian. A Gaussian never reaches zero, so the
-      // two or three seeds always added up somewhere between them and the masses
-      // fused — measured as one landmass holding 91-99% of all land at every
-      // seed count and every land share. A kernel that is exactly zero past its
-      // radius leaves a real gap, and the gap is what makes two continents two.
+      // Seeded two-stage domain warp so every seed generates unique coastlines
+      const wx1 = u + (fbmNorm(u*2.8+3.7, v*2.8+1.9, 3, genSeed+13) - 0.5) * 0.36;
+      const wy1 = v + (fbmNorm(u*2.8+8.3, v*2.8+5.1, 3, genSeed+29) - 0.5) * 0.36;
+      const wx2 = wx1 + (fbmNorm(wx1*6.2+11.3, wy1*6.2+4.7, 3, genSeed+47) - 0.5) * 0.14;
+      const wy2 = wy1 + (fbmNorm(wx1*6.2+7.9,  wy1*6.2+19.2, 3, genSeed+61) - 0.5) * 0.14;
+      // Warped continental mass lookup (compact support keeps distinct landmasses separate)
+      const mu = u + (wx1-u)*0.78 + (wx2-wx1)*0.78;
+      const mv = v + (wy1-v)*0.78 + (wy2-wy1)*0.78;
       let mass = 0;
       for(const sd of seeds){
-        const dx=(u-sd.x)*1.15, dy=(v-sd.y)*0.95;
+        const dx=(mu-sd.x)*1.20, dy=(mv-sd.y)*1.00;
         const d2 = dx*dx+dy*dy, R2 = sd.R*sd.R;
         if(d2 < R2){ const t = 1 - d2/R2; mass = Math.max(mass, sd.w * t*t); }
       }
-      // ridged detail for ranges, ordinary fbm for plains
-      const detail = fbm(wx*5.5, wy*5.5, 5);
-      const ridge = 1 - Math.abs(fbm(wx*3.4+31, wy*3.4+17, 4)*2 - 1);
+      // Seeded detail for plains and ridged FBM for continuous mountain ranges
+      const detail = fbmNorm(wx2*5.4, wy2*5.4, 5, genSeed+83);
+      const ridge = ridgedFbm(wx2*3.4+31, wy2*3.4+17, 4, genSeed+109);
       const ridgeAmp = stId === 'dark' ? 0.44 : stId === 'arctic' ? 0.36 : 0.30;
-      let h = mass*1.50 + (detail-0.5)*0.80 + Math.pow(ridge, 2.6)*ridgeAmp - 0.42;
-      // Coastlines used to run into the frame. The height field covers the whole
-      // rectangle and the sea level is a percentile, so wherever the noise was
-      // high at the edge the land simply continued to the paper's border — 2 to
-      // 6% of every world, and a stamp or two per map placed almost off the page.
-      // A chart wants water at the margin: the sea is what makes a coast read as
-      // a coast. This falls off over the outer 7% of the sheet, which is wide
-      // enough to bend a shoreline without eating a small island near the edge.
-      // The margin became a real defect once the open side existed: measured on a
-      // generated plate, 48% of the left band, 40% of the top band and 77% of the
-      // bottom band was land — the continent ran off the paper on three sides
-      // while the right side was sea. The suite did not catch it because it
-      // measured land on the outer ring as a share of ALL land (2.5% ceiling),
-      // which a big continent can satisfy while still touching the frame.
-      //
-      // The falloff is now wider (11% of the sheet) and much deeper (1.9, not
-      // 1.05), so a coast near the frame is pushed back into water rather than
-      // just bent. Cheap test: no single band should be more than a third land.
-      const edgeX = Math.min(u, 1-u) / 0.11;
-      const edgeY = Math.min(v, 1-v) / 0.11;
-      const edge = Math.min(1, Math.min(edgeX, edgeY));
-      h -= (1 - edge*edge*(3 - 2*edge)) * 1.9;   // smoothstep falloff
-      // the open side: a wide, soft trough over the outer third of the sheet, so
-      // that side is sea and the chart has a horizon instead of a border of land
-      const open = openSide === "right" ? (u - 0.52) / 0.48
-                 : openSide === 'left'  ? (0.48 - u) / 0.48
-                 :                        (v - 0.62) / 0.38;
-      if(open > 0) h -= Math.min(1, open) * 0.80;
+      let h = mass*1.52 + (detail-0.5)*0.88 + ridge*ridgeAmp - 0.40;
+      // Rotated organic warped elliptical ocean envelope (replaces flat rectangular cliff)
+      const ox = (wx2 - envCx) / 0.45;
+      const oy = (wy2 - envCy) / 0.42;
+      const ex = (ox*envCos + oy*envSin) * envAspect;
+      const ey = (-ox*envSin + oy*envCos) / Math.max(0.72, Math.sqrt(envAspect));
+      const ang = Math.atan2(ey, ex);
+      const lobe = 1.0 + Math.sin(ang*envFreq+envPhA)*0.16 + Math.cos(ang*5+envPhB)*0.09;
+      const rEll = Math.hypot(ex, ey) / Math.max(0.74, lobe);
+      h -= smooth01(0.55, 1.06, rEll) * 1.40;
+      // Low-frequency organic safety rim around outer ~9.0% (+land scaling) so land curves smoothly away from edges
+      const dEdge = Math.min(u, 1-u, v, 1-v);
+      const rimW = 0.092 + Math.max(0, landShare - 0.29) * 0.075 + (fbmNorm(u*3.6+3.1, v*3.6+7.7, 3, genSeed+191) - 0.5) * 0.064;
+      const rimEff = Math.max(0.058, rimW);
+      if(dEdge < rimEff){
+        const sr = (rimEff - dEdge) / rimEff;
+        h -= Math.pow(sr, 1.45) * 2.35;
+      }
+      // Low-frequency warped open sea horizon instead of a straight vertical/horizontal cut
+      const openWarp = (fbmNorm(wx1*3.2+15.4, wy1*3.2+6.8, 3, genSeed+137) - 0.5) * 0.26;
+      const open = openSide === 'right' ? (u + openWarp - 0.56) / 0.44
+                 : openSide === 'left'  ? (0.44 - u + openWarp) / 0.44
+                 : openSide === 'top'   ? (0.42 - v + openWarp) / 0.42
+                 :                        (v + openWarp - 0.60) / 0.40;
+      if(open > 0) h -= smooth01(0, 1, open) * 0.58;
       field[y*NX+x] = h;
       if(h<mn) mn=h; if(h>mx) mx=h;
     }
   }
   // normalise and cut at a sea level that gives the land share we want
   const flat = new Float32Array(field.length);
-  for(let i=0;i<field.length;i++) flat[i] = (field[i]-mn)/(mx-mn);
+  const fSpan = (mx - mn) || 1;
+  for(let i=0;i<field.length;i++) flat[i] = (field[i]-mn)/fSpan;
   const sortedH = Float32Array.from(flat).sort();
-  // 22.9% water on the reference is 77% land, but that plate is cropped tight to
-  // the landmass; a full sheet wants water at the margin. 62-72% land keeps the
-  // sheet reading as a world chart rather than a continent on an ocean.
-  const landShare = stId === 'dark'   ? (0.43 + rng()*0.07)
-                  : stId === 'arctic' ? (0.47 + rng()*0.07)
-                  : stId === 'desert' ? (0.53 + rng()*0.07)
-                  : (0.56 + rng()*0.10);
-  const seaLevel = sortedH[Math.floor(flat.length*(1-landShare))];
+  const sIdx = Math.min(flat.length - 1, Math.max(0, Math.floor(flat.length*(1-landShare))));
+  const seaLevel = sortedH[sIdx];
+  // Post-normalization outer water clamp (guarantees rawB3===0 and dsB3===0 after 256x160 downsample)
+  const clampPadX = Math.max(9, Math.ceil(NX * 0.015));
+  const clampPadY = Math.max(7, Math.ceil(NY * 0.018));
+  for(let y=0;y<NY;y++){
+    for(let x=0;x<NX;x++){
+      if(x<clampPadX || y<clampPadY || x>=NX-clampPadX || y>=NY-clampPadY){
+        const idx = y*NX + x;
+        if(flat[idx] >= seaLevel) flat[idx] = Math.max(0, seaLevel - 0.02);
+      }
+    }
+  }
 
   // paint the mask at field resolution, then let the canvas scale it up: the
   // upscale is what turns the staircase of a grid into a smooth shoreline
@@ -380,12 +394,38 @@ function generateWorld(seed, opts){
     }
   };
 
-  /* Continuous mountain ranges following the height field: peaks on the highest
-     crests, medium mountains along shoulders, and hills along the foothills. */
-  const scatterReliefRange = (peakType, mainType, hillType, chainCount, perChain) => {
+  /* Continuous Inkarnate-style chained mountain ranges following the height field:
+     multi-variant peaks & snowpeaks on crests, staggered spurs in front, rolling hills
+     along foothills, and style-matched depressions (passes, gorges, mesas, cliffs, basins). */
+  const _genPickVar = (pool, st) => {
+    if(!pool || !pool.length) return 'rl_mountain_broad';
+    if(pool.length === 1) return pool[0];
+    let idx = Math.floor(rng() * pool.length);
+    if(pool[idx] === st.last) idx = (idx + 1 + Math.floor(rng() * (pool.length - 1))) % pool.length;
+    st.last = pool[idx];
+    return pool[idx];
+  };
+  const scatterReliefRange = (peakPool, mainPool, hillPool, chainCount, perChain, opts) => {
+    opts = opts || {};
+    const tone = opts.biomeTone || (stId === 'dark' ? 'volcanic' : stId === 'arctic' ? 'arctic' : stId === 'desert' ? 'arid' : 'temperate');
+    const spurPool = opts.spurPool || ['rl_spur_rocky', 'rl_spur_saddle', 'rl_spur_slope'];
+    const pSt = { last: '' }, mSt = { last: '' }, hSt = { last: '' }, spSt = { last: '' };
+    const placeRl = (type, x, y, sz, rotExtra) => {
+      const isPng = type === 'volcano' || type === 'glacier' || type === 'waterfall';
+      const objType = isPng ? ('png:' + type) : type;
+      const obj = {
+        type: objType, x, y, size: sz,
+        rot: (rng() - 0.5) * (rotExtra || 5),
+        flip: isPng ? rng() < 0.45 : false,
+        band: defaultBandFor(objType)
+      };
+      if(!isPng) obj.meta = { biomeTone: tone, mirror: rng() < 0.45 };
+      S.objects.push(newObj(obj));
+    };
+
     for(let c = 0; c < chainCount; c++){
       let sx = 0, sy = 0, bestH = -1;
-      for(let t = 0; t < 45; t++){
+      for(let t = 0; t < 48; t++){
         const tx = 80 + rng()*(W - 160), ty = 80 + rng()*(H - 160);
         if(!fitsOnLand(tx, ty, 64 * sm)) continue;
         const th = heightAt(tx, ty);
@@ -394,51 +434,74 @@ function generateWorld(seed, opts){
         }
       }
       if(bestH < 0.34) continue;
-      let ang = (rng() - 0.5) * 1.1; // prefer horizontal/diagonal mountain chains so front/back overlap reads in 3D
+      let ang = (rng() - 0.5) * 1.1;
       let cx = sx, cy = sy;
       for(let k = 0; k < perChain; k++){
         if(cx < 55 || cx > W-55 || cy < 55 || cy > H-55 || !isLand(cx, cy)) break;
         const h = heightAt(cx, cy);
         if(h < 0.22) break;
-        const kind = (peakType && h > 0.62) ? peakType
-                   : (h > 0.36) ? mainType
-                   : (hillType || mainType);
-        const baseSz = kind === peakType ? (68 + rng()*26)
-                     : kind === mainType ? (58 + rng()*24)
+        const usePeak = (peakPool && peakPool.length && h > 0.62);
+        const useMain = (!usePeak && h > 0.36);
+        const kind = usePeak ? _genPickVar(peakPool, pSt)
+                   : useMain ? _genPickVar(mainPool, mSt)
+                   : _genPickVar(hillPool || mainPool, hSt);
+        const baseSz = usePeak ? (70 + rng()*24)
+                     : useMain ? (58 + rng()*22)
                      : (42 + rng()*18);
         const sz = Math.max(26, baseSz * sm);
-        if(fitsOnLand(cx, cy, sz) && !S.objects.some(o => Math.hypot(o.x-cx, o.y-cy) < sz * 0.24)){
-          S.objects.push(newObj({
-            type:'png:'+kind, x:cx, y:cy, size:sz,
-            rot:(rng()-.5)*6, flip:rng()<.45, band:defaultBandFor(kind)
-          }));
-          // Interlocked front-row shoulder peak tucked slightly south for genuine 3D massif depth
-          if(k < perChain - 1 && rng() < 0.72){
-            const fx = cx + (rng() - 0.5) * sz * 0.34;
-            const fy = cy + sz * (0.14 + rng() * 0.10);
-            const fSz = Math.max(24, sz * (0.76 + rng()*0.16));
-            if(fx > 48 && fx < W-48 && fy > 48 && fy < H-48 && fitsOnLand(fx, fy, fSz)){
-              const fKind = (h > 0.45) ? (peakType && h > 0.68 ? peakType : mainType) : (hillType || mainType);
-              S.objects.push(newObj({
-                type:'png:'+fKind, x:fx, y:fy, size:fSz,
-                rot:(rng()-.5)*6, flip:rng()<.5, band:defaultBandFor(fKind)
-              }));
+        if(fitsOnLand(cx, cy, sz * 0.78) && !S.objects.some(o => Math.hypot(o.x-cx, o.y-cy) < sz * 0.24)){
+          placeRl(kind, cx, cy, sz);
+          // Interlocked front-row shoulder/spur tucked south (+0.18..0.30 * sz) for genuine Y-depth overlap
+          if(k < perChain - 1 && rng() < 0.76){
+            const fx = cx + (rng() - 0.5) * sz * 0.38;
+            const fy = cy + sz * (0.18 + rng() * 0.12);
+            const fSz = Math.max(24, sz * (0.74 + rng()*0.18));
+            if(fx > 48 && fx < W-48 && fy > 48 && fy < H-48 && fitsOnLand(fx, fy, fSz * 0.65)){
+              const fKind = (h > 0.44 && rng() < 0.48)
+                ? _genPickVar(spurPool, spSt)
+                : (h > 0.42 ? _genPickVar(mainPool, mSt) : _genPickVar(hillPool || mainPool, hSt));
+              placeRl(fKind, fx, fy, fSz);
+            }
+          }
+          // Flanking outer hill arc without a dead gap
+          if(k % 2 === 1 && hillPool && hillPool.length && rng() < 0.62){
+            const side = rng() < 0.5 ? -1 : 1;
+            const hx = cx + side * sz * (0.52 + rng() * 0.18);
+            const hy = cy + sz * (0.14 + rng() * 0.16);
+            const hSz = Math.max(24, sz * (0.64 + rng() * 0.16));
+            if(hx > 48 && hx < W-48 && hy > 48 && hy < H-48 && fitsOnLand(hx, hy, hSz * 0.58)){
+              placeRl(_genPickVar(hillPool, hSt), hx, hy, hSz);
             }
           }
         }
-        // Step tightly (34% of stamp width) so adjacent peaks interlock seamlessly
-        const tightStep = sz * 0.34;
+        // Step tightly (36–42% of stamp width) so adjacent peaks interlock seamlessly
+        const tightStep = sz * (0.36 + rng() * 0.06);
         let bestNext = null, bestNH = -1;
         for(let a = -2; a <= 2; a++){
           const na = ang + a * 0.34 + (rng()-.5)*0.18;
           const nx = cx + Math.cos(na)*tightStep, ny = cy + Math.sin(na)*tightStep*0.65;
-          if(nx < 55 || nx > W-55 || ny < 55 || ny > H-55 || !fitsOnLand(nx, ny, sz * 0.85)) continue;
+          if(nx < 55 || nx > W-55 || ny < 55 || ny > H-55 || !fitsOnLand(nx, ny, sz * 0.72)) continue;
           const nh = heightAt(nx, ny);
           if(nh > bestNH){ bestNH = nh; bestNext = { x:nx, y:ny, a:na }; }
         }
         if(!bestNext) break;
         cx = bestNext.x; cy = bestNext.y; ang = bestNext.a;
       }
+    }
+
+    // Place 2-4 style-matched landforms/depressions (passes, gorges, plateaus, escarpments, basins)
+    const depPool = opts.depPool || ['rl_valley_pass', 'rl_canyon_gorge', 'rl_plateau_mesa', 'rl_cliff_escarpment', 'rl_basin_hollow'];
+    const depWant = opts.depCount != null ? opts.depCount : 3;
+    let depPlaced = 0;
+    for(let tries = 0; tries < 80 && depPlaced < depWant; tries++){
+      const dx = 90 + rng() * (W - 180), dy = 90 + rng() * (H - 180);
+      const dh = heightAt(dx, dy);
+      if(dh < 0.22 || dh > 0.72) continue;
+      if(!fitsOnLand(dx, dy, 52 * sm)) continue;
+      if(S.objects.some(o => Math.hypot(o.x - dx, o.y - dy) < 92 * sm)) continue;
+      const dKind = depPool[depPlaced % depPool.length];
+      placeRl(dKind, dx, dy, Math.max(34, (48 + rng() * 16) * sm), 8);
+      depPlaced++;
     }
   };
 
@@ -482,9 +545,15 @@ function generateWorld(seed, opts){
     }
   };
 
-  // Style-tailored stamp ecosystems with clustered forests & continuous mountain relief
+  // Style-tailored stamp ecosystems with Inkarnate-style chained rl_* mountain relief & depressions
+  const RL_MTNS = ['rl_mountain_spire','rl_mountain_twin','rl_mountain_ridge','rl_mountain_broad','rl_mountain_crag'];
+  const RL_SNOW = ['rl_snowpeak_horn','rl_snowpeak_twin','rl_snowpeak_ridge','rl_snowpeak_broad','rl_snowpeak_arrete'];
+  const RL_HILLS = ['rl_hill_dome','rl_hill_twin','rl_hill_ridge','rl_hill_cluster','rl_hill_wooded'];
+
   if(stId === 'dark'){
-    scatterReliefRange('volcano', 'mountain', 'cliffs', 3, 5);
+    scatterReliefRange(['volcano','rl_mountain_crag'], RL_MTNS, ['rl_spur_rocky','rl_spur_scree','rl_hill_ridge'], 3, 5, {
+      biomeTone:'volcanic', depPool:['rl_cliff_escarpment','rl_canyon_gorge','rl_basin_hollow'], depCount:3
+    });
     scatterForestCluster(['swamp','crater'], ['fire','ruins'], 3, 6, [0.02, 0.55]);
     scatter('cemetery',5,34,48,[-1,0.44]);
     scatter('tower',5,44,62,[0.12,0.64]);
@@ -493,7 +562,9 @@ function generateWorld(seed, opts){
     scatter('obelisk',4,36,50,[0.05,0.58]);
     scatter('dragon',2,62,82,[0.25,0.92]);
   } else if(stId === 'vintage'){
-    scatterReliefRange(null, 'mountain', 'hills', 3, 5);
+    scatterReliefRange(RL_SNOW.slice(0,3), RL_MTNS, RL_HILLS, 3, 5, {
+      biomeTone:'temperate', depPool:['rl_valley_pass','rl_cliff_escarpment','rl_plateau_mesa'], depCount:3
+    });
     scatterForestCluster(['pine','tree'], ['tree','pine'], 4, 7, [0.04, 0.65]);
     scatter('castle',3,56,74,[-1,0.44]);
     scatter('city',3,52,70,[-1,0.38]);
@@ -504,7 +575,9 @@ function generateWorld(seed, opts){
     scatter('bridge',2,34,46,[-1,0.32]);
     scatter('lighthouse',2,40,52,[-1,0.20]);
   } else if(stId === 'arctic'){
-    scatterReliefRange('snowpeak', 'glacier', 'cliffs', 3, 6);
+    scatterReliefRange(RL_SNOW, ['rl_snowpeak_ridge','rl_snowpeak_broad','glacier','rl_mountain_crag'], ['rl_spur_rocky','rl_hill_ridge','rl_hill_dome'], 3, 6, {
+      biomeTone:'arctic', depPool:['rl_valley_pass','rl_cliff_escarpment','rl_canyon_gorge'], depCount:3
+    });
     scatterForestCluster(['pine'], ['pine','runestone'], 3, 7, [0.04, 0.52]);
     scatter('fort',3,46,64,[-1,0.42]);
     scatter('watchtower',4,38,52,[0.08,0.54]);
@@ -513,7 +586,9 @@ function generateWorld(seed, opts){
     scatter('camp',4,30,42,[-1,0.45]);
     scatter('lighthouse',2,42,54,[-1,0.18]);
   } else if(stId === 'desert'){
-    scatterReliefRange('mesa', 'canyon', 'dunes', 3, 5);
+    scatterReliefRange(['rl_plateau_mesa','rl_mountain_broad'], RL_MTNS, ['rl_spur_scree','rl_hill_dome','rl_hill_ridge'], 3, 5, {
+      biomeTone:'arid', depPool:['rl_plateau_mesa','rl_canyon_gorge','rl_basin_hollow','rl_cliff_escarpment'], depCount:4
+    });
     scatterForestCluster(['dunes'], ['dunes','cactus'], 4, 7, [0.02, 0.55]);
     scatter('oasis',6,42,60,[-1,0.38]);
     scatter('tent',7,32,46,[-1,0.46]);
@@ -524,7 +599,9 @@ function generateWorld(seed, opts){
     scatter('town',4,42,58,[-1,0.40]);
     scatter('walls',2,44,60,[-1,0.36]);
   } else if(stId === 'forest'){
-    scatterReliefRange(null, 'mountain', 'waterfall', 2, 4);
+    scatterReliefRange(null, RL_MTNS, ['rl_hill_wooded','rl_hill_cluster','rl_hill_twin','rl_hill_dome'], 2, 5, {
+      biomeTone:'temperate', depPool:['rl_valley_pass','rl_canyon_gorge','rl_cliff_escarpment'], depCount:3
+    });
     scatterForestCluster(['forest','jungle'], ['tree','pine','forest'], 6, 11, [0.02, 0.72]);
     scatter('stones',4,34,48,[0.05,0.52]);
     scatter('shrine',4,36,50,[0.06,0.52]);
@@ -534,8 +611,10 @@ function generateWorld(seed, opts){
     scatter('hamlet',5,24,34,[-1,0.40]);
     scatter('ruins',3,36,48,[0.06,0.56]);
   } else {
-    // Classic Fantasy: continuous mountain ranges + organic woodland clusters + settlements
-    scatterReliefRange('snowpeak', 'mountain', 'hills', 3, 5);
+    // Classic Fantasy: full Inkarnate chained rl_* mountain ranges + depressions + woodlands + settlements
+    scatterReliefRange(RL_SNOW, RL_MTNS, RL_HILLS, 3, 6, {
+      biomeTone:'temperate', depPool:['rl_valley_pass','rl_canyon_gorge','rl_plateau_mesa','rl_cliff_escarpment','rl_basin_hollow'], depCount:4
+    });
     scatterForestCluster(['forest','pine'], ['pine','tree'], 5, 9, [0.04, 0.68]);
     scatter('castle',2,56,76,[-1,0.42]);
     scatter('town',3,42,58,[-1,0.38]);
@@ -545,8 +624,8 @@ function generateWorld(seed, opts){
     scatter('tent',3,32,46,[0.0,0.5]);
     scatter('ruins',2,36,48,[0.05,0.6]);
   }
-  // North-to-South Y-sort so southern peaks & trees overlap northern ones for real depth
-  S.objects.sort((a, b) => a.y - b.y);
+  // Visual-foot Y-sort so overlapping mountain ridges & trees interlock cleanly front-to-back
+  S.objects.sort((a, b) => (a.y + (a.size || 0) * 0.25) - (b.y + (b.size || 0) * 0.25));
   // ---- life at sea (E2) -------------------------------------------------
   // Before this, the sea had exactly one ship and nothing else: a loop that tried
   // 40 times to find water, gave up silently, and never asked whether that water

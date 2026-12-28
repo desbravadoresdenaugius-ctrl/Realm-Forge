@@ -189,10 +189,10 @@ await page.evaluate(() => {
   el.dispatchEvent(new Event('input', { bubbles: true }));
 });
 await page.waitForTimeout(200);
-await page.click('#saveBtn'); await page.waitForTimeout(500);
+await page.click('#fileMenuBtn'); await page.click('#saveBtn'); await page.waitForTimeout(500);
 await page.evaluate(() => pickTerrain('grass'));
 await page.waitForTimeout(200);
-await page.click('#loadBtn'); await page.waitForTimeout(900);
+await page.click('#fileMenuBtn'); await page.click('#loadBtn'); await page.waitForTimeout(900);
 const loaded = await page.evaluate(() => ({
   key: S.terrain,
   name: document.getElementById('customTerrainName').textContent,

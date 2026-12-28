@@ -144,7 +144,7 @@ console.log('\nâ€” Layer in the history, deletable strokes, the grid as a tool â
 // 1. the Stamp history is on screen with Select in hand, and names its layer
 await page.evaluate(() => { openEditor('fantasy'); });
 await page.waitForTimeout(500);
-await page.click('#randomBtn');
+await page.click('#genMenuBtn'); await page.click('#randomBtn');
 await page.waitForTimeout(2200);
 await page.evaluate(() => setTool('select'));
 await page.waitForTimeout(300);

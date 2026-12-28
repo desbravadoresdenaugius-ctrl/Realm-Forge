@@ -121,7 +121,7 @@ check('Fallback chain: missing art falls through to the kit file',
       `ai=${fellBack.ai} kit=${fellBack.kit}`);
 
 // Place a PNG sprite stamp
-await page.click('#randomBtn'); await page.waitForTimeout(800);
+await page.click('#genMenuBtn'); await page.click('#randomBtn'); await page.waitForTimeout(800);
 const hiresBefore = await page.evaluate(() => Object.keys(window.__rf.spriteHiRes).length);
 await page.locator('#spriteGrid .stamp-item').first().click();
 await page.waitForTimeout(300);

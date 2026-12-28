@@ -493,14 +493,21 @@
             const o = S.objects[k];
             if(!o) continue;
             const t = stripPngType(o.type);
-            if(t !== 'mountain' && t !== 'snowpeak' && t !== 'volcano' && t !== 'hills' && t !== 'cliffs') continue;
+            let peak = 0;
+            if(t === 'volcano') peak = 0.36;
+            else if(t === 'snowpeak' || t.startsWith('rl_snowpeak_')) peak = 0.34;
+            else if(t === 'mountain' || t.startsWith('rl_mountain_')) peak = t === 'rl_mountain_broad' ? 0.30 : (t === 'rl_mountain_spire' ? 0.31 : 0.26);
+            else if(t === 'cliffs' || t === 'rl_cliff_escarpment') peak = 0.18;
+            else if(t === 'rl_plateau_mesa') peak = 0.20;
+            else if(t.startsWith('rl_spur_')) peak = t === 'rl_spur_scree' ? 0.08 : 0.15;
+            else if(t === 'hills' || t.startsWith('rl_hill_')) peak = 0.12;
+            else if(t === 'rl_canyon_gorge') peak = -0.14;
+            else if(t === 'rl_basin_hollow') peak = -0.11;
+            else if(t === 'rl_valley_pass') peak = -0.06;
+            if(!peak) continue;
             const cx = (o.x / mapW) * (gw - 1);
             const cy = (o.y / mapH) * (gh - 1);
             const r = Math.max(3, ((o.size || 36) / mapW) * gw * 1.4);
-            const peak = t === 'volcano' ? 0.36
-              : (t === 'snowpeak' ? 0.34
-              : (t === 'mountain' ? 0.26
-              : (t === 'cliffs' ? 0.18 : 0.12)));
             const sigma2 = 2 * (r * 0.45) * (r * 0.45);
             const rad = Math.ceil(r * 2.2);
             const x0 = Math.max(0, Math.floor(cx - rad));

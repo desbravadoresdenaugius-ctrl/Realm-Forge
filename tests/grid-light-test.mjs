@@ -61,7 +61,7 @@ const openGridTool = async () => {
 await page.waitForTimeout(1500);
 await page.getByRole('button', { name: /create a world map/i }).first().click();
 await page.waitForTimeout(1500);
-await page.click('#randomBtn');
+await page.click('#genMenuBtn'); await page.click('#randomBtn');
 await page.waitForTimeout(2200);
 
 /* ---------- grid ---------- */
@@ -126,7 +126,7 @@ await page.click('#gridToggle');
 await page.waitForTimeout(300);
 
 /* ---------- land brush modes ---------- */
-await page.click('#clearBtn');
+await page.click('#fileMenuBtn'); await page.click('#clearBtn');
 await page.waitForTimeout(600);
 await page.click('[data-tool="landAdd"]');
 await page.waitForTimeout(300);

@@ -108,10 +108,11 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function lwConfig(){
+  const rawLand = Number(document.getElementById('lwLand').value) / 100;
   return {
     seed:+document.getElementById('lwSeed').value||1,
     plates:+document.getElementById('lwPlates').value,
-    land:+document.getElementById('lwLand').value/100,
+    land:Number.isFinite(rawLand) ? Math.max(0, Math.min(0.99, rawLand)) : 0.32,
     tect:+document.getElementById('lwTect').value/100,
     ero:+document.getElementById('lwEro').value/100,
     clim:+document.getElementById('lwClim').value/100,
@@ -277,7 +278,8 @@ function lwCancel(){
   return true;
 }
 
-async function lwGenerate(){
+async function lwGenerate(opts){
+  const isSilent = !!(opts && opts.silent);
   clearTimeout(lwPreviewTimer); lwPreviewTimer = null;
   if(LW.running) return;
   lwCancelled = false;      // an explicit press is a request; take it
@@ -299,26 +301,38 @@ async function lwGenerate(){
   // A dead run has one ending, and this is it.
   const stopDead = () => {
     LW.running = false;
-    lwSetStage('final', null);
-    document.querySelectorAll('#lwStages .stage-row').forEach(r => r.classList.remove('running','done'));
-    const st = document.getElementById('lwStatus');
-    if(st) st.textContent = t('lw.cancelled');
-    const pr = document.getElementById('lwProgress');
-    if(pr) pr.style.width = '0%';
+    if(!isSilent){
+      lwSetStage('final', null);
+      document.querySelectorAll('#lwStages .stage-row').forEach(r => r.classList.remove('running','done'));
+      const st = document.getElementById('lwStatus');
+      if(st) st.textContent = t('lw.cancelled');
+      const pr = document.getElementById('lwProgress');
+      if(pr) pr.style.width = '0%';
+    }
   };
-  const cfg=lwConfig();
+  const cfg = (opts && opts.cfg) ? Object.assign(lwConfig(), opts.cfg) : lwConfig();
   const r=mulberry32(cfg.seed);
   const total=LW_STAGES.length;
-  const setProg=(n)=>{ document.getElementById('lwProgress').style.width=Math.round(n/total*100)+'%'; };
-  const status=(t)=>{ document.getElementById('lwStatus').textContent=t; };
+  const setProg = isSilent ? (() => {}) : ((n)=>{ const pr = document.getElementById('lwProgress'); if(pr) pr.style.width=Math.round(n/total*100)+'%'; });
+  const status = isSilent ? (() => {}) : ((txt)=>{ const st = document.getElementById('lwStatus'); if(st) st.textContent=txt; });
+  const stepStage = isSilent ? (() => {}) : ((id, st)=>{ lwSetStage(id, st); });
+  const stepView = (v) => { LW.view = v; if(!isSilent){ lwBuildTabs(); lwRenderView(); } };
+  const tick = isSilent ? (() => Promise.resolve()) : lwTick;
   // reset
-  LW.plate.fill(0); LW.boundary.fill(0); LW.biome.fill(0); LW.culture.fill(255); LW.realm.fill(255); LW.lake.fill(0); LW.riverCell.fill(0);
+  LW.plate.fill(0); LW.boundary.fill(0); LW.stress.fill(0); LW.ridge.fill(0);
+  LW.biome.fill(0); LW.culture.fill(255); LW.realm.fill(255); LW.lake.fill(0); LW.riverCell.fill(0);
   LW.plates=[]; LW.cultures=[]; LW.settlements=[]; LW.realms=[]; LW.rivers=[]; LW.roads=[]; LW.events=[]; LW.snapshots=[];
-  LW.year=cfg.hist; document.getElementById('lwYear').max=cfg.hist; document.getElementById('lwYear').value=cfg.hist; document.getElementById('lwYearVal').textContent=cfg.hist;
-  lwBuildStageList();
+  const nSeed = (cfg.seed | 0) || 42;
+  LW.year=cfg.hist;
+  if(!isSilent){
+    document.getElementById('lwYear').max=cfg.hist;
+    document.getElementById('lwYear').value=cfg.hist;
+    document.getElementById('lwYearVal').textContent=cfg.hist;
+    lwBuildStageList();
+  }
 
   /* ---- Stage 1: Tectonics ---- */
-  lwSetStage('plates','running'); status(t('lw.prog.plates')); await lwTick(); if(!alive()){ stopDead(); return; } {
+  stepStage('plates','running'); status(t('lw.prog.plates')); await tick(); if(!alive()){ stopDead(); return; } {
     const N=cfg.plates;
     // farthest-point sampling for seeds
     const seeds=[{x:r()*GW,y:r()*GH}];
@@ -331,7 +345,12 @@ async function lwGenerate(){
       }
       seeds.push(best);
     }
-    LW.plates=seeds.map((s,i)=>({x:s.x,y:s.y,vx:(r()-0.5)*2*cfg.tect,vy:(r()-0.5)*2*cfg.tect,oceanic:r()<0.4}));
+    // Edge-oceanic plate bias: plates seeded near the outer frame become oceanic
+    LW.plates=seeds.map((s)=>{
+      const pu=s.x/GW, pv=s.y/GH;
+      const nearEdge=Math.min(pu,1-pu,pv,1-pv)<0.14;
+      return {x:s.x,y:s.y,vx:(r()-0.5)*2*cfg.tect,vy:(r()-0.5)*2*cfg.tect,oceanic:nearEdge?true:(r()<0.42)};
+    });
     if(cfg.targetContinents>0){
       // Pick K well-spaced interior plates as continental cores and the rest oceanic
       const K=Math.min(cfg.targetContinents, LW.plates.length);
@@ -344,10 +363,23 @@ async function lwGenerate(){
       }
       for(const cand of interior){ if(chosen.length>=K) break; if(!chosen.includes(cand.idx)) chosen.push(cand.idx); }
       LW.plates.forEach((pl,idx)=>{ pl.oceanic=!chosen.includes(idx); });
+    } else {
+      // Guarantee at least 2-3 interior continental plates so worlds never turn all-ocean
+      const interior=LW.plates.map((pl,idx)=>({idx,d:Math.hypot(pl.x/GW-0.5,pl.y/GH-0.5)})).sort((a,b)=>a.d-b.d);
+      const minCont=Math.min(3, Math.max(2, Math.floor(N*0.25)));
+      let contCount=LW.plates.filter(pl=>!pl.oceanic).length;
+      for(const cand of interior){
+        if(contCount>=minCont) break;
+        if(LW.plates[cand.idx].oceanic){ LW.plates[cand.idx].oceanic=false; contCount++; }
+      }
     }
+    // Warped Voronoi nearest-plate lookup so plate boundaries snake organically
     for(let y=0;y<GH;y++) for(let x=0;x<GW;x++){
+      const u=x/(GW-1), v=y/(GH-1);
+      const qx=x+(fbmNorm(u*3.2+2.3,v*3.2+6.1,3,nSeed+11)-0.5)*44;
+      const qy=y+(fbmNorm(u*3.2+8.7,v*3.2+1.9,3,nSeed+17)-0.5)*34;
       let bi=0,bd=1e9;
-      for(let i=0;i<N;i++){const d=(x-seeds[i].x)**2+(y-seeds[i].y)**2; if(d<bd){bd=d;bi=i}}
+      for(let i=0;i<N;i++){const d=(qx-seeds[i].x)**2+(qy-seeds[i].y)**2; if(d<bd){bd=d;bi=i}}
       LW.plate[lwIdx(x,y)]=bi;
     }
     // boundaries + stress
@@ -394,8 +426,8 @@ async function lwGenerate(){
       }
     }
   }
-  lwSetStage('plates','done'); setProg(1); LW.view='plates'; lwBuildTabs(); lwRenderView(); /* ---- Stage 2: Heightmap ---- */
-  lwSetStage('height','running'); status(t('lw.prog.height')); await lwTick(); if(!alive()){ stopDead(); return; }
+  stepStage('plates','done'); setProg(1); LW.view='plates'; if(!isSilent){ lwBuildTabs(); lwRenderView(); } /* ---- Stage 2: Heightmap ---- */
+  stepStage('height','running'); status(t('lw.prog.height')); await tick(); if(!alive()){ stopDead(); return; }
   {
     let mn=1e9,mx=-1e9;
     // 1) hard plate base (oceanic low, continental high, with boundary swell)
@@ -405,122 +437,195 @@ async function lwGenerate(){
       const isOcean=pl&&pl.oceanic;
       base[i]=(isOcean?-0.42:0.30) + Math.min(1,LW.stress[i])*Math.exp(-LW.bndDist[i]/16)*0.45*cfg.tect;
     }
-    // 2) large blur melts Voronoi edges into natural continent masses (no straight lines)
-    lwBoxBlur(base, 7, 3);
-    // 3) warped FBM on top gives irregular coasts and ranges; no ridged line network
+    // 2) ocean-padded blur melts Voronoi edges and sinks continental shelves near edges
+    lwBoxBlur(base, 7, 3, -0.42);
+    // 3) seeded two-stage domain warp + ridged uplift along convergent tectonic spines
     const raw=new Float32Array(GN);
+    const warpU=new Float32Array(GN);
+    const warpV=new Float32Array(GN);
     for(let y=0;y<GH;y++) for(let x=0;x<GW;x++){
-      const wx=x+42*(fbm(x*0.009+9,y*0.009+3,3)-0.5)*2;
-      const wy=y+42*(fbm(x*0.009+31,y*0.009+17,3)-0.5)*2;
-      const detail=fbm(wx*0.018,wy*0.018,5);
-      const warp=fbm(wx*0.006+80,wy*0.006+22,2);
-      const v=base[lwIdx(x,y)]*0.95 + (detail-0.5)*0.85 + (warp-0.5)*0.5;
-      raw[lwIdx(x,y)]=v; if(v<mn)mn=v; if(v>mx)mx=v;
+      const i=lwIdx(x,y), u=x/(GW-1), v=y/(GH-1);
+      const wx1=u+(fbmNorm(u*2.6+3.1,v*2.6+1.9,3,nSeed+23)-0.5)*0.32;
+      const wy1=v+(fbmNorm(u*2.6+7.4,v*2.6+5.2,3,nSeed+37)-0.5)*0.32;
+      const wx2=wx1+(fbmNorm(wx1*6.0+11.3,wy1*6.0+2.7,3,nSeed+53)-0.5)*0.12;
+      const wy2=wy1+(fbmNorm(wx1*6.0+4.8, wy1*6.0+9.5,3,nSeed+71)-0.5)*0.12;
+      warpU[i]=wx2; warpV[i]=wy2;
+      const broad=fbmNorm(wx1*1.9+14.2,wy1*1.9+6.7,3,nSeed+157);
+      const detail=fbmNorm(wx2*4.8,wy2*4.8,5,nSeed+89);
+      const micro=fbmNorm(wx2*12.5+2.1,wy2*12.5+8.3,3,nSeed+131);
+      const ridge=ridgedFbm(wx2*3.6+15.0,wy2*3.6+7.0,4,nSeed+107);
+      const tectBand=Math.min(1,LW.stress[i]*1.15)*Math.exp(-LW.bndDist[i]/12);
+      const ridgeAmp=(0.12+0.36*tectBand)*(0.55+0.65*cfg.tect);
+      const h=base[i]*0.90 + (broad-0.5)*0.56 + (detail-0.5)*0.74 + (micro-0.5)*0.18 + ridge*ridgeAmp;
+      raw[i]=h;
+      LW.ridge[i]=Math.min(1, ridge*(0.45+0.85*tectBand));
+      if(h<mn)mn=h; if(h>mx)mx=h;
     }
-    for(let i=0;i<GN;i++) LW.height[i]=(raw[i]-mn)/(mx-mn);
-    // FB5 etapa 2 + FB6: when targetContinents (1..6) is set (and not archipelago),
-    // synthesize K well-separated organic continental domes with FBM coastlines and
-    // guaranteed oceanic straits so tectonic plates / noise never merge or invent extra continents.
+    const rSpan=(mx-mn)||1;
+    for(let i=0;i<GN;i++) LW.height[i]=(raw[i]-mn)/rSpan;
+
+    // Multi-lobe seeded targetContinents (1..6) with ridged tectonic spines and seafloor noise
     if(cfg.targetContinents > 0 && cfg.shape !== 'archipelago'){
       const K = Math.max(1, Math.min(6, cfg.targetContinents));
       const centers = [];
       if(K === 1){
-        centers.push([0.50 + (r()-0.5)*0.16, 0.50 + (r()-0.5)*0.14]);
+        centers.push([0.50 + (r()-0.5)*0.14, 0.50 + (r()-0.5)*0.12]);
       } else {
-        const minSep = K===2 ? 0.34 : K===3 ? 0.28 : K===4 ? 0.24 : K===5 ? 0.21 : 0.18;
+        const minSep = K===2 ? 0.36 : K===3 ? 0.29 : K===4 ? 0.25 : K===5 ? 0.22 : 0.19;
         for(let c=0;c<K;c++){
           let placed = false;
           for(let attempt=0;attempt<60;attempt++){
-            const cx = 0.16 + r()*0.68, cy = 0.18 + r()*0.64;
-            if(centers.every(([px,py]) => Math.hypot((cx-px)*1.3, cy-py) >= minSep)){
+            const cx = 0.18 + r()*0.64, cy = 0.20 + r()*0.60;
+            if(centers.every(([px,py]) => Math.hypot((cx-px)*1.32, cy-py) >= minSep)){
               centers.push([cx, cy]); placed = true; break;
             }
           }
           if(!placed){
             const ang = (c / K) * Math.PI * 2 + r()*0.7;
-            const rad = 0.22 + r()*0.14;
+            const rad = 0.22 + r()*0.13;
             centers.push([
-              Math.max(0.15, Math.min(0.85, 0.5 + Math.cos(ang)*rad)),
-              Math.max(0.17, Math.min(0.83, 0.5 + Math.sin(ang)*rad))
+              Math.max(0.18, Math.min(0.82, 0.5 + Math.cos(ang)*rad)),
+              Math.max(0.20, Math.min(0.80, 0.5 + Math.sin(ang)*rad))
             ]);
           }
         }
       }
+      const baseR = (K===1?0.42:K===2?0.31:K===3?0.27:K===4?0.24:K===5?0.21:0.19) * (0.86 + cfg.land*0.48);
+      // Each continent gets 2-4 anisotropic sub-lobes and a curved mountain spine axis
       const contMeta = centers.map(([cx,cy]) => {
-        const ang = r() * Math.PI * 2;
+        const mainAng = r() * Math.PI * 2;
+        const nLobes = 2 + Math.floor(r()*3);
+        const lobes = [];
+        for(let l=0;l<nLobes;l++){
+          const la = mainAng + (l===0 ? 0 : (r()-0.5)*2.8);
+          const dist = l===0 ? 0 : (0.18 + r()*0.32) * baseR;
+          const rot = r() * Math.PI * 2;
+          lobes.push({
+            cx: cx + Math.cos(la)*dist*0.76,
+            cy: cy + Math.sin(la)*dist,
+            cosA: Math.cos(rot), sinA: Math.sin(rot),
+            sx: l===0 ? (0.85+r()*0.55) : (0.48+r()*0.48),
+            sy: l===0 ? (0.68+r()*0.52) : (0.40+r()*0.42),
+            rScale: l===0 ? (0.82+r()*0.28) : (0.48+r()*0.36)
+          });
+        }
         return {
-          cx, cy,
-          cosA: Math.cos(ang), sinA: Math.sin(ang),
-          sx: 0.72 + r()*0.65, sy: 0.72 + r()*0.65,
-          rScale: 0.82 + r()*0.36
+          cx, cy, lobes,
+          spineAng: mainAng + (r()-0.5)*0.6,
+          spineCos: Math.cos(mainAng), spineSin: Math.sin(mainAng),
+          spineLen: baseR * (0.58 + r()*0.38),
+          spineOff: (r()-0.5)*0.18*baseR,
+          spineBend: (r()-0.5)*1.8
         };
       });
-      const baseR = (K===1?0.42:K===2?0.30:K===3?0.26:K===4?0.23:K===5?0.20:0.185) * (0.85 + cfg.land*0.5);
+      LW.stress.fill(0);
+      LW.ridge.fill(0);
+      let cMn=1e9, cMx=-1e9;
+      const cRaw=new Float32Array(GN);
+      var tcStrait=K>1?new Float32Array(GN):null;
       for(let y=0;y<GH;y++) for(let x=0;x<GW;x++){
         const i = lwIdx(x,y), u = x/(GW-1), v = y/(GH-1);
-        const wu = u + (fbm(x*0.022+7, y*0.022+13, 4)-0.5)*0.22 + (fbm(x*0.055+19, y*0.055+29, 3)-0.5)*0.08;
-        const wv = v + (fbm(x*0.022+31, y*0.022+47, 4)-0.5)*0.22 + (fbm(x*0.055+53, y*0.055+61, 3)-0.5)*0.08;
-        let d1=1e9, d2=1e9, c1=contMeta[0];
+        const wu = warpU[i], wv = warpV[i];
+        // Compute multi-lobe smooth-min distance per continent so peninsulas melt organically
+        let d1=1e9, d2=1e9, cIdx=0, c1=contMeta[0];
         for(let c=0;c<contMeta.length;c++){
           const m = contMeta[c];
-          const dx0 = (wu - m.cx)*1.42, dy0 = (wv - m.cy);
-          const rx = (dx0*m.cosA + dy0*m.sinA) / m.sx;
-          const ry = (-dx0*m.sinA + dy0*m.cosA) / m.sy;
-          const dd = Math.hypot(rx, ry) / m.rScale;
-          if(dd < d1){ d2 = d1; d1 = dd; c1 = m; }
-          else if(dd < d2){ d2 = dd; }
+          let dc = 1e9;
+          for(let l=0;l<m.lobes.length;l++){
+            const lb = m.lobes[l];
+            const dx0 = (wu - lb.cx)*1.42, dy0 = (wv - lb.cy);
+            const rx = (dx0*lb.cosA + dy0*lb.sinA) / lb.sx;
+            const ry = (-dx0*lb.sinA + dy0*lb.cosA) / lb.sy;
+            const dd = Math.hypot(rx, ry) / lb.rScale;
+            if(dc > 1e8){ dc = dd; }
+            else {
+              const sk = 0.14;
+              const hh = Math.max(sk - Math.abs(dc - dd), 0) / sk;
+              dc = Math.min(dc, dd) - hh * hh * sk * 0.25;
+            }
+          }
+          if(dc < d1){ d2 = d1; d1 = dc; cIdx = c; c1 = m; }
+          else if(dc < d2){ d2 = dc; }
         }
-        let dome = Math.max(0, 1 - Math.pow(d1 / baseR, 1.75));
-        // Guaranteed ocean strait along bisectors so continents never bridge
+        // Smooth radial falloff + guaranteed organic warped strait between distinct continents
+        let dome = 1 - _smoothstep(baseR*0.18, baseR*1.08, d1);
         let sep = 1;
         if(K > 1){
-          const tSep = Math.max(0, Math.min(1, (d2 - d1) / 0.085));
-          sep = tSep * tSep * (3 - 2 * tSep);
+          const bisWarp = (fbmNorm(wu*5.2+9.1, wv*5.2+3.7, 3, nSeed+197) - 0.5) * 0.044;
+          const bisector = Math.max(0, (d2 - d1) + bisWarp);
+          sep = _smoothstep(0.055, 0.195, bisector);
+          if(tcStrait) tcStrait[i] = 1 - _smoothstep(0.032, 0.115, bisector);
         }
-        // Optional C-shape or Ring carve on primary continent
+        // Smooth C-shape or Ring carve (no hard step cuts)
         if(cfg.shape === 'cshape' && K === 1){
           const dx = (wu - c1.cx)*1.42, dy = (wv - c1.cy), dist = Math.hypot(dx, dy);
           const ang = Math.atan2(dy, dx);
-          if(dist < baseR*0.42 || (Math.abs(ang) < 0.62 && dx > 0)) dome *= 0.08;
+          const innerCut = 1 - _smoothstep(baseR*0.26, baseR*0.50, dist);
+          const wedgeCut = (1 - _smoothstep(0.32, 0.78, Math.abs(ang))) * _smoothstep(-0.08, 0.14, dx);
+          dome *= Math.max(0.08, 1 - Math.max(innerCut, wedgeCut) * 0.92);
         } else if(cfg.shape === 'ring' && K === 1){
           const dist = Math.hypot((wu - c1.cx)*1.42, (wv - c1.cy));
-          if(dist < baseR*0.40) dome *= 0.08;
+          const innerCut = 1 - _smoothstep(baseR*0.25, baseR*0.48, dist);
+          dome *= Math.max(0.08, 1 - innerCut * 0.92);
         }
-        const ridge = fbm(x*0.022+11, y*0.022+5, 4) * (0.4 + 0.5*cfg.tect);
-        let h = dome * sep * (0.58 + 0.42 * ridge);
-        if(h > 0.05){
-          if(cfg.reliefDir==='north') h += (1-v)*0.18;
-          else if(cfg.reliefDir==='south') h += v*0.18;
-          else if(cfg.reliefDir==='west') h += (1-u)*0.18;
-          else if(cfg.reliefDir==='east') h += u*0.18;
-          else if(cfg.reliefDir==='center') h += Math.max(0, 1-Math.hypot((u-0.5)*2,(v-0.5)*2))*0.18;
+        // Ridged convergent mountain spine along continent's warped axis
+        const sdx = (wu - c1.cx)*1.42, sdy = (wv - c1.cy);
+        const sAlong = sdx*c1.spineCos + sdy*c1.spineSin;
+        const sCross = -sdx*c1.spineSin + sdy*c1.spineCos - c1.spineOff - Math.sin(sAlong*7.5)*0.025*c1.spineBend;
+        const alongMask = 1 - _smoothstep(c1.spineLen*0.35, c1.spineLen*1.12, Math.abs(sAlong));
+        const crossMask = Math.exp(-(sCross*sCross)/(2*0.048*0.048));
+        const ridge = ridgedFbm(wu*4.4+11+cIdx*7, wv*4.4+5+cIdx*13, 4, nSeed+181+cIdx*29);
+        const coastDetail = fbmNorm(wu*5.6+2.3, wv*5.6+8.1, 5, nSeed+211);
+        const micro = fbmNorm(wu*13.0+4.1, wv*13.0+1.7, 3, nSeed+233);
+        const spineVal = alongMask * crossMask * (0.45 + 0.55*ridge) * (0.55 + 0.65*cfg.tect);
+        const landMask = dome * sep;
+        // Faint seafloor bathymetry noise outside continental shelves prevents seaLevel collapse
+        const seaNoise = (fbmNorm(wu*4.2+19.1, wv*4.2+6.3, 4, nSeed+251) - 1.0) * 0.28;
+        let h = landMask > 0.001
+          ? seaNoise*(1-landMask) + landMask*(0.28 + 0.44*coastDetail + 0.14*micro + 0.46*spineVal + 0.14*ridge)
+          : seaNoise;
+        if(landMask > 0.08){
+          if(cfg.reliefDir==='north') h += (1-v)*0.18*landMask;
+          else if(cfg.reliefDir==='south') h += v*0.18*landMask;
+          else if(cfg.reliefDir==='west') h += (1-u)*0.18*landMask;
+          else if(cfg.reliefDir==='east') h += u*0.18*landMask;
+          else if(cfg.reliefDir==='center') h += Math.max(0, 1-Math.hypot((u-0.5)*2,(v-0.5)*2))*0.18*landMask;
         }
-        LW.height[i] = Math.max(0, Math.min(1, h));
+        LW.stress[i] = Math.min(1, spineVal * 1.45 * _smoothstep(0.08, 0.35, landMask));
+        LW.ridge[i] = Math.min(1, (ridge*0.42 + spineVal*0.88) * _smoothstep(0.05, 0.30, landMask));
+        cRaw[i] = h;
+        if(h<cMn) cMn=h; if(h>cMx) cMx=h;
       }
+      const cSpan=(cMx-cMn)||1;
+      for(let i=0;i<GN;i++) LW.height[i]=(cRaw[i]-cMn)/cSpan;
     } else if((cfg.shape&&cfg.shape!=='normal') || (cfg.reliefDir&&cfg.reliefDir!=='none')){
       for(let y=0;y<GH;y++) for(let x=0;x<GW;x++){
         const i=lwIdx(x,y), u=x/(GW-1), v=y/(GH-1);
-        const dx=(u-0.5)*2, dy=(v-0.5)*2, dist=Math.hypot(dx,dy);
+        const wu=warpU[i], wv=warpV[i];
+        const dx=(wu-0.5)*2, dy=(wv-0.5)*2, dist=Math.hypot(dx,dy);
         let h=LW.height[i];
         if(cfg.shape==='ring'){
           const ring=Math.exp(-Math.pow((dist-0.56)/0.22,2));
-          h = h*0.45 + ring*0.62 - (dist<0.28?0.36:0);
+          const innerCut=(1-_smoothstep(0.18,0.36,dist))*0.38;
+          h = h*0.45 + ring*0.62 - innerCut;
         } else if(cfg.shape==='cshape'){
           const ring=Math.exp(-Math.pow((dist-0.54)/0.24,2));
           const ang=Math.atan2(dy,dx);
-          const gap=(Math.abs(ang)<0.68 && dx>0.02) ? 0.52 : 0;
-          h = h*0.42 + ring*0.64 - gap - (dist<0.24?0.30:0);
+          const gap=(1-_smoothstep(0.36,0.82,Math.abs(ang)))*_smoothstep(-0.08,0.16,dx)*0.54;
+          const innerCut=(1-_smoothstep(0.16,0.34,dist))*0.32;
+          h = h*0.42 + ring*0.64 - gap - innerCut;
         } else if(cfg.shape==='twin'){
-          const d1=Math.hypot((u-0.28)*2.3,(v-0.5)*1.7), d2=Math.hypot((u-0.72)*2.3,(v-0.5)*1.7);
+          const d1=Math.hypot((wu-0.28)*2.3,(wv-0.5)*1.7), d2=Math.hypot((wu-0.72)*2.3,(wv-0.5)*1.7);
           const domes=Math.max(Math.exp(-d1*d1*1.4), Math.exp(-d2*d2*1.4));
-          const strait=Math.exp(-Math.pow((u-0.5)/0.09,2))*0.45;
+          const strait=Math.exp(-Math.pow((wu-0.5)/0.09,2))*0.45;
           h = h*0.45 + domes*0.58 - strait;
         } else if(cfg.shape==='continent'){
-          const dome=Math.max(0, 1 - dist*dist*0.95);
+          const dome=1-_smoothstep(0.35,1.08,dist);
           h = h*0.55 + dome*0.48;
         } else if(cfg.shape==='archipelago'){
-          const hi=fbm(x*0.055+19,y*0.055+7,3);
-          h = h*0.40 + hi*0.60;
+          const hi=fbmNorm(wu*8.2+19,wv*8.2+7,4,nSeed+263);
+          const lo=fbmNorm(wu*3.4+5,wv*3.4+13,3,nSeed+277);
+          h = h*0.36 + hi*0.52 + (lo-0.5)*0.24;
         }
         if(cfg.reliefDir==='north') h += (1-v)*0.16;
         else if(cfg.reliefDir==='south') h += v*0.16;
@@ -530,59 +635,158 @@ async function lwGenerate(){
         LW.height[i]=Math.max(0,Math.min(1,h));
       }
     }
-    // The living world ran its continents into the frame for the same reason the
-    // quick generator did: the height field fills the rectangle and the sea level
-    // is a percentile. Measured, 5-6% of the land of every world touched the outer
-    // ring. The same smoothstep falloff over the outer 8% of the map keeps water
-    // at the margin; it is applied after normalisation and before the sea level is
-    // taken, so the land share the user asked for is still what they get.
-    // Shape the height field according to the chosen map proportion:
-    // - island: single centered landmass ringed by wide sea
-    // - archipelago: higher-frequency noise carving island chains and straits
-    // - regional: sweeping mainland filling most of the sheet with one open coast
-    // - continent / world: tectonic multi-mass layout with clean margin falloff
+
+    // Organic warped radial/elliptical ocean envelope + coastal bay carving + offshore islets
+    // Replaces the axis-aligned rectangular Math.min(ex, ey) cliff & hard mS>=0.10 clamp.
     {
       const sc = (cfg.targetContinents > 0 && cfg.shape !== 'archipelago') ? 'world' : (cfg.scale || 'continent');
-      const mBase = sc === 'regional' ? 0.05 : (sc === 'island' ? 0.14 : 0.11);
-      const sdOff = ((cfg.seed || 42) % 97) * 0.73;
-      for(let y=0;y<GH;y++) for(let x=0;x<GW;x++){
-        const i = lwIdx(x,y);
-        const u = x/(GW-1), v = y/(GH-1);
-        const warpX = (fbm(u * 4.6 + 7.1 + sdOff, v * 5.2 + 2.9, 4) - 0.47) * 0.22;
-        const warpN = (fbm(u * 5.0 + 19.3, v * 3.8 + 11.7 + sdOff, 4) - 0.47) * 0.22;
-        const warpS = (fbm(u * 4.2 + 31.7 + sdOff, v * 4.6 + 5.3, 4) - 0.47) * 0.32
-                    + (fbm(u * 9.8 + 3.1, v * 7.8 + 17.9 + sdOff, 3) - 0.47) * 0.16;
-        const mL = Math.max(0.05, mBase + warpX);
-        const mR = Math.max(0.05, mBase - warpX * 0.85);
-        const mN = Math.max(0.05, mBase + warpN);
-        const mS = Math.max(0.10, mBase * 1.55 + warpS);
-        const ex = Math.min(1, Math.min(u / mL, (1 - u) / mR));
-        const ey = Math.min(1, Math.min(v / mN, (1 - v) / mS));
-        const e = Math.min(ex, ey);
-        const edge = e*e*(3-2*e);
-        // Carve natural gulfs and peninsulas across the lower third so southern coasts curve organically
-        const southCarve = v > 0.62
-          ? Math.pow((v - 0.62) / 0.38, 1.25) * Math.max(0, 0.60 - fbm(u * 6.8 + 41.2 + sdOff, v * 5.6 + 9.7, 4)) * 0.90
-          : 0;
-        if(sc === 'island'){
-          const d = Math.hypot((u - 0.5) * 1.15, (v - 0.5) * 1.25);
-          LW.height[i] = LW.height[i] * 0.72 + Math.max(0, 1 - d * 1.65) * 0.58 - (1 - edge) * 0.60 - southCarve * 0.5;
-        } else if(sc === 'archipelago'){
-          const isl = fbm(x * 0.045 + 13, y * 0.045 + 7, 4);
-          LW.height[i] = LW.height[i] * 0.58 + (isl - 0.42) * 0.78 - (1 - edge) * 0.55 - southCarve * 0.35;
-        } else if(sc === 'regional'){
-          const coast = Math.max(0, (u - 0.72) * 1.6);
-          LW.height[i] = LW.height[i] * 0.85 + 0.18 - coast * 0.48 - (1 - edge) * 0.25 - southCarve * 0.4;
-        } else {
-          LW.height[i] -= (1-edge)*0.72 + southCarve;
+      // Stronger off-center shift, random orientation & aspect so seeds never overlap around one centered blob
+      const cxOff = (sc === 'island' ? 0.06 : 0.14) * (r()*2 - 1);
+      const cyOff = (sc === 'island' ? 0.05 : 0.10) * (r()*2 - 1);
+      const envRot = r() * Math.PI * 2;
+      const envCos = Math.cos(envRot), envSin = Math.sin(envRot);
+      const envAspect = sc === 'island' ? (0.86 + r()*0.28) : (0.76 + r()*0.48);
+      const lobeFreqA = 2 + Math.floor(r()*2);
+      const lobePhA = r()*Math.PI*2, lobePhB = r()*Math.PI*2;
+      const lobeAmpA = 0.12 + r()*0.10, lobeAmpB = 0.07 + r()*0.07;
+      const rxEnv = sc === 'island' ? 0.36 : sc === 'regional' ? 0.52 : 0.49;
+      const ryEnv = sc === 'island' ? 0.34 : sc === 'regional' ? 0.48 : 0.44;
+      // Randomized open sea side for regional maps (not always u > 0.72)
+      const regSide = ['east','west','north','south'][Math.floor(r()*4)];
+      // 1-3 seeded coastal gulfs / inland seas (Aldara-style indentations)
+      const nBays = sc === 'archipelago' ? 0 : (1 + Math.floor(r()*3));
+      const bays = [];
+      for(let b=0;b<nBays;b++){
+        const ba = r()*Math.PI*2;
+        const br = 0.20 + r()*0.24;
+        bays.push({
+          bx: 0.5 + Math.cos(ba)*br*1.08,
+          by: 0.5 + Math.sin(ba)*br*0.92,
+          rad: 0.11 + r()*0.11,
+          depth: 0.30 + r()*0.26
+        });
+      }
+      // Optional interior ocean channel splitting natural worlds into 2-3 offset masses
+      const splitWorld = (sc !== 'island' && sc !== 'archipelago' && sc !== 'regional' && cfg.targetContinents === 0 && r() < 0.62);
+      const splitAng = r() * Math.PI * 2;
+      const splitCos = Math.cos(splitAng), splitSin = Math.sin(splitAng);
+      const splitOff = (r() - 0.5) * 0.20;
+      const splitW = 0.08 + r() * 0.06;
+      const splitDepth = 0.28 + r() * 0.24;
+
+      // Seeded island centers for real multi-island archipelagos (avoids single-blob collapse)
+      const archIslands = [];
+      if(sc === 'archipelago'){
+        const nArch = 7 + Math.floor(r() * 4);
+        for(let ai = 0; ai < nArch; ai++){
+          let placed = false;
+          for(let attempt = 0; attempt < 50; attempt++){
+            const ix = 0.14 + r() * 0.72, iy = 0.16 + r() * 0.68;
+            if(archIslands.every(o => Math.hypot((ix - o.x) * 1.32, iy - o.y) >= 0.22)){
+              archIslands.push({ x: ix, y: iy, rad: 0.072 + r() * 0.042, str: 0.78 + r() * 0.34, ang: r() * Math.PI * 2, asp: 0.78 + r() * 0.44 });
+              placed = true; break;
+            }
+          }
+          if(!placed && ai < 6){
+            const a = (ai / 6) * Math.PI * 2 + r() * 0.45;
+            archIslands.push({
+              x: 0.5 + Math.cos(a) * 0.27, y: 0.5 + Math.sin(a) * 0.24,
+              rad: 0.076 + r() * 0.032, str: 0.80 + r() * 0.26, ang: r() * Math.PI * 2, asp: 0.85 + r() * 0.30
+            });
+          }
         }
       }
+      const landMargin = Math.max(0, cfg.land - 0.32) * 0.068;
+      for(let y=0;y<GH;y++) for(let x=0;x<GW;x++){
+        const i = lwIdx(x,y), u = x/(GW-1), v = y/(GH-1);
+        const wu = warpU[i], wv = warpV[i];
+        const ox = (wu - (0.5 + cxOff)) / rxEnv;
+        const oy = (wv - (0.5 + cyOff)) / ryEnv;
+        const dxE = (ox*envCos + oy*envSin) * envAspect;
+        const dyE = (-ox*envSin + oy*envCos) / Math.max(0.72, Math.sqrt(envAspect));
+        const angE = Math.atan2(dyE, dxE);
+        const lobeMod = 1.0 + Math.sin(angE*lobeFreqA+lobePhA)*lobeAmpA + Math.cos(angE*5+lobePhB)*lobeAmpB;
+        const rEll = Math.hypot(dxE, dyE) / Math.max(0.72, lobeMod);
+        const falloff = _smoothstep(0.58, 1.16, rEll);
+        // Smooth low-frequency warped safety rim (~8.2% + land scaling) so peninsulas curve organically instead of flattening vertically against the margin
+        const dEdge = Math.min(u, 1-u, v, 1-v);
+        const edgeWarp = (fbmNorm(u*3.2+3.1, v*3.2+7.7, 3, nSeed+421) - 0.5) * 0.088;
+        const rimW = 0.084 + landMargin + edgeWarp;
+        const rimEff = Math.max(0.044, rimW);
+        const safety = dEdge < rimEff ? Math.pow((rimEff - dEdge)/rimEff, 1.45) * 1.18 : 0;
+        // Organic coastal bay carving in warped space
+        let bayCarve = 0;
+        for(let b=0;b<bays.length;b++){
+          const bay = bays[b];
+          const bd = Math.hypot((wu-bay.bx)*1.18, wv-bay.by) / bay.rad;
+          if(bd < 1.35) bayCarve += (1 - _smoothstep(0.15, 1.25, bd)) * bay.depth;
+        }
+        // Optional warped seaway carving through interior for natural multi-continent diversity
+        let seaway = 0;
+        if(splitWorld){
+          const sd = (wu - 0.5)*splitCos + (wv - 0.5)*splitSin - splitOff;
+          seaway = Math.exp(-(sd*sd)/(2*splitW*splitW)) * splitDepth;
+        }
+        // Subtle offshore islet/archipelago shelf near outer coast
+        const isletZone = _smoothstep(0.62, 0.88, rEll) * (1 - _smoothstep(0.98, 1.22, rEll));
+        const isletNoise = fbmNorm(wu*11.5+3.7, wv*11.5+9.2, 3, nSeed+293);
+        const islets = isletZone * Math.max(0, isletNoise - 0.55) * 0.84 * (1 - safety*1.25);
+
+        let h = LW.height[i];
+        if(sc === 'island'){
+          const d = Math.hypot(dxE, dyE) / Math.max(0.80, lobeMod);
+          const islandDome = 1 - _smoothstep(0.15, 0.96, d);
+          h = h*0.64 + islandDome*0.56 + islets*0.6 - falloff*0.76 - bayCarve*0.72 - safety;
+        } else if(sc === 'archipelago'){
+          // True multi-island archipelago via Voronoi-bisector strait carving between distinct island domes
+          let d1 = 1e9, d2 = 1e9, bestDome = 0;
+          for(let ai = 0; ai < archIslands.length; ai++){
+            const isl = archIslands[ai];
+            const dx0 = (wu - isl.x) * 1.28, dy0 = wv - isl.y;
+            const ca = Math.cos(isl.ang), sa = Math.sin(isl.ang);
+            const rx = (dx0 * ca + dy0 * sa) * isl.asp;
+            const ry = (-dx0 * sa + dy0 * ca) / Math.sqrt(isl.asp);
+            const dNorm = Math.hypot(rx, ry) / isl.rad;
+            const dRaw = Math.hypot(dx0, dy0);
+            if(dRaw < d1){
+              d2 = d1; d1 = dRaw;
+              bestDome = (1 - _smoothstep(0.18, 1.08, dNorm)) * isl.str;
+            } else if(dRaw < d2){
+              d2 = dRaw;
+            }
+          }
+          // Guarantee an open sea channel along the warped Voronoi bisector between every island pair
+          const bWarp = (fbmNorm(wu*4.8+7.1, wv*4.8+2.9, 3, nSeed+337) - 0.5) * 0.022;
+          const straitGap = Math.max(0, (d2 - d1) + bWarp);
+          const straitCut = (1 - _smoothstep(0.018, 0.068, straitGap)) * 0.78;
+          const coastDetail = fbmNorm(wu*9.2+13, wv*9.2+7, 4, nSeed+311);
+          h = h*0.14 + bestDome*0.92 + (coastDetail-0.5)*0.22 - straitCut - falloff*0.24 - safety;
+        } else if(sc === 'regional'){
+          const wAxis = regSide==='east' ? wu : regSide==='west' ? (1-wu) : regSide==='south' ? wv : (1-wv);
+          const openCoast = _smoothstep(0.56, 0.94, wAxis);
+          const coastDetail = (fbmNorm(wu*6.5+4.1, wv*6.5+8.9, 3, nSeed+349) - 0.5) * 0.16;
+          h = h*0.78 + 0.22 - (openCoast + coastDetail*openCoast)*0.72 - bayCarve*0.55 - falloff*0.44 - safety*1.15;
+        } else if(cfg.targetContinents > 0){
+          const straitCut = (typeof tcStrait !== 'undefined' && tcStrait) ? tcStrait[i] * 0.58 : 0;
+          h = h + islets*0.35*(1 - Math.min(1, straitCut*2.4)) - falloff*0.42 - bayCarve*0.38 - straitCut - safety;
+        } else {
+          h = h + islets - falloff*0.74 - bayCarve*0.80 - seaway - safety;
+        }
+        LW.height[i] = h;
+      }
     }
+    // Re-normalize LW.height into [0,1] so downstream hillshading/3D/climate always see clean heights
+    let hMn=1e9, hMx=-1e9;
+    for(let i=0;i<GN;i++){ const v=LW.height[i]; if(v<hMn)hMn=v; if(v>hMx)hMx=v; }
+    const hSpan=(hMx-hMn)||1;
+    for(let i=0;i<GN;i++) LW.height[i]=(LW.height[i]-hMn)/hSpan;
     const sorted=Float32Array.from(LW.height).sort();
-    LW.seaLevel=sorted[Math.floor(GN*(1-cfg.land))];
+    const safeLand = Number.isFinite(cfg.land) ? Math.max(0, Math.min(0.99, cfg.land)) : 0.32;
+    const slIdx = Math.min(GN - 1, Math.max(0, Math.floor(GN * (1 - safeLand))));
+    LW.seaLevel = safeLand <= 0 ? (sorted[GN - 1] + 0.001) : sorted[slIdx];
     }
-  lwSetStage('height','done'); setProg(2); LW.view='height'; lwBuildTabs(); lwRenderView(); /* ---- Stage 3: Erosion ---- */
-  lwSetStage('erosion','running'); status(t('lw.prog.erosion')); await lwTick(); if(!alive()){ stopDead(); return; }
+  stepStage('height','done'); setProg(2); LW.view='height'; if(!isSilent){ lwBuildTabs(); lwRenderView(); } /* ---- Stage 3: Erosion ---- */
+  stepStage('erosion','running'); status(t('lw.prog.erosion')); await tick(); if(!alive()){ stopDead(); return; }
   {
     LW.eroDelta.fill(0);
     const h=LW.height;
@@ -597,32 +801,91 @@ async function lwGenerate(){
         });
       }
     }
-    // hydraulic droplets
+    // hydraulic droplets spawned strictly on land cells (3x higher effective erosion)
+    const landCells=[];
+    for(let y=2;y<GH-2;y++) for(let x=2;x<GW-2;x++){
+      const i=lwIdx(x,y);
+      if(h[i]>LW.seaLevel) landCells.push(i);
+    }
     const drops=Math.round(2500+cfg.ero*5500);
-    for(let d=0;d<drops;d++){
-      let x=2+Math.floor(r()*(GW-4)), y=2+Math.floor(r()*(GH-4));
-      let sediment=0;
-      for(let s=0;s<26;s++){
-        const i=lwIdx(x,y); if(h[i]<=LW.seaLevel) break;
-        // gradient to lowest neighbor
-        let bx=x,by=y,bh=h[i];
-        [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]].forEach(([dx,dy])=>{
-          const nh=h[lwIdx(x+dx,y+dy)]; if(nh<bh){bh=nh;bx=x+dx;by=y+dy}
-        });
-        if(bx===x&&by===y){ // flat: deposit
-          h[i]+=sediment*0.5; LW.eroDelta[i]+=sediment*0.5; break;
+    if(landCells.length){
+      for(let d=0;d<drops;d++){
+        const startI=landCells[Math.floor(r()*landCells.length)];
+        let x=startI%GW, y=(startI/GW)|0;
+        let sediment=0;
+        for(let s=0;s<26;s++){
+          if(x<1||y<1||x>=GW-1||y>=GH-1) break;
+          const i=lwIdx(x,y); if(h[i]<=LW.seaLevel) break;
+          let bx=x,by=y,bh=h[i];
+          [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]].forEach(([dx,dy])=>{
+            const nh=h[lwIdx(x+dx,y+dy)]; if(nh<bh){bh=nh;bx=x+dx;by=y+dy}
+          });
+          if(bx===x&&by===y){ // flat: deposit
+            h[i]+=sediment*0.5; LW.eroDelta[i]+=sediment*0.5; break;
+          }
+          const erode=Math.min(0.012*cfg.ero+0.002, h[i]-bh);
+          h[i]-=erode; LW.eroDelta[i]-=erode; sediment+=erode;
+          x=bx; y=by;
+          if(sediment>0.05){ const ni=lwIdx(x,y); h[ni]+=sediment*0.6; LW.eroDelta[ni]+=sediment*0.6; sediment*=0.4; }
         }
-        const erode=Math.min(0.012*cfg.ero+0.002, h[i]-bh);
-        h[i]-=erode; LW.eroDelta[i]-=erode; sediment+=erode;
-        x=bx; y=by;
-        if(sediment>0.05){ const ni=lwIdx(x,y); h[ni]+=sediment*0.6; LW.eroDelta[ni]+=sediment*0.6; sediment*=0.4; }
+      }
+    }
+    // Light coastal erosion / shoreline roughening: remove 1-cell speckles, carve weak bays, preserve headlands
+    {
+      const snap=Float32Array.from(h);
+      const sl=LW.seaLevel;
+      for(let y=1;y<GH-1;y++) for(let x=1;x<GW-1;x++){
+        const i=lwIdx(x,y);
+        const isLand=snap[i]>sl;
+        const w4=(snap[i-1]<=sl?1:0)+(snap[i+1]<=sl?1:0)+(snap[i-GW]<=sl?1:0)+(snap[i+GW]<=sl?1:0);
+        if(isLand){
+          if(w4===4){
+            // isolated 1-cell noise speckle in sea
+            const dh=sl-0.008-h[i]; h[i]+=dh; LW.eroDelta[i]+=dh;
+          } else if(w4>=3){
+            const elev=snap[i]-sl;
+            const wave=fbmNorm(x*0.09+5.3,y*0.09+2.1,2,nSeed+379);
+            if(elev<0.042 && LW.ridge[i]<0.45 && wave<0.56){
+              const cut=Math.min(elev+0.006, 0.018+0.018*cfg.ero);
+              h[i]-=cut; LW.eroDelta[i]-=cut;
+            }
+          }
+        } else {
+          if(w4===0){
+            // isolated 1-cell pinhole in land
+            const dh=sl+0.008-h[i]; h[i]+=dh; LW.eroDelta[i]+=dh;
+          } else if(w4<=1 && snap[i]>sl-0.016){
+            // subtle rocky headland accentuation
+            const wave=fbmNorm(x*0.08+11.7,y*0.08+7.4,2,nSeed+397);
+            if(wave>0.62 && LW.ridge[i]>0.30){
+              const lift=0.010+0.010*wave;
+              h[i]+=lift; LW.eroDelta[i]+=lift;
+            }
+          }
+        }
+      }
+    }
+    // Re-sync seaLevel percentile only if land fraction drifted > 2% from target
+    let landCnt=0;
+    for(let i=0;i<GN;i++) if(h[i]>LW.seaLevel) landCnt++;
+    if(Math.abs(landCnt/GN - cfg.land) > 0.02){
+      const reSorted=Float32Array.from(h).sort();
+      const safeLand2 = Number.isFinite(cfg.land) ? Math.max(0, Math.min(0.99, cfg.land)) : 0.32;
+      const reIdx = Math.min(GN - 1, Math.max(0, Math.floor(GN * (1 - safeLand2))));
+      LW.seaLevel = safeLand2 <= 0 ? (reSorted[GN - 1] + 0.001) : reSorted[reIdx];
+    }
+    // Guarantee outer 3-cell safety border remains water after erosion
+    for(let y=0;y<GH;y++) for(let x=0;x<GW;x++){
+      if(x<3||y<3||x>=GW-3||y>=GH-3){
+        const i=lwIdx(x,y);
+        if(h[i]>=LW.seaLevel) h[i]=LW.seaLevel-0.015;
       }
     }
   }
-  lwSetStage('erosion','done'); setProg(3); LW.view='erosion'; lwBuildTabs(); lwRenderView();
+  stepStage('erosion','done'); setProg(3); LW.view='erosion'; if(!isSilent){ lwBuildTabs(); lwRenderView(); }
 
   /* ---- Stage 4: Climate ---- */
-  lwSetStage('climate','running'); status(t('lw.prog.climate')); await lwTick(); if(!alive()){ stopDead(); return; }
+  stepStage('climate','running'); status(t('lw.prog.climate')); await tick(); if(!alive()){ stopDead(); return; }
   {
     // Two fields, because one was doing two jobs badly under a name that only
     // described one of them.
@@ -723,10 +986,10 @@ async function lwGenerate(){
       }
     }
   }
-  lwSetStage('climate','done'); setProg(4); LW.view='climate'; lwBuildTabs(); lwRenderView();
+  stepStage('climate','done'); setProg(4); LW.view='climate'; if(!isSilent){ lwBuildTabs(); lwRenderView(); }
 
   /* ---- Stage 5: Hydrology ---- */
-  lwSetStage('rivers','running'); status(t('lw.prog.rivers')); await lwTick(); if(!alive()){ stopDead(); return; }
+  stepStage('rivers','running'); status(t('lw.prog.rivers')); await tick(); if(!alive()){ stopDead(); return; }
   {
     LW.flow.fill(1);
     const order=Array.from({length:GN},(_,i)=>i).sort((a,b)=>LW.height[b]-LW.height[a]);
@@ -829,10 +1092,10 @@ async function lwGenerate(){
       if(path.length>10) LW.rivers.push(path);
     }
   }
-  lwSetStage('rivers','done'); setProg(5); LW.view='rivers'; lwBuildTabs(); lwRenderView();
+  stepStage('rivers','done'); setProg(5); LW.view='rivers'; if(!isSilent){ lwBuildTabs(); lwRenderView(); }
 
   /* ---- Stage 6: Biomes ---- */
-  lwSetStage('biomes','running'); status(t('lw.prog.biomes')); await lwTick(); if(!alive()){ stopDead(); return; }
+  stepStage('biomes','running'); status(t('lw.prog.biomes')); await tick(); if(!alive()){ stopDead(); return; }
   {
     for(let i=0;i<GN;i++){
       if(LW.height[i]<=LW.seaLevel){LW.biome[i]=0;continue}
@@ -859,10 +1122,10 @@ async function lwGenerate(){
       if(bc>=4) LW.biome[i]=best;
     }
   }
-  lwSetStage('biomes','done'); setProg(6); LW.view='biomes'; lwBuildTabs(); lwRenderView();
+  stepStage('biomes','done'); setProg(6); LW.view='biomes'; if(!isSilent){ lwBuildTabs(); lwRenderView(); }
 
   /* ---- Stage 7: Peoples & Settlements ---- */
-  lwSetStage('peoples','running'); status(t('lw.prog.peoples')); await lwTick(); if(!alive()){ stopDead(); return; }
+  stepStage('peoples','running'); status(t('lw.prog.peoples')); await tick(); if(!alive()){ stopDead(); return; }
   {
     // habitability
     const suit={1:0,2:0.15,3:0.1,4:0.7,5:0.95,6:0.85,7:0.35,8:0.5,9:0.75,10:0.4,11:0.55};
@@ -1009,10 +1272,10 @@ async function lwGenerate(){
       if(best){best.type='capital'; c.capital=best;}
     });
   }
-  lwSetStage('peoples','done'); setProg(7); LW.view='peoples'; lwBuildTabs(); lwRenderView();
+  stepStage('peoples','done'); setProg(7); LW.view='peoples'; if(!isSilent){ lwBuildTabs(); lwRenderView(); }
 
   /* ---- Stage 8: Realms ---- */
-  lwSetStage('realms','running'); status(t('lw.prog.realms')); await lwTick(); if(!alive()){ stopDead(); return; }
+  stepStage('realms','running'); status(t('lw.prog.realms')); await tick(); if(!alive()){ stopDead(); return; }
   {
     LW.realm.fill(255);
     for(let i=0;i<GN;i++) if(LW.height[i]>LW.seaLevel && LW.culture[i]<255) LW.realm[i]=LW.culture[i];
@@ -1042,10 +1305,10 @@ async function lwGenerate(){
   {
     // same seeded stream as the rest of the generation, so a shared code
     // reproduces the same shields
-    const hr = mulberry32((+document.getElementById('lwSeed').value||1) ^ 0x5f3a);
+    const hr = mulberry32(((cfg.seed | 0) || 1) ^ 0x5f3a);
     LW.realms.forEach(rm => { rm.heraldry = lwHeraldryFor(rm, hr); });
   }
-  lwSetStage('realms','done'); setProg(8); LW.view='realms'; lwBuildTabs(); lwRenderView();
+  stepStage('realms','done'); setProg(8); LW.view='realms'; if(!isSilent){ lwBuildTabs(); lwRenderView(); }
 
   /* ---- Stage 8.5: Roads & trade routes ---- */
   // Roads follow a least-cost path across the terrain, the same principle the
@@ -1053,7 +1316,7 @@ async function lwGenerate(){
   // no roads at all: the simulation tracked trade as a temperament statistic and
   // the editor map showed nothing, so a world with eighteen towns looked like a
   // world where nobody travelled.
-  lwSetStage('roads','running'); status(t('lw.prog.roads')); await lwTick(); if(!alive()){ stopDead(); return; }
+  stepStage('roads','running'); status(t('lw.prog.roads')); await tick(); if(!alive()){ stopDead(); return; }
   {
     // A road pays for the ground it crosses: cheap through grass and river
     // valleys, expensive over mountains and through marsh, impossible at sea.
@@ -1168,10 +1431,10 @@ async function lwGenerate(){
     });
   }
 
-  lwSetStage('roads','done'); setProg(8.5); LW.view='roads'; lwBuildTabs(); lwRenderView();
+  stepStage('roads','done'); setProg(8.5); LW.view='roads'; if(!isSilent){ lwBuildTabs(); lwRenderView(); }
 
   /* ---- Stage 9: History ---- */
-  lwSetStage('history','running'); status(t('lw.prog.history')); await lwTick(); if(!alive()){ stopDead(); return; }
+  stepStage('history','running'); status(t('lw.prog.history')); await tick(); if(!alive()){ stopDead(); return; }
   {
     LW.snapshots=[{year:0, realm:Uint8Array.from(LW.realm)}];
     LW.events=[{year:0,text:`<b>`+t('lw.event.yearzero')+`</b>, `+t('lw.event.founded',{list:fmtList(LW.realms.map(x=>x.name))})}];
@@ -1257,10 +1520,12 @@ async function lwGenerate(){
     }
     LW.events.sort((a,b)=>a.year-b.year);
   }
-  lwSetStage('history','done'); lwSetStage('final','done'); setProg(10); LW.view='final'; lwBuildTabs(); lwRenderView();
-  lwUpdateSummary(cfg); lwUpdateEvents();
+  stepStage('history','done'); stepStage('final','done'); setProg(10); LW.view='final'; if(!isSilent){ lwBuildTabs(); lwRenderView(); }
+  if(!isSilent){ lwUpdateSummary(cfg); lwUpdateEvents(); }
   status(t('lw.status.done', {name:cfg.name}));
   LW.complete=true;
+  LW._lastSeed=cfg.seed;
+  LW._lastCfg=Object.assign({}, cfg);
   LW.genSeq=(LW.genSeq||0)+1;
   LW.lastScale=cfg.scale;
   LW.running=false;
@@ -2318,20 +2583,48 @@ function extractRegionBorders(grid, height, seaLevel, gw, gh, mode){
   return out;
 }
 
-/* Route water-only ocean sea lanes between ports (or coastal anchors) via BFS over water. */
+/* Route water-only ocean sea lanes between ports (or coastal anchors) via binary min-heap A* over the main ocean. */
 function generateSeaLanes(ports, seaDist, height, seaLevel, gw, gh){
   if(!ports || ports.length < 2 || !height || !seaDist) return [];
   const N = gw * gh;
+  // Identify largest connected ocean component so coastal anchors never snap into inland lakes/ponds
+  const compId = new Int32Array(N).fill(-1);
+  const bfsQ = new Int32Array(N);
+  let mainComp = -1, mainSize = 0, nextComp = 0;
+  for(let i = 0; i < N; i++){
+    if(compId[i] !== -1 || height[i] > seaLevel) continue;
+    let qh = 0, qt = 0;
+    compId[i] = nextComp; bfsQ[qt++] = i;
+    while(qh < qt){
+      const c = bfsQ[qh++], cx = c % gw, cy = (c / gw) | 0;
+      if(cx > 0 && compId[c - 1] === -1 && height[c - 1] <= seaLevel){ compId[c - 1] = nextComp; bfsQ[qt++] = c - 1; }
+      if(cx < gw - 1 && compId[c + 1] === -1 && height[c + 1] <= seaLevel){ compId[c + 1] = nextComp; bfsQ[qt++] = c + 1; }
+      if(cy > 0 && compId[c - gw] === -1 && height[c - gw] <= seaLevel){ compId[c - gw] = nextComp; bfsQ[qt++] = c - gw; }
+      if(cy < gh - 1 && compId[c + gw] === -1 && height[c + gw] <= seaLevel){ compId[c + gw] = nextComp; bfsQ[qt++] = c + gw; }
+    }
+    if(qt > mainSize){ mainSize = qt; mainComp = nextComp; }
+    nextComp++;
+  }
+  if(mainComp < 0 || mainSize < 16) return [];
+
+  const isOcean = (ni) => compId[ni] === mainComp && height[ni] <= seaLevel;
+  const isWaterPx = (px, py) => {
+    const fx = Math.max(0, Math.min(gw - 1, Math.floor(px / W * gw)));
+    const fy = Math.max(0, Math.min(gh - 1, Math.floor(py / H * gh)));
+    const rx = Math.max(0, Math.min(gw - 1, Math.round(px / W * gw)));
+    const ry = Math.max(0, Math.min(gh - 1, Math.round(py / H * gh)));
+    return height[fy * gw + fx] <= seaLevel && height[ry * gw + rx] <= seaLevel;
+  };
   const snapToWater = (sx, sy) => {
     let best = -1, bestD = 9999;
     const x0 = Math.max(0, Math.round(sx)), y0 = Math.max(0, Math.round(sy));
-    for(let r = 1; r <= 8; r++){
+    for(let r = 1; r <= 12; r++){
       for(let dy = -r; dy <= r; dy++){
         for(let dx = -r; dx <= r; dx++){
           const nx = x0 + dx, ny = y0 + dy;
-          if(nx < 0 || ny < 0 || nx >= gw || ny >= gh) continue;
+          if(nx < 1 || ny < 1 || nx >= gw - 1 || ny >= gh - 1) continue;
           const ni = ny * gw + nx;
-          if(height[ni] <= seaLevel){
+          if(isOcean(ni)){
             const d = Math.hypot(dx, dy);
             if(d < bestD){ bestD = d; best = ni; }
           }
@@ -2349,9 +2642,60 @@ function generateSeaLanes(ports, seaDist, height, seaLevel, gw, gh){
     }
   }
   if(nodes.length < 2) return [];
+
+  // Compact reusable binary min-heap arrays for fast A*
+  const prev = new Int32Array(N);
+  const gScore = new Float32Array(N);
+  const fScore = new Float32Array(N);
+  const closed = new Uint8Array(N);
+  const heap = [];
+  const heapPush = (node, f) => {
+    fScore[node] = f;
+    let i = heap.length;
+    heap.push(node);
+    while(i > 0){
+      const p = (i - 1) >> 1;
+      if(fScore[heap[p]] <= fScore[node]) break;
+      heap[i] = heap[p];
+      i = p;
+    }
+    heap[i] = node;
+  };
+  const heapPop = () => {
+    const top = heap[0];
+    const last = heap.pop();
+    if(heap.length){
+      let i = 0;
+      const n = heap.length;
+      const lf = fScore[last];
+      while(true){
+        const l = (i << 1) + 1, r = l + 1;
+        let sm = i, sf = lf;
+        if(l < n && fScore[heap[l]] < sf){ sm = l; sf = fScore[heap[l]]; }
+        if(r < n && fScore[heap[r]] < sf){ sm = r; }
+        if(sm === i) break;
+        heap[i] = heap[sm];
+        i = sm;
+      }
+      heap[i] = last;
+    }
+    return top;
+  };
+
+  const segmentAllWater = (p0, p1) => {
+    const mx = (p0[0] + p1[0]) * 0.5, my = (p0[1] + p1[1]) * 0.5;
+    if(!isWaterPx(mx, my)) return false;
+    const distPx = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+    const steps = Math.max(2, Math.ceil(distPx / Math.min(W / gw, H / gh) * 2));
+    for(let s = 1; s < steps; s++){
+      const t = s / steps;
+      if(!isWaterPx(p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t)) return false;
+    }
+    return true;
+  };
+
   const lanes = [];
   const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]];
-  // Connect each port to its nearest 1-2 other ports strictly across water
   const seenPairs = new Set();
   for(let a = 0; a < nodes.length; a++){
     const ax = nodes[a] % gw, ay = (nodes[a] / gw) | 0;
@@ -2363,55 +2707,71 @@ function generateSeaLanes(ports, seaDist, height, seaLevel, gw, gh){
       const pk = a < target.idx ? (a+'-'+target.idx) : (target.idx+'-'+a);
       if(seenPairs.has(pk)) continue;
       seenPairs.add(pk);
+      const start = nodes[a];
       const goal = nodes[target.idx];
       const gx = goal % gw, gy = (goal / gw) | 0;
-      const prev = new Int32Array(N).fill(-1);
-      const cost = new Float32Array(N).fill(1e9);
-      const pq = [nodes[a]];
-      cost[nodes[a]] = 0;
+      prev.fill(-1);
+      gScore.fill(1e9);
+      closed.fill(0);
+      heap.length = 0;
+      gScore[start] = 0;
+      heapPush(start, Math.hypot((start%gw)-gx, ((start/gw)|0)-gy));
       let found = false, steps = 0;
-      while(pq.length && steps++ < 9500){
-        // Small frontier pop (prefer lowest f = g + h)
-        let bestK = 0, bestF = cost[pq[0]] + Math.hypot((pq[0]%gw)-gx, ((pq[0]/gw)|0)-gy);
-        for(let k = 1; k < pq.length; k++){
-          const idx = pq[k];
-          const f = cost[idx] + Math.hypot((idx%gw)-gx, ((idx/gw)|0)-gy);
-          if(f < bestF){ bestF = f; bestK = k; }
-        }
-        const cur = pq[bestK];
-        pq[bestK] = pq[pq.length - 1]; pq.pop();
+      while(heap.length && steps++ < N){
+        const cur = heapPop();
+        if(closed[cur]) continue;
         if(cur === goal){ found = true; break; }
+        closed[cur] = 1;
         const cx = cur % gw, cy = (cur / gw) | 0;
-        for(let di = 0; di < dirs.length; di++){
-          const [dx, dy] = dirs[di];
+        const gc = gScore[cur];
+        for(let di = 0; di < 8; di++){
+          const dx = dirs[di][0], dy = dirs[di][1];
           const nx = cx + dx, ny = cy + dy;
           if(nx < 1 || ny < 1 || nx >= gw - 1 || ny >= gh - 1) continue;
           const ni = ny * gw + nx;
-          if(height[ni] > seaLevel) continue; // strictly water-only!
-          const stepCost = (dx && dy ? 1.414 : 1.0) + (seaDist[ni] < 2 ? 1.4 : 0) + (seaDist[ni] > 28 ? 0.25 : 0);
-          const nc = cost[cur] + stepCost;
-          if(nc < cost[ni]){
-            cost[ni] = nc;
+          if(closed[ni] || !isOcean(ni)) continue;
+          // Prevent diagonal corner-cutting across a 1-cell land spit
+          if(dx && dy && (height[cy * gw + nx] > seaLevel || height[ny * gw + cx] > seaLevel)) continue;
+          const sd = seaDist[ni];
+          const stepCost = (dx && dy ? 1.4142 : 1.0) + (sd < 2 ? 1.4 : 0) + (sd > 28 ? 0.22 : 0);
+          const ng = gc + stepCost;
+          if(ng < gScore[ni]){
+            gScore[ni] = ng;
             prev[ni] = cur;
-            if(pq.length < 3500) pq.push(ni);
+            heapPush(ni, ng + Math.hypot(nx - gx, ny - gy));
           }
         }
       }
       if(!found) continue;
       const raw = [];
       let c = goal;
-      while(c >= 0 && raw.length < 600){
+      while(c >= 0 && raw.length < N){
         raw.push([(c % gw) / gw * W, ((c / gw) | 0) / gh * H]);
         c = prev[c];
       }
+      raw.reverse();
       if(raw.length < 6) continue;
-      // Subsample for graceful sweeping ocean arcs
-      const pts = [];
+      // Start with graceful subsampled indices, then split any chord whose midpoint/line clips land
       const stride = Math.max(4, Math.round(raw.length / 12));
-      for(let i = 0; i < raw.length; i++){
-        if(i === 0 || i === raw.length - 1 || i % stride === 0) pts.push(raw[i]);
+      const keep = [0];
+      for(let i = stride; i < raw.length - 1; i += stride) keep.push(i);
+      keep.push(raw.length - 1);
+      const pts = [raw[keep[0]]];
+      const pushSafe = (i0, i1) => {
+        if(i1 - i0 <= 1 || segmentAllWater(raw[i0], raw[i1])){
+          pts.push(raw[i1]);
+          return;
+        }
+        const mid = (i0 + i1) >> 1;
+        pushSafe(i0, mid);
+        pushSafe(mid, i1);
+      };
+      for(let k = 0; k < keep.length - 1; k++) pushSafe(keep[k], keep[k + 1]);
+      // Final safety filter guaranteeing every stored vertex sits over water
+      const safePts = pts.filter(pt => isWaterPx(pt[0], pt[1]));
+      if(safePts.length >= 2){
+        lanes.push({ points: safePts, kind: 'seaLane', smooth: true, width: 1.7, dash: [2.2, 6.8], alpha: 0.78 });
       }
-      lanes.push({ points: pts, kind: 'seaLane', smooth: true, width: 1.7, dash: [2.2, 6.8], alpha: 0.78 });
     }
   }
   return lanes;
@@ -2585,10 +2945,11 @@ function lwBestOceanCompass(rWanted, preset, opts){
   return best;
 }
 
-function lwToEditor(viewOverride){
-  if(!LW.height || !LW.height.length){ toast(t('toast.k.world_unfinished')); return; }
+function lwToEditor(viewOverride, opts){
+  if(!LW.height || !LW.height.length){ if(!(opts && opts.previewOnly)) toast(t('toast.k.world_unfinished')); return; }
+  const previewOnly = !!(opts && opts.previewOnly);
   const view = (typeof viewOverride === 'string' && viewOverride) ? viewOverride : (LW.view || 'final');
-  const cfg = lwConfig();
+  const cfg = (opts && opts.cfg) ? Object.assign(lwConfig(), opts.cfg) : lwConfig();
   const presetKey = (cfg.atlasPreset && typeof ATLAS_PRESETS !== 'undefined' && ATLAS_PRESETS[cfg.atlasPreset]) ? cfg.atlasPreset : null;
   const preset = presetKey ? ATLAS_PRESETS[presetKey] : null;
   const scaleCfg=(typeof MAP_SCALES!=='undefined' && MAP_SCALES[cfg.scale])
@@ -2608,9 +2969,18 @@ function lwToEditor(viewOverride){
   }
   sg.putImageData(img,0,0);
 
-  const name=document.getElementById('lwName').value||'Living World';
-  openEditor('fantasy', null, { skipInitialRender: true });
-  document.getElementById('mapName').value=name;
+  const name = (opts && opts.mapName) || (document.getElementById('lwName') && document.getElementById('lwName').value) || 'Living World';
+  if(previewOnly){
+    S.style = 'fantasy';
+    S.subtheme = null;
+    S.customPalette = null;
+    S.frame = undefined;
+    S.border = 'none';
+    S.showTitle = false;
+  } else {
+    openEditor('fantasy', null, { skipInitialRender: true });
+    document.getElementById('mapName').value=name;
+  }
   S.mapScale=cfg.scale||'continent';
   S.scaleWidth=scaleCfg.scaleWidth;
   S.scaleUnit=scaleCfg.unit;
@@ -2741,8 +3111,16 @@ function lwToEditor(viewOverride){
     if(i%2!==0) return false;
     return true;
   });
+  const isLwLandCell = (px, py) => {
+    const fx = Math.max(0, Math.min(GW - 1, Math.floor(px / W * GW)));
+    const fy = Math.max(0, Math.min(GH - 1, Math.floor(py / H * GH)));
+    const rx = Math.max(0, Math.min(GW - 1, Math.round(px / W * GW)));
+    const ry = Math.max(0, Math.min(GH - 1, Math.round(py / H * GH)));
+    const fi = lwIdx(fx, fy), ri = lwIdx(rx, ry);
+    return LW.height[fi] > LW.seaLevel && !(LW.lake && LW.lake[fi]) && LW.height[ri] > LW.seaLevel && !(LW.lake && LW.lake[ri]);
+  };
   const fitsOnLand = (px, py, sz) => {
-    if (!isLand(px, py)) return false;
+    if (!isLand(px, py) || !isLwLandCell(px, py)) return false;
     const rx = sz * 0.34, ry = sz * 0.22;
     let wet = 0;
     const pts = [
@@ -2800,8 +3178,9 @@ function lwToEditor(viewOverride){
     });
   });
 
-  // Continuous tectonic mountain chains (NO maxMassifs cap!) + moisture-guided dense forest canopies
+  // Continuous Inkarnate-style chained ridge-spine ranges (NO maxMassifs cap!) + moisture-guided dense forest canopies
   const ridgeAnchors = [];
+  const ridgeSpines = [];
   const forestAnchors = [];
   {
     const pr=mulberry32(((cfg.seed||42) ^ 0x51a7f3) >>> 0);
@@ -2811,98 +3190,377 @@ function lwToEditor(viewOverride){
     const settlePts=S.objects.map(o=>({x:o.x, y:o.y}));
     const nearSettlement=(px,py,pad)=>settlePts.some(s=>Math.hypot(s.x-px,s.y-py)<pad);
     const placedPeaks=[];
+    const placedSpurs=[];
+    const placedHills=[];
+    const placedLandforms=[];
     const placedForest=[];
     const nearAny=(arr,px,py,d)=>arr.some(p=>Math.hypot(p.x-px,p.y-py)<d);
-    const biomeAtPx=(px,py)=>{
-      const gx=Math.max(0,Math.min(GW-1,Math.round(px/W*GW)));
-      const gy=Math.max(0,Math.min(GH-1,Math.round(py/H*GH)));
-      return LW.biome[lwIdx(gx,gy)];
+    const clampG=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+    const cellAtPx=(px,py)=>{
+      const gx=clampG(Math.round(px/W*GW),0,GW-1);
+      const gy=clampG(Math.round(py/H*GH),0,GH-1);
+      return lwIdx(gx,gy);
+    };
+    const biomeAtPx=(px,py)=>LW.biome[cellAtPx(px,py)];
+    const hNormAtGrid=(gx,gy)=>{
+      const ci=lwIdx(clampG(gx,0,GW-1), clampG(gy,0,GH-1));
+      const h0=LW.height[ci];
+      if(h0<=LW.seaLevel || (LW.lake && LW.lake[ci])) return -1;
+      return (h0-LW.seaLevel)/hSpan;
+    };
+    const hNormAtPx=(px,py)=>hNormAtGrid(Math.round(px/W*GW), Math.round(py/H*GH));
+    const gradAtPx=(px,py)=>{
+      const gx=clampG(Math.round(px/W*GW),1,GW-2);
+      const gy=clampG(Math.round(py/H*GH),1,GH-2);
+      const hx=(LW.height[lwIdx(gx+1,gy)]-LW.height[lwIdx(gx-1,gy)])/(2*hSpan);
+      const hy=(LW.height[lwIdx(gx,gy+1)]-LW.height[lwIdx(gx,gy-1)])/(2*hSpan);
+      return { gx:hx, gy:hy, mag:Math.hypot(hx,hy) };
+    };
+    const biomeToneForCell=(ci)=>{
+      const b=LW.biome[ci];
+      if(b===7||b===8) return 'arid';
+      if(b===1||b===2) return 'arctic';
+      return 'temperate';
+    };
+    const pickVariant=(pool, state)=>{
+      if(pool.length===1) return pool[0];
+      let idx=Math.floor(pr()*pool.length);
+      if(pool[idx]===state.last) idx=(idx+1+Math.floor(pr()*(pool.length-1)))%pool.length;
+      state.last=pool[idx];
+      return pool[idx];
     };
 
-    // 1) Continuous mountain spines along elevated ridges with road-pass clearance
-    // Layer relief genuinely: sparse towering snowpeak crests, rocky mountain spines, and rolling foothills flanking valleys
-    const mScale = presetKey === 'continental' ? 0.56 : (presetKey === 'engraved' ? 0.74 : 0.80);
-    const peakGap = Math.max(26, Math.round((presetKey === 'continental' ? 28 : presetKey === 'engraved' ? 30 : 34) * sm));
-    const maxPeaks = presetKey === 'continental' ? 92 : (presetKey === 'engraved' ? 86 : 74);
-    const maxSnow = presetKey === 'continental' ? 22 : (presetKey === 'engraved' ? 18 : 16);
-    const snowBase = presetKey === 'atlas_biomes' ? 0.86 : 0.88;
+    const MTN_POOL=['rl_mountain_broad','rl_mountain_twin','rl_mountain_ridge','rl_mountain_spire','rl_mountain_crag'];
+    const SNOW_POOL=['rl_snowpeak_broad','rl_snowpeak_horn','rl_snowpeak_ridge','rl_snowpeak_twin','rl_snowpeak_arrete'];
+    const SPUR_FRONT_POOL=['rl_spur_rocky','rl_spur_saddle','rl_spur_slope'];
+    const SPUR_OUTER_POOL=['rl_spur_scree','rl_spur_knoll'];
+    const HILL_POOL=['rl_hill_ridge','rl_hill_twin','rl_hill_cluster','rl_hill_dome','rl_hill_wooded'];
+    const mtnState={last:''}, snowState={last:''}, spurState={last:''}, hillState={last:''};
+
+    // 1) Continuous chained ridge-spine walker (NO maxMassifs cap — every major ridge flows organically!)
+    const mScale = presetKey === 'continental' ? 0.66 : (presetKey === 'engraved' ? 0.84 : 0.92);
+    const snowBase = presetKey === 'atlas_biomes' ? 0.78 : 0.80;
+    const basePeakSz = (presetKey === 'continental' ? 50 : 58) * sm * mScale;
+    const seedGap = Math.max(76, 108 * sm * mScale);
+    const coreMinGap = Math.max(22, 29 * sm * mScale);
+    const passClearance = presetKey === 'continental' ? 20 : 24;
+
     const ridgeAt = (gx, gy, h0) => {
       const d = 4;
-      const sample = (sx, sy) => {
-        const cx = Math.max(0, Math.min(GW - 1, sx)), cy = Math.max(0, Math.min(GH - 1, sy));
-        return LW.height[lwIdx(cx, cy)];
-      };
+      const sample = (sx, sy) => LW.height[lwIdx(clampG(sx,0,GW-1), clampG(sy,0,GH-1))];
       const dx = h0 - 0.5 * (sample(gx - d, gy) + sample(gx + d, gy));
       const dy = h0 - 0.5 * (sample(gx, gy - d) + sample(gx, gy + d));
       const d1 = h0 - 0.5 * (sample(gx - d, gy - d) + sample(gx + d, gy + d));
       const d2 = h0 - 0.5 * (sample(gx - d, gy + d) + sample(gx + d, gy - d));
-      return Math.max(0, dx, dy, d1, d2);
+      const geomR = Math.max(0, dx, dy, d1, d2) / hSpan;
+      const lwR = LW.ridge ? LW.ridge[lwIdx(gx, gy)] : 0;
+      const lwS = LW.stress ? LW.stress[lwIdx(gx, gy)] : 0;
+      return Math.max(geomR, lwR * 0.34, lwS * 0.28);
     };
+
+    // 1a) Active road-pass framing: select up to 5 dramatic ridge crossings (never spam lowlands)
+    const passSpots=[];
+    for(let ri=0; ri<roadPolys.length && passSpots.length<5; ri++){
+      const pts=roadPolys[ri];
+      for(let i=2; i<pts.length-2 && passSpots.length<5; i+=3){
+        const px=pts[i][0], py=pts[i][1];
+        const hn=hNormAtPx(px,py);
+        if(hn<0.48) continue;
+        if(nearSettlement(px,py,54*sm*mScale) || nearAny(passSpots,px,py,140*sm*mScale)) continue;
+        const p0=pts[Math.max(0,i-2)], p1=pts[Math.min(pts.length-1,i+2)];
+        const rdx=p1[0]-p0[0], rdy=p1[1]-p0[1], rlen=Math.hypot(rdx,rdy)||1;
+        const rtx=rdx/rlen, rty=rdy/rlen;
+        // Normal perpendicular to road (aligns flanking cheeks across the road!)
+        const pnx=-rty, pny=rtx;
+        const passSz=Math.max(34, Math.round(basePeakSz*0.92));
+        if(!fitsOnLand(px,py,passSz*0.65)) continue;
+        const ci=cellAtPx(px,py);
+        const tone=biomeToneForCell(ci);
+        const passRot=clampG(Math.round(Math.atan2(pny,pnx)*180/Math.PI),-18,18);
+        passSpots.push({x:px, y:py, rtx, rty, pnx, pny, sz:passSz});
+        placedLandforms.push({x:px, y:py});
+        S.objects.push(newObj({
+          type:'rl_valley_pass', x:px, y:py, size:passSz, rot:passRot, flip:false,
+          band:defaultBandFor('rl_valley_pass'), meta:{ biomeTone:tone, mirror:pr()<0.45 }
+        }));
+        for(const side of [-1, 1]){
+          const sx=px + pnx*side*passSz*0.58 + (pr()-0.5)*6;
+          const sy=py + pny*side*passSz*0.36 + (pr()-0.5)*4;
+          const spSz=Math.max(24, Math.round(passSz*(0.70+pr()*0.16)));
+          if(!nearSettlement(sx,sy,42*sm*mScale) && fitsOnLand(sx,sy,spSz*0.55)){
+            placedSpurs.push({x:sx, y:sy, sz:spSz});
+            S.objects.push(newObj({
+              type:'rl_spur_rocky', x:sx, y:sy, size:spSz, rot:(pr()-0.5)*6, flip:false,
+              band:defaultBandFor('rl_spur_rocky'), meta:{ biomeTone:tone, mirror:side>0 }
+            }));
+          }
+        }
+      }
+    }
+
     const peakCandidates=[];
     const hillCandidates=[];
+    const plateauCandidates=[];
+    const basinCandidates=[];
     for(let gy=3; gy<GH-3; gy+=2){
       for(let gx=3; gx<GW-3; gx+=2){
         const ci=lwIdx(gx,gy);
         const h0=LW.height[ci];
         if(h0<=LW.seaLevel || (LW.lake && LW.lake[ci])) continue;
         const hNorm=(h0-LW.seaLevel)/hSpan;
-        const ridge=ridgeAt(gx, gy, h0) / hSpan;
-        if(hNorm>=0.48 || (hNorm>=0.40 && ridge>=0.10)){
-          const score = hNorm * 0.62 + Math.min(0.42, ridge * 1.45) * 0.38;
+        const ridge=ridgeAt(gx, gy, h0);
+        const lwS=LW.stress ? LW.stress[ci] : 0;
+        const lwR=LW.ridge ? LW.ridge[ci] : 0;
+        // Selective crest threshold so chains read as dramatic distinct cordilleras separated by lush valleys!
+        if(hNorm>=0.56 || (hNorm>=0.46 && (ridge>=0.14 || lwR>=0.50 || lwS>=0.42))){
+          const score = hNorm*0.54 + Math.min(0.45, ridge*1.35)*0.26 + lwS*0.20;
           peakCandidates.push({gx, gy, hNorm, ridge, score});
-        } else if(hNorm>=0.22 && hNorm<0.50){
-          hillCandidates.push({gx, gy, hNorm, ridge, score: hNorm + ridge * 0.8 + pr()*0.15});
+        } else if(hNorm>=0.18 && hNorm<0.50){
+          hillCandidates.push({gx, gy, hNorm, ridge, score: hNorm*0.7 + ridge*0.6 + pr()*0.20});
+        }
+        // Flat elevated bench next to a sharp drop -> plateau mesa / escarpment
+        if(hNorm>=0.36 && hNorm<=0.65 && (gx&3)===1 && (gy&3)===1){
+          const gxl=(LW.height[lwIdx(gx+2,gy)]-LW.height[lwIdx(gx-2,gy)])/hSpan;
+          const gyl=(LW.height[lwIdx(gx,gy+2)]-LW.height[lwIdx(gx,gy-2)])/hSpan;
+          const slopeLocal=Math.hypot(gxl,gyl);
+          const avgRing=(hNormAtGrid(gx-4,gy)+hNormAtGrid(gx+4,gy)+hNormAtGrid(gx,gy-4)+hNormAtGrid(gx,gy+4))*0.25;
+          if(slopeLocal<0.09 && avgRing>=0.05 && (hNorm-avgRing)>0.06){
+            plateauCandidates.push({gx, gy, hNorm, drop:hNorm-avgRing, b:LW.biome[ci]});
+          }
+        }
+        // Dry leeward hollow -> basin depression
+        const precip = LW.precip ? LW.precip[ci] : 600;
+        if(hNorm>=0.08 && hNorm<=0.42 && precip<380 && (gx&3)===3 && (gy&3)===3){
+          const avgN=(hNormAtGrid(gx-3,gy)+hNormAtGrid(gx+3,gy)+hNormAtGrid(gx,gy-3)+hNormAtGrid(gx,gy+3))*0.25;
+          if(avgN - hNorm > 0.025){
+            basinCandidates.push({gx, gy, conc:avgN-hNorm, precip});
+          }
         }
       }
     }
     peakCandidates.sort((a,b)=>b.score-a.score);
-    let snowCount = 0;
-    for(let i=0; i<peakCandidates.length && placedPeaks.length<maxPeaks; i++){
-      const c=peakCandidates[i];
-      const cx=c.gx/GW*W + (pr()-0.5)*12, cy=c.gy/GH*H + (pr()-0.5)*10;
-      // Keep natural mountain passes open where LW.roads cross ridges!
-      if(nearRoad(cx, cy, presetKey === 'continental' ? 20 : 28)) continue;
-      if(nearSettlement(cx, cy, 42*sm*mScale)) continue;
-      if(nearAny(placedPeaks, cx, cy, peakGap + (pr()-0.5)*6)) continue;
-      const latFrac = Math.abs(c.gy / GH - 0.5);
-      const polarBoost = latFrac > 0.36 ? (latFrac - 0.36) * 0.32 : 0;
-      const isSnow = snowCount < maxSnow && (c.hNorm + polarBoost) > snowBase;
-      const kind = isSnow ? 'png:snowpeak' : 'png:mountain';
-      const sz = Math.max(22, Math.round(((isSnow ? 52 : 48) + pr()*14) * sm * mScale));
-      if(!fitsOnLand(cx, cy, sz * 0.78)) continue;
-      if(isSnow) snowCount++;
-      placedPeaks.push({ x:cx, y:cy, hNorm:c.hNorm, isSnow });
-      if(isSnow || c.hNorm > 0.62) ridgeAnchors.push({ x:cx, y:cy, hNorm:c.hNorm });
+
+    const isSnowAt=(px,py,hNorm)=>{
+      const latFrac=Math.abs(py/H - 0.5);
+      const polarBoost=latFrac>0.34 ? (latFrac-0.34)*0.36 : 0;
+      const b=biomeAtPx(px,py);
+      const coldBoost=(b===1||b===2) ? 0.14 : 0;
+      return (hNorm + polarBoost + coldBoost) > snowBase;
+    };
+
+    const placePeakAndSpurs=(cx, cy, hNorm, envFactor, allowFrontSpur)=>{
+      if(cx<36 || cx>W-36 || cy<36 || cy>H-36) return null;
+      if(nearRoad(cx, cy, passClearance)) return null;
+      if(nearSettlement(cx, cy, 42*sm*mScale)) return null;
+      if(nearAny(placedPeaks, cx, cy, coreMinGap)) return null;
+      const snow=isSnowAt(cx, cy, hNorm);
+      const sz=Math.max(26, Math.round(basePeakSz * envFactor * (0.94 + pr()*0.18)));
+      if(!fitsOnLand(cx, cy, sz*0.58)) return null;
+      const ci=cellAtPx(cx, cy);
+      const tone=biomeToneForCell(ci);
+      const kind=snow ? pickVariant(SNOW_POOL, snowState) : pickVariant(MTN_POOL, mtnState);
+      const mir=pr()<0.45;
+      placedPeaks.push({ x:cx, y:cy, hNorm, isSnow:snow, sz });
       S.objects.push(newObj({
         type:kind, x:cx, y:cy, size:sz,
-        rot:(pr()-0.5)*4, flip:pr()<0.5, band:defaultBandFor(kind)
+        rot:(pr()-0.5)*5, flip:false, band:defaultBandFor(kind),
+        meta:{ biomeTone:tone, mirror:mir }
       }));
+      // Staggered front-row shoulder/spur tucked south (+0.18..0.32 * sz) for tight Y-depth overlap
+      if(allowFrontSpur && pr()<0.42){
+        const side=(pr()<0.5 ? -1 : 1);
+        const fx=cx + side*sz*(0.18 + pr()*0.18);
+        const fy=cy + sz*(0.18 + pr()*0.14);
+        const fSz=Math.max(22, Math.round(sz*(0.72 + pr()*0.18)));
+        if(fx>32 && fx<W-32 && fy>32 && fy<H-32 && !nearRoad(fx,fy,passClearance*0.85)
+           && !nearSettlement(fx,fy,38*sm*mScale) && fitsOnLand(fx,fy,fSz*0.52)
+           && !nearAny(placedSpurs,fx,fy,fSz*0.58)){
+          const fKind=pr()<0.28 ? pickVariant(MTN_POOL, mtnState) : pickVariant(SPUR_FRONT_POOL, spurState);
+          placedSpurs.push({ x:fx, y:fy, sz:fSz });
+          S.objects.push(newObj({
+            type:fKind, x:fx, y:fy, size:fSz,
+            rot:(pr()-0.5)*5, flip:false, band:defaultBandFor(fKind),
+            meta:{ biomeTone:tone, mirror:pr()<0.45 }
+          }));
+        }
+      }
+      return { x:cx, y:cy, sz, hNorm, isSnow:snow };
+    };
+
+    const spineSeeds=[];
+    for(let i=0; i<peakCandidates.length; i++){
+      const c=peakCandidates[i];
+      const sx=c.gx/GW*W, sy=c.gy/GH*H;
+      if(nearAny(spineSeeds, sx, sy, seedGap)) continue;
+      if(nearAny(placedPeaks, sx, sy, seedGap*0.78)) continue;
+      if(nearRoad(sx, sy, passClearance)) continue;
+      if(nearSettlement(sx, sy, 44*sm*mScale)) continue;
+      const head=placePeakAndSpurs(sx, sy, c.hNorm, 1.12 + pr()*0.24, true);
+      if(!head) continue;
+      spineSeeds.push({ x:sx, y:sy });
+
+      // Compute perpendicular tangent to local height gradient: T = (-gy, gx)
+      const gr=gradAtPx(sx, sy);
+      let btx=-gr.gy, bty=gr.gx;
+      let blen=Math.hypot(btx, bty);
+      if(blen<1e-4){
+        const ang=pr()*Math.PI*2;
+        btx=Math.cos(ang); bty=Math.sin(ang);
+      } else { btx/=blen; bty/=blen; }
+
+      const spineBack=[], spineFwd=[];
+      const walkDir=(sign)=>{
+        let wx=sx, wy=sy, tx=btx*sign, ty=bty*sign;
+        const pts=[];
+        let prevSz=head.sz;
+        for(let stepIdx=0; stepIdx<14; stepIdx++){
+          const step=prevSz*(0.36 + pr()*0.09); // 55–64% overlap interlock!
+          const ng=gradAtPx(wx, wy);
+          let ntx=-ng.gy, nty=ng.gx;
+          const nlen=Math.hypot(ntx, nty);
+          if(nlen>0.012){
+            ntx/=nlen; nty/=nlen;
+            if(ntx*tx + nty*ty < 0){ ntx=-ntx; nty=-nty; }
+            tx=tx*0.64 + ntx*0.36;
+            ty=ty*0.64 + nty*0.36;
+            const tl=Math.hypot(tx,ty)||1; tx/=tl; ty/=tl;
+          }
+          const wob=(pr()-0.5)*0.24;
+          const ca=Math.cos(wob), sa=Math.sin(wob);
+          const rx=tx*ca - ty*sa, ry=tx*sa + ty*ca;
+          tx=rx; ty=ry;
+          const nx=wx + tx*step, ny=wy + ty*step;
+          if(nx<36 || nx>W-36 || ny<36 || ny>H-36) break;
+          const nh=hNormAtPx(nx, ny);
+          if(nh<0.36) break;
+          if(nearRoad(nx, ny, passClearance)){
+            wx=nx; wy=ny;
+            continue;
+          }
+          const env=Math.max(0.74, (1.12 + pr()*0.22) - stepIdx*0.048);
+          const placed=placePeakAndSpurs(nx, ny, nh, env, stepIdx%2===0);
+          if(!placed){
+            const lx=nx - ty*step*0.45, ly=ny + tx*step*0.45;
+            const lh=hNormAtPx(lx, ly);
+            if(lh>=0.36 && !nearRoad(lx,ly,passClearance)){
+              const alt=placePeakAndSpurs(lx, ly, lh, env, false);
+              if(alt){ wx=alt.x; wy=alt.y; prevSz=alt.sz; pts.push({x:alt.x,y:alt.y,hNorm:lh}); continue; }
+            }
+            if(nearAny(placedPeaks, nx, ny, coreMinGap*1.15) && stepIdx>1) break;
+            wx=nx; wy=ny;
+            continue;
+          }
+          wx=placed.x; wy=placed.y; prevSz=placed.sz;
+          pts.push({ x:placed.x, y:placed.y, hNorm:nh });
+        }
+        return pts;
+      };
+      spineBack.push(...walkDir(-1).reverse());
+      spineFwd.push(...walkDir(1));
+      const fullSpine=[...spineBack, { x:head.x, y:head.y, hNorm:head.hNorm }, ...spineFwd];
+      if(fullSpine.length>=2){
+        ridgeSpines.push(fullSpine);
+        ridgeAnchors.push({ x:head.x, y:head.y, hNorm:head.hNorm, spine:fullSpine });
+      }
     }
-    // 1b) Rolling golden-green foothills flanking the mountain spines
+    ridgeSpines.sort((a,b)=>b.length-a.length);
+    ridgeAnchors.sort((a,b)=>((b.spine?b.spine.length:0)-((a.spine?a.spine.length:0))) || (b.hNorm-a.hNorm));
+
+    // 1b) Outer foothills (rl_spur_scree / rl_spur_knoll) & sweeping rolling hill arcs (Crescent Hills / Lomas de Eldor!)
     hillCandidates.sort((a,b)=>b.score-a.score);
-    const maxHills = presetKey === 'continental' ? 38 : 30;
-    let hillsPlaced = 0;
-    const hillGap = Math.max(26, Math.round(32 * sm));
-    for(let i=0; i<hillCandidates.length && hillsPlaced<maxHills; i++){
+    const maxHills = presetKey === 'continental' ? 72 : 58;
+    const hillClear = Math.max(20, Math.round(basePeakSz * 0.62));
+    for(let i=0; i<hillCandidates.length && placedHills.length<maxHills; i++){
       const c=hillCandidates[i];
       const cx=c.gx/GW*W + (pr()-0.5)*14, cy=c.gy/GH*H + (pr()-0.5)*10;
-      if(nearRoad(cx, cy, 22)) continue;
-      if(nearSettlement(cx, cy, 40*sm*mScale)) continue;
-      if(nearAny(placedPeaks, cx, cy, hillGap)) continue;
-      const sz = Math.max(22, Math.round((38 + pr()*12) * sm * mScale));
-      if(!fitsOnLand(cx, cy, sz * 0.76)) continue;
-      placedPeaks.push({ x:cx, y:cy, hNorm:c.hNorm, isSnow:false });
-      hillsPlaced++;
+      if(nearRoad(cx, cy, 18)) continue;
+      if(nearSettlement(cx, cy, 38*sm*mScale)) continue;
+      if(nearAny(placedPeaks, cx, cy, hillClear)) continue;
+      if(nearAny(placedHills, cx, cy, Math.max(22, basePeakSz*0.64))) continue;
+      const sz=Math.max(24, Math.round((36 + pr()*14)*sm*mScale));
+      if(!fitsOnLand(cx, cy, sz*0.55)) continue;
+      const ci=cellAtPx(cx, cy);
+      const tone=biomeToneForCell(ci);
+      const isFoothill=(c.hNorm>=0.34 && nearAny(placedPeaks, cx, cy, basePeakSz*1.35));
+      const kind=isFoothill ? pickVariant(SPUR_OUTER_POOL, spurState) : pickVariant(HILL_POOL, hillState);
+      placedHills.push({ x:cx, y:cy });
       S.objects.push(newObj({
-        type:'png:hills', x:cx, y:cy, size:sz,
-        rot:(pr()-0.5)*4, flip:pr()<0.5, band:defaultBandFor('png:hills')
+        type:kind, x:cx, y:cy, size:sz,
+        rot:(pr()-0.5)*5, flip:false, band:defaultBandFor(kind),
+        meta:{ biomeTone:tone, mirror:pr()<0.45 }
+      }));
+    }
+
+    // 1c) Depressions, gorges, plateaus & escarpments (Eldoria/Aldara geological variety!)
+    if(LW.flow && LW.rivers && LW.rivers.length){
+      let gorgesPlaced=0;
+      for(let ri=0; ri<LW.rivers.length && gorgesPlaced<4; ri++){
+        const rv=LW.rivers[ri];
+        for(let i=3; i<rv.length-3 && gorgesPlaced<4; i+=4){
+          const gx=clampG(Math.round(rv[i][0]),1,GW-2), gy=clampG(Math.round(rv[i][1]),1,GH-2);
+          const ci=lwIdx(gx,gy);
+          const flow=LW.flow[ci]||0;
+          const hN=hNormAtGrid(gx,gy);
+          if(flow<18 || hN<0.16) continue;
+          const px=gx/GW*W, py=gy/GH*H;
+          const gr=gradAtPx(px,py);
+          if(gr.mag<0.055) continue;
+          if(nearSettlement(px,py,44*sm*mScale) || nearAny(placedLandforms,px,py,96*sm*mScale)) continue;
+          const p0=rv[Math.max(0,i-2)], p1=rv[Math.min(rv.length-1,i+2)];
+          const ang=Math.atan2((p1[1]-p0[1])/GH*H, (p1[0]-p0[0])/GW*W)*180/Math.PI;
+          const rot=clampG(Math.round(((ang%180)+180)%180 > 90 ? ((ang%180)+180)%180 - 180 : ((ang%180)+180)%180),-38,38);
+          const sz=Math.max(30, Math.round((46 + pr()*12)*sm*mScale));
+          if(!fitsOnLand(px,py,sz*0.62)) continue;
+          placedLandforms.push({x:px,y:py});
+          gorgesPlaced++;
+          S.objects.push(newObj({
+            type:'rl_canyon_gorge', x:px, y:py, size:sz, rot, flip:false,
+            band:defaultBandFor('rl_canyon_gorge'), meta:{ biomeTone:biomeToneForCell(ci), mirror:pr()<0.45 }
+          }));
+        }
+      }
+    }
+    plateauCandidates.sort((a,b)=>b.drop-a.drop);
+    let plateausPlaced=0;
+    for(let i=0; i<plateauCandidates.length && plateausPlaced<5; i++){
+      const c=plateauCandidates[i];
+      const px=c.gx/GW*W, py=c.gy/GH*H;
+      if(nearSettlement(px,py,48*sm*mScale) || nearRoad(px,py,22)) continue;
+      if(nearAny(placedPeaks,px,py,basePeakSz*0.85) || nearAny(placedLandforms,px,py,96*sm*mScale)) continue;
+      const sz=Math.max(30, Math.round((44 + pr()*14)*sm*mScale));
+      if(!fitsOnLand(px,py,sz*0.62)) continue;
+      const ci=cellAtPx(px,py);
+      const isArid=(c.b===7||c.b===8);
+      const kind=(isArid ? pr()<0.65 : pr()<0.42) ? 'rl_plateau_mesa' : 'rl_cliff_escarpment';
+      placedLandforms.push({x:px,y:py});
+      plateausPlaced++;
+      S.objects.push(newObj({
+        type:kind, x:px, y:py, size:sz, rot:(pr()-0.5)*5, flip:false,
+        band:defaultBandFor(kind), meta:{ biomeTone:biomeToneForCell(ci), mirror:pr()<0.45 }
+      }));
+    }
+    basinCandidates.sort((a,b)=>b.conc-a.conc);
+    let basinsPlaced=0;
+    for(let i=0; i<basinCandidates.length && basinsPlaced<3; i++){
+      const c=basinCandidates[i];
+      const px=c.gx/GW*W, py=c.gy/GH*H;
+      if(nearSettlement(px,py,44*sm*mScale) || nearRoad(px,py,22)) continue;
+      if(nearAny(placedPeaks,px,py,basePeakSz*0.88) || nearAny(placedLandforms,px,py,96*sm*mScale)) continue;
+      const sz=Math.max(28, Math.round((42 + pr()*12)*sm*mScale));
+      if(!fitsOnLand(px,py,sz*0.60)) continue;
+      const ci=cellAtPx(px,py);
+      placedLandforms.push({x:px,y:py});
+      basinsPlaced++;
+      S.objects.push(newObj({
+        type:'rl_basin_hollow', x:px, y:py, size:sz, rot:(pr()-0.5)*8, flip:false,
+        band:defaultBandFor('rl_basin_hollow'), meta:{ biomeTone:biomeToneForCell(ci), mirror:pr()<0.45 }
       }));
     }
 
     // 2) Dense moisture- & rain-shadow-guided organic forest canopies
-    const fScale = presetKey === 'continental' ? 0.64 : (presetKey === 'engraved' ? 0.80 : 0.92);
-    const forestGap = Math.max(16, Math.round((presetKey === 'continental' ? 18 : 22) * sm));
-    const maxTrees = presetKey === 'continental' ? 230 : (presetKey === 'illustrated' ? 190 : 165);
+    const fScale = presetKey === 'continental' ? 0.68 : (presetKey === 'engraved' ? 0.84 : 0.96);
+    const forestGap = Math.max(15, Math.round((presetKey === 'continental' ? 17 : 20) * sm));
+    const maxTrees = presetKey === 'continental' ? 270 : (presetKey === 'illustrated' ? 235 : 195);
     const wetCandidates=[];
     for(let gy=3; gy<GH-3; gy+=3){
       for(let gx=3; gx<GW-3; gx+=3){
@@ -3003,7 +3661,7 @@ function lwToEditor(viewOverride){
       }));
     }
   }
-  S.objects.sort((a,b)=>a.y-b.y);
+  S.objects.sort((a,b)=>(a.y+(a.size||0)*0.25)-(b.y+(b.size||0)*0.25));
 
   // Land-safe Chaikin curve smoothing (keeps start/end fixed and prevents roads from cutting into water)
   const isLandPxSim = (px, py) => {
@@ -3072,12 +3730,51 @@ function lwToEditor(viewOverride){
 
   // Automatic ocean sea lanes between coastal ports (strictly water-only!)
   const portList = LW.settlements.filter(s => s.type === 'port');
-  const seaLanePaths = generateSeaLanes(portList, LW.seaDist, LW.height, LW.seaLevel, GW, GH);
+  let seaLanePaths = generateSeaLanes(portList, LW.seaDist, LW.height, LW.seaLevel, GW, GH);
+  if(seaLanePaths.length === 0){
+    // Fall back to coastal settlements near ocean when a map has <2 ports or enclosed bay ports
+    const nearOcean = (s) => {
+      const x0 = Math.max(1, Math.min(GW - 2, Math.round(s.x)));
+      const y0 = Math.max(1, Math.min(GH - 2, Math.round(s.y)));
+      for(let r = 1; r <= 10; r++){
+        for(let dy = -r; dy <= r; dy += r){
+          for(let dx = -r; dx <= r; dx += r){
+            const nx = x0 + dx, ny = y0 + dy;
+            if(nx >= 1 && ny >= 1 && nx < GW - 1 && ny < GH - 1 && LW.height[lwIdx(nx, ny)] <= LW.seaLevel) return true;
+          }
+        }
+      }
+      return false;
+    };
+    const coastalExtra = [];
+    for(const s of LW.settlements){
+      if(s.type === 'port' || !nearOcean(s)) continue;
+      if(portList.concat(coastalExtra).every(o => Math.hypot(o.x - s.x, o.y - s.y) >= 34)){
+        coastalExtra.push(s);
+        if(coastalExtra.length >= 4) break;
+      }
+    }
+    const anchorPool = portList.concat(coastalExtra);
+    if(anchorPool.length >= 2){
+      seaLanePaths = generateSeaLanes(anchorPool, LW.seaDist, LW.height, LW.seaLevel, GW, GH);
+    }
+  }
   if(preset && preset.seaLaneColor){
     seaLanePaths.forEach(sl => { sl.color = preset.seaLaneColor; });
   }
 
   S.paths = roadPaths.concat(riverPaths, seaLanePaths);
+  if(riverPaths.length === 0 && typeof rollRivers === 'function'){
+    const extraRivers = rollRivers(cfg.seed || 42, 4);
+    if(extraRivers && extraRivers.length){
+      extraRivers.forEach(rv => {
+        rv.color = (preset && preset.riverColor) || rv.color;
+        rv.bankColor = (preset && preset.riverBankColor) || null;
+        rv.smooth = true; rv.tapered = true;
+      });
+      S.paths = S.paths.concat(extraRivers);
+    }
+  }
 
   // Coats of arms (skipped in pure monochrome engraved preset for authentic Aram-Qaru ink look)
   if(presetKey !== 'engraved'){
@@ -3104,16 +3801,20 @@ function lwToEditor(viewOverride){
       const compR = scaleCfg.compassR || 0.064;
       S.compass = Object.assign(compassState(), seaSpotForCompass(compR), { r: compR });
     }
-    if(typeof syncCompassUI==='function') syncCompassUI();
+    if(!previewOnly && typeof syncCompassUI==='function') syncCompassUI();
   }
 
   // Cartographic labels including curved mountain, river, forest, and ocean labels
-  S.texts = placeLwEditorLabels(scaleCfg, { preset, ridgeAnchors, forestAnchors });
+  S.texts = placeLwEditorLabels(scaleCfg, { preset, ridgeAnchors, ridgeSpines, forestAnchors });
   S.routes = [];
+  if(previewOnly){
+    paintWater(); paintShelf();
+    return;
+  }
   if(typeof seedLoreFromLivingWorld === 'function') seedLoreFromLivingWorld(LW, GW, GH);
   if(typeof syncFrameUI === 'function') syncFrameUI();
   paintWater(); paintShelf(); render(); pushHistory();
-  toast(t('toast.k.living_world_opened_in_editor_scul'));
+  toast((opts && opts.toastMsg) || t('toast.k.living_world_opened_in_editor_scul'));
 }
 
 function placeLwEditorLabels(scaleCfg, opts){
@@ -3179,10 +3880,10 @@ function placeLwEditorLabels(scaleCfg, opts){
     placed.some(b => Math.abs(b.x - x) < b.hw + hw + 12 && Math.abs(b.y - y) < b.hh + hh + 8);
 
   const hitsCompass = (x, y, hw, hh) => {
-    if(!S.showCompass || isEngraved) return false;
+    if(!S.showCompass) return false;
     const dx = Math.max(0, Math.abs(x - compX) - hw);
     const dy = Math.max(0, Math.abs(y - compY) - hh);
-    return Math.hypot(dx, dy) < compR * 1.48;
+    return Math.hypot(dx, dy) < compR * (isEngraved ? 1.28 : 1.48);
   };
 
   const hitsShip = (x, y, hw, hh) =>
@@ -3387,8 +4088,98 @@ function placeLwEditorLabels(scaleCfg, opts){
     ? ['Mar da Tempestade', 'Oceano do Amanhecer', 'Mar de Âmbar', 'Baía Serena']
     : ['Storm Sea', 'Dawn Ocean', 'Amber Sea', 'Serene Bay'];
 
-  // 3a. Curved mountain range label along highest cluster
-  if(opts.ridgeAnchors && opts.ridgeAnchors.length >= 2){
+  // 3a. Curved mountain range labels following ordered spine polylines (Frostspine/Dawn Range style)
+  if(opts.ridgeSpines && opts.ridgeSpines.length){
+    let rangesLabeled = 0;
+    const usedRangeNames = new Set();
+    const rOffset = Math.floor(rngL() * rangeNames.length);
+    const polyLength = (poly) => {
+      let len = 0;
+      for(let i = 0; i < poly.length - 1; i++) len += Math.hypot(poly[i+1][0] - poly[i][0], poly[i+1][1] - poly[i][1]);
+      return len;
+    };
+    const extendCurveToLen = (poly, targetLen) => {
+      let out = poly.map(p => [p[0], p[1]]);
+      let curLen = polyLength(out);
+      if(curLen >= targetLen || out.length < 2) return out;
+      const pad = (targetLen - curLen) * 0.5;
+      // Start tangent (pointing backwards from p0 -> p1)
+      let sdx = out[0][0] - out[1][0], sdy = out[0][1] - out[1][1];
+      let sl = Math.hypot(sdx, sdy) || 1;
+      sdx /= sl; sdy /= sl;
+      // End tangent (pointing forwards from p_{n-2} -> p_{n-1})
+      const n = out.length;
+      let edx = out[n-1][0] - out[n-2][0], edy = out[n-1][1] - out[n-2][1];
+      let el = Math.hypot(edx, edy) || 1;
+      edx /= el; edy /= el;
+      const clampX = (x) => Math.max(fm.x0 + 26, Math.min(fm.x1 - 26, x));
+      const clampY = (y) => Math.max(fm.y0 + 22, Math.min(fm.y1 - 22, y));
+      const pStart = [clampX(out[0][0] + sdx * pad), clampY(out[0][1] + sdy * pad)];
+      const pEnd = [clampX(out[n-1][0] + edx * pad), clampY(out[n-1][1] + edy * pad)];
+      out.unshift(pStart);
+      out.push(pEnd);
+      // Guarantee left-to-right orientation after extension
+      if(out[0][0] > out[out.length - 1][0]) out.reverse();
+      return out.map(p => [Math.round(p[0]), Math.round(p[1])]);
+    };
+    const urbanObjs = S.objects.filter(o => /castle|city|town|capital/.test(String(o.type || '')));
+    const curveClear = (curve, hh) => {
+      const p0 = curve[0], pM = curve[Math.floor(curve.length / 2)], p1 = curve[curve.length - 1];
+      const checks = [p0, pM, p1];
+      for(let k = 0; k < checks.length; k++){
+        const [cx, cy] = checks[k];
+        if(!inFrame(cx, cy, 18, hh)) return false;
+        if(hitsCompass(cx, cy, 18, hh)) return false;
+        if(overlapsPlaced(cx, cy, 20, hh)) return false;
+      }
+      // Avoid parking curved range letters directly across castle/city roofs
+      let hitsUrban = 0;
+      for(let u = 0; u < urbanObjs.length; u++){
+        const uo = urbanObjs[u];
+        const ur = (uo.size || 44) * 0.50;
+        for(let ci = 0; ci < curve.length; ci++){
+          if(Math.hypot(curve[ci][0] - uo.x, curve[ci][1] - uo.y) < ur + hh){ hitsUrban++; break; }
+        }
+      }
+      return hitsUrban < 2;
+    };
+    for(let si = 0; si < opts.ridgeSpines.length && rangesLabeled < 2; si++){
+      const sp = opts.ridgeSpines[si];
+      if(!sp || sp.length < 3) continue;
+      // Pick up to 9 evenly sampled points along the spine segment for generous length
+      let pts = sp.map(p => [p.x, p.y]);
+      if(pts.length > 9){
+        const start = Math.max(0, Math.floor((pts.length - 9) * 0.5));
+        pts = pts.slice(start, start + 9);
+      }
+      // Ensure left-to-right orientation so curved text is never upside down
+      if(pts[0][0] > pts[pts.length - 1][0]) pts.reverse();
+      // Gently lift label slightly north (-16px) so it arches crisply above the ridge crest
+      let curve = pts.map(([x, y]) => [Math.round(x), Math.round(y - 16)]);
+      let rText = rangeNames[(rOffset + rangesLabeled) % rangeNames.length];
+      if(usedRangeNames.has(rText)){
+        rText = rangeNames.find(n => !usedRangeNames.has(n)) || rText;
+      }
+      const lbl = isEngraved ? rText.toUpperCase() : rText;
+      const track = isEngraved ? 2.4 : 1.8;
+      const { hw, hh } = measureBox(lbl, 16, track, 'Georgia, serif');
+      const totalW = hw * 2;
+      if(polyLength(curve) < totalW * 1.04){
+        curve = extendCurveToLen(curve, totalW * 1.08);
+      }
+      const midPt = curve[Math.floor(curve.length / 2)];
+      if(curveClear(curve, hh)){
+        usedRangeNames.add(rText);
+        placed.push({ x: midPt[0], y: midPt[1], hw: hw * 0.68, hh });
+        texts.push({
+          text: lbl, x: midPt[0], y: midPt[1], size: 16, font: 'Georgia, serif',
+          color: lp.feature, halo: lp.halo, italic: !isEngraved,
+          tracking: track, curve, alpha: 0.90, labelKind: 'feature'
+        });
+        rangesLabeled++;
+      }
+    }
+  } else if(opts.ridgeAnchors && opts.ridgeAnchors.length >= 2){
     const r = opts.ridgeAnchors[0];
     const rText = pick(rangeNames);
     const { hw, hh } = measureBox(rText, 17, 2.5);
@@ -3445,16 +4236,20 @@ function placeLwEditorLabels(scaleCfg, opts){
   // 3d. Open-sea curved ocean names
   if(LW.seaDist){
     let seaPlaced = 0;
+    const usedSeaNames = new Set();
+    const sOffset = Math.floor(rngL() * seaNames.length);
     for(let tries = 0; tries < 220 && seaPlaced < 2; tries++){
       const gx = 16 + Math.floor(rngL() * (GW - 32));
       const gy = 14 + Math.floor(rngL() * (GH - 28));
       const sd = LW.seaDist[lwIdx(gx, gy)];
       if(sd < 12) continue;
       const sx = gx / GW * W, sy = gy / GH * H;
-      const sName = seaNames[(seaPlaced + Math.floor(rngL() * 2)) % seaNames.length];
+      let sName = seaNames[(sOffset + seaPlaced) % seaNames.length];
+      if(usedSeaNames.has(sName)) sName = seaNames.find(n => !usedSeaNames.has(n)) || sName;
       const lbl = isEngraved ? sName.toUpperCase() : sName;
       const { hw, hh } = measureBox(lbl, 19, 3.2);
       if(!inFrame(sx, sy, hw, hh) || overlapsPlaced(sx, sy, hw + 20, hh + 20) || hitsCompass(sx, sy, hw, hh) || hitsShip(sx, sy, hw, hh)) continue;
+      usedSeaNames.add(sName);
       placed.push({ x: sx, y: sy, hw: hw + 10, hh: hh + 10 });
       texts.push({
         text: lbl, x: Math.round(sx), y: Math.round(sy), size: 19, font: 'Cinzel, Georgia, serif',

@@ -23,7 +23,7 @@ await page.goto('http://127.0.0.1:8001/index.html', { waitUntil: 'load', timeout
 await openEditor();
 
 // --- the draft is written and survives a reload ---
-await page.click('#randomBtn');
+await page.click('#genMenuBtn'); await page.click('#randomBtn');
 /* Randomize waits for the stamp art before it paints a world (generator.js), so
    the number of objects is the state to wait on, not a stopwatch: the fixed
    2400 ms used to be more than enough and is now a coin flip on a cold page — a
@@ -91,7 +91,7 @@ check('Restore brings the painted land back', !!landPixels, `${landPixels} paint
 await page.waitForFunction(() => typeof S !== 'undefined' && S.objects.length > 40 && !worldPending(),
   null, { timeout: 30000 }).catch(() => {});
 await page.evaluate(() => autosaveWrite(true));
-await page.click('#randomBtn');
+await page.click('#genMenuBtn'); await page.click('#randomBtn');
 /* Randomize is asynchronous now — the generated world waits for the stamp art
    and lands a moment after the click (generator.js). Reloading 500 ms later
    reloaded a page whose world had not been placed, and the draft it wrote was
@@ -122,7 +122,7 @@ check('Discard clears the draft', rightAfterDiscard === null,
    is about content, not timing: a draft with objects in it is not replaced by a
    map with none. */
 await page.evaluate(() => autosaveWrite(true));      // a real map's draft
-await page.click('#randomBtn');
+await page.click('#genMenuBtn'); await page.click('#randomBtn');
 await page.waitForFunction(() => S.objects.length > 40 && !worldPending(), null, { timeout: 30000 });
 await page.fill('#mapName', 'Full Draft');
 await page.evaluate(() => autosaveWrite(true));

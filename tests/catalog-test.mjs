@@ -48,8 +48,10 @@ const loaded = await page.evaluate(() => Object.keys(window.__rf.spriteImages).l
 check('All 52 PNG stamps load', loaded === 52, String(loaded));
 await openPane(page, 'tool', 'stamp');
 const count = await page.locator('#spriteGrid .stamp-item').count();
-check('World scope grid shows 57 stamps (52 PNG + 5 Regional)', count === 57, String(count));
-check('Counter text present', (await page.locator('#spriteCount').textContent()).includes('57'));
+check('World scope grid shows 82 stamps (52 PNG + 5 Regional + 25 Relief rl_*)', count === 82, String(count));
+check('Counter text present', (await page.locator('#spriteCount').textContent()).includes('82'));
+const rlCount = await page.$$eval('#spriteGrid .stamp-item', els => els.filter(e => /^(?:png:)?rl_/.test(e.dataset.stampId || '')).length);
+check('World scope includes 25 procedural rl_* relief stamps', rlCount === 25, String(rlCount));
 
 // categories in World scope
 const cats = await page.locator('#spriteCat option').allTextContents();
@@ -58,8 +60,8 @@ const nums = cats.map(c => { const m = c.match(/\((\d+)\)$/); return m ? +m[1] :
 const sum = cats.slice(1).reduce((n, c) => { const m = c.match(/\((\d+)\)$/); return n + (m ? +m[1] : 0); }, 0);
 const allNum = nums[0];
 check('World scope category list built', names.length >= 9 && names.includes('Landforms') && names.includes('Settlements') && names.includes('Regional'), names.join(','));
-check('…and each World category sums to 57',
-  sum === allNum && allNum === 57, `categories sum to ${sum}, All says ${allNum}`);
+check('…and each World category sums to 82',
+  sum === allNum && allNum === 82, `categories sum to ${sum}, All says ${allNum}`);
 
 // City scope via #stampScopeSwitch
 await page.click('#stampScopeSwitch [data-scope="city"]');
@@ -77,7 +79,7 @@ check('City scope shows 36 td_* stamps in 6 urban categories',
 await page.click('#stampScopeSwitch [data-scope="all"]');
 await page.waitForTimeout(250);
 const allScopeCount = await page.locator('#spriteGrid .stamp-item').count();
-check('All scope shows all 93 stamps together', allScopeCount === 93, String(allScopeCount));
+check('All scope shows all 118 stamps together', allScopeCount === 118, String(allScopeCount));
 
 // Switch back to World scope for filter & tag checks
 await page.click('#stampScopeSwitch [data-scope="world"]');
@@ -86,7 +88,7 @@ await openPane(page, 'tool', 'stamp');
 await page.selectOption('#spriteCat', 'Settlements');
 await page.waitForTimeout(300);
 const sett = await page.locator('#spriteGrid .stamp-item').count();
-check('Category filter works', sett > 5 && sett < 57, String(sett));
+check('Category filter works', sett > 5 && sett < 82, String(sett));
 
 // search
 await page.selectOption('#spriteCat', 'All');
@@ -111,7 +113,7 @@ const byTag = async (q) => {
 };
 const winter = await byTag('winter');
 check('"winter" finds the cold things', winter.includes('png:snowpeak') && winter.includes('png:glacier'), winter.join(','));
-check('"winter" does not find everything', winter.length < 57, String(winter.length));
+check('"winter" does not find everything', winter.length < 82, String(winter.length));
 const graves = await byTag('grave');
 check('"grave" finds the cemetery', graves.includes('png:cemetery'), graves.join(','));
 const lava = await byTag('lava');

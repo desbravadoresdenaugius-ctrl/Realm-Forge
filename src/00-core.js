@@ -40,6 +40,41 @@ function smoothNoise(x,y){
   return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;
 }
 function fbm(x,y,oct){let s=0,amp=.5,f=1;for(let i=0;i<oct;i++){s+=amp*smoothNoise(x*f,y*f);amp*=.5;f*=2}return s}
+// Sin-free integer-mixed seeded noise helpers: normalized [0,1] centered ~0.5
+// and ridged FBM for continuous tectonic mountain spines.
+function hash2s(x,y,seed){
+  let h=(Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(seed|0,1442695041))|0;
+  h=Math.imul(h^(h>>>15),0x85ebca6b);
+  h=Math.imul(h^(h>>>13),0xc2b2ae35);
+  return ((h^(h>>>16))>>>0)/4294967296;
+}
+function smoothNoiseSeeded(x,y,seed){
+  const xi=Math.floor(x), yi=Math.floor(y), xf=x-xi, yf=y-yi;
+  const u=xf*xf*(3-2*xf), v=yf*yf*(3-2*yf);
+  const a=hash2s(xi,yi,seed), b=hash2s(xi+1,yi,seed), c=hash2s(xi,yi+1,seed), d=hash2s(xi+1,yi+1,seed);
+  return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;
+}
+function fbmNorm(x,y,oct,seed){
+  let s=0, amp=0.5, norm=0, f=1;
+  const sd=seed|0, n=Math.max(1, oct|0);
+  for(let i=0;i<n;i++){
+    s+=amp*smoothNoiseSeeded(x*f, y*f, sd+Math.imul(i+1,1013));
+    norm+=amp; amp*=0.5; f*=2.03;
+  }
+  return s/norm;
+}
+function ridgedFbm(x,y,oct,seed){
+  let s=0, amp=0.5, norm=0, f=1, prev=1;
+  const sd=seed|0, n=Math.max(1, oct|0);
+  for(let i=0;i<n;i++){
+    const v=smoothNoiseSeeded(x*f, y*f, sd+Math.imul(i+1,1597));
+    let r=1-Math.abs(v*2-1); r*=r;
+    s+=r*amp*prev;
+    prev=0.4+0.6*r;
+    norm+=amp; amp*=0.5; f*=2.05;
+  }
+  return Math.min(1, s/norm);
+}
 
 // Three kinds of road, because a map that shows one kind tells you nothing about
 // which way the grain moves. A cart track wanders between farms, a road is the
@@ -101,8 +136,17 @@ function objName(o){
   return autoName(o);
 }
 function autoName(o){
-  const type = String(o.type || 'stamp').replace(/^png:/, '').replace(/-/g, ' ');
-  const label = type.charAt(0).toUpperCase() + type.slice(1);
+  const rawType = String(o.type || 'stamp').replace(/^png:/, '');
+  const meta = (typeof SPRITE_META !== 'undefined' && SPRITE_META[rawType]) ? SPRITE_META[rawType] : null;
+  let label;
+  if(meta && meta.name){
+    label = (typeof getLang === 'function' && getLang() === 'pt' && typeof _uiTextPt === 'function')
+      ? _uiTextPt(meta.name)
+      : meta.name;
+  } else {
+    const type = rawType.replace(/[-_]/g, ' ');
+    label = type.charAt(0).toUpperCase() + type.slice(1);
+  }
   const same = S.objects.filter(x => x.type === o.type).sort((a, b) => (a.id || 0) - (b.id || 0));
   const n = same.indexOf(o) + 1;
   return n > 0 ? label + ' #' + n : label;
@@ -160,7 +204,18 @@ const STAMP_BANDS_BY_TYPE = {
   td_bridge_steel:'stampProps', td_pine_cluster:'stampProps', td_tree_cluster:'stampProps',
   td_market_stall:'stampDetail', td_lumber_stack:'stampDetail', td_cart:'stampDetail',
   td_well:'stampDetail', td_fountain:'stampDetail',
-  td_smoke_wisp:'stampOverlay'
+  td_smoke_wisp:'stampOverlay',
+  // Inkarnate-style relief family (M2A)
+  rl_mountain_spire:'stampProps', rl_mountain_twin:'stampProps', rl_mountain_ridge:'stampProps',
+  rl_mountain_broad:'stampProps', rl_mountain_crag:'stampProps',
+  rl_snowpeak_horn:'stampProps', rl_snowpeak_twin:'stampProps', rl_snowpeak_ridge:'stampProps',
+  rl_snowpeak_broad:'stampProps', rl_snowpeak_arrete:'stampProps',
+  rl_spur_rocky:'stampProps', rl_spur_slope:'stampProps', rl_spur_knoll:'stampProps',
+  rl_spur_saddle:'stampProps', rl_spur_scree:'stampProps',
+  rl_hill_dome:'stampGround', rl_hill_twin:'stampGround', rl_hill_ridge:'stampGround',
+  rl_hill_cluster:'stampGround', rl_hill_wooded:'stampGround',
+  rl_valley_pass:'stampGround', rl_canyon_gorge:'stampGround', rl_plateau_mesa:'stampGround',
+  rl_basin_hollow:'stampGround', rl_cliff_escarpment:'stampGround'
 };
 function defaultBandFor(type){
   const key=String(type||'').replace(/^png:/,'');

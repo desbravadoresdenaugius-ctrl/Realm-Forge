@@ -305,6 +305,13 @@ function rollRivers(seed, want){
 const Roller = {
   last: null, count: 0, holding: false, timer: 0, busy: false,
   cv: null, g: null,
+  _presets: ['illustrated', 'atlas_biomes', 'engraved', 'continental'],
+  _resolvePreset(seed){
+    const sel = document.getElementById('rollPreset');
+    const raw = (sel && sel.value) || 'illustrated';
+    if(raw === 'random') return this._presets[(Math.abs(seed | 0)) % this._presets.length];
+    return this._presets.includes(raw) ? raw : 'illustrated';
+  },
   init(){
     this.cv = document.getElementById('rollCanvas');
     if(!this.cv) return;
@@ -317,18 +324,37 @@ const Roller = {
       e.preventDefault();
       this.holding = true;
       this.roll();
-      this.timer = setTimeout(() => this._holdLoop(), 480);
+      this.timer = setTimeout(() => this._holdLoop(), 560);
     });
     const stop = () => { this.holding = false; clearTimeout(this.timer); clearInterval(this.timer); };
     ['pointerup','pointerleave','pointercancel'].forEach(ev => btn.addEventListener(ev, stop));
     btn.addEventListener('keydown', e => {
       if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); if(!e.repeat) this.roll(); }
     });
-    document.getElementById('rollKeepBtn').addEventListener('click', () => this.keep());
+    const keepBtn = document.getElementById('rollKeepBtn');
+    if(keepBtn) keepBtn.addEventListener('click', () => this.keep());
+    const presetSel = document.getElementById('rollPreset');
+    if(presetSel){
+      presetSel.addEventListener('change', () => {
+        if(!this.last || this.busy || typeof LW === 'undefined' || !LW.complete || LW._lastSeed !== this.last.seed) return;
+        const pKey = this._resolvePreset(this.last.seed);
+        this.last.cfg.atlasPreset = pKey;
+        this.last.cfg.showBorders = pKey === 'atlas_biomes';
+        this.last.cfg.showLegend = pKey === 'engraved';
+        const prevSilent = S.silent;
+        S.silent = true;
+        try {
+          lwToEditor('final', { previewOnly: true, cfg: this.last.cfg, mapName: this.last.name });
+          render(this.g, this.cv.width, this.cv.height);
+        } finally {
+          S.silent = prevSilent;
+        }
+      });
+    }
   },
   _holdLoop(){
     if(!this.holding) return;
-    this.timer = setInterval(() => { if(this.holding && !this.busy) this.roll(); }, 260);
+    this.timer = setInterval(() => { if(this.holding && !this.busy) this.roll(); }, 450);
   },
   paintIdle(){
     const g = this.g, w = this.cv.width, h = this.cv.height;
@@ -339,48 +365,101 @@ const Roller = {
     for(let y = 40; y < h; y += 56){ g.beginPath(); g.moveTo(0,y); g.lineTo(w,y); g.stroke(); }
     g.restore();
   },
-  roll(seed){
+  async roll(seed){
     if(this.busy) return;
     this.busy = true;
-    const s = (typeof seed === 'number' && isFinite(seed)) ? seed : Math.floor(Math.random()*1e9);
+    const btn = document.getElementById('rollBtn');
+    if(btn){ btn.classList.add('is-rolling'); btn.setAttribute('aria-busy', 'true'); }
     const prevStyle = S.style, prevSilent = S.silent;
-    S.style = 'fantasy'; S.silent = true;
-    generateWorld(s, { silent: true });
-    S.paths = rollRivers(s, 7);
-    // a land share worth reporting: sample the height field the coast came from
-    let land = 0, n = 0;
-    for(let y = 0; y < H; y += 20) for(let x = 0; x < W; x += 20){ n++; if(isLand(x, y)) land++; }
-    render(this.g, this.cv.width, this.cv.height);
-    this.last = {
-      seed: s,
-      land: Math.round(land / n * 100),
-      towns: S.objects.length,
-      rivers: S.paths.filter(p => p.kind === 'river').length
-    };
-    S.style = prevStyle; S.silent = prevSilent;
-    this.count++;
-    document.getElementById('rollSeed').textContent = t('roll.seed', { seed: s });
-    document.getElementById('rollCount').textContent =
-      this.count === 1 ? t('roll.first') : t('roll.count', { n: this.count });
-    const facts = document.getElementById('rollFacts');
-    facts.hidden = false;
-    document.getElementById('factSeed').textContent = s;
-    document.getElementById('factLand').textContent = this.last.land + '%';
-    document.getElementById('factRivers').textContent = this.last.rivers;
-    document.getElementById('factTowns').textContent = this.last.towns;
-    document.getElementById('rollKeepBtn').disabled = false;
-    document.getElementById('rollHint').textContent = t('roll.after');
-    this.busy = false;
+    try {
+      let s = (typeof seed === 'number' && isFinite(seed)) ? Math.floor(seed) : (1 + Math.floor(Math.random() * 999999999));
+      if(!(typeof seed === 'number' && isFinite(seed)) && this.last && s === this.last.seed){
+        s = (s % 999999999) + 1;
+      }
+      // Ensure stamp art is loaded after user interaction (keeps Home boot completely free of sprite requests)
+      if(typeof ensureSpritesScheduled === 'function') ensureSpritesScheduled('roller');
+      if(typeof ensureCanvasFonts === 'function') ensureCanvasFonts();
+      if(typeof ensureGeneratorStamps === 'function' && typeof spriteImages !== 'undefined' &&
+         GENERATOR_STAMPS.some(id => !(id in spriteImages))){
+        await ensureGeneratorStamps();
+      }
+      const presetKey = this._resolvePreset(s);
+      const rollCfg = {
+        seed: s,
+        plates: 12,
+        land: 0.42,
+        tect: 0.68,
+        ero: 0.55,
+        clim: 0.65,
+        cult: 5,
+        hist: 120,
+        temper: 'balanced',
+        theme: 'classic',
+        scale: 'continent',
+        targetContinents: 0,
+        atlasPreset: presetKey,
+        showBorders: presetKey === 'atlas_biomes',
+        showLegend: presetKey === 'engraved',
+        manualCults: null,
+        shape: 'normal',
+        reliefDir: 'none',
+        climDir: 'none'
+      };
+      const title = rfTitle(s);
+      S.silent = true;
+      await lwGenerate({ silent: true, cfg: rollCfg });
+      lwToEditor('final', { previewOnly: true, cfg: rollCfg, mapName: title });
+      let landCells = 0;
+      for(let i = 0; i < GN; i++){
+        if(LW.height[i] > LW.seaLevel && !(LW.lake && LW.lake[i])) landCells++;
+      }
+      render(this.g, this.cv.width, this.cv.height);
+      const towns = S.objects.length;
+      const rivers = S.paths.filter(p => p.kind === 'river').length;
+      this.last = {
+        seed: s,
+        cfg: rollCfg,
+        name: title,
+        land: Math.round((landCells / GN) * 100),
+        towns,
+        rivers
+      };
+      this.count++;
+      document.getElementById('rollSeed').textContent = t('roll.seed', { seed: s });
+      document.getElementById('rollCount').textContent =
+        this.count === 1 ? t('roll.first') : t('roll.count', { n: this.count });
+      const facts = document.getElementById('rollFacts');
+      facts.hidden = false;
+      document.getElementById('factSeed').textContent = s;
+      document.getElementById('factLand').textContent = this.last.land + '%';
+      document.getElementById('factRivers').textContent = this.last.rivers;
+      document.getElementById('factTowns').textContent = this.last.towns;
+      document.getElementById('rollKeepBtn').disabled = false;
+      document.getElementById('rollHint').textContent = t('roll.after');
+    } finally {
+      S.style = prevStyle;
+      S.silent = prevSilent;
+      this.busy = false;
+      if(btn){ btn.classList.remove('is-rolling'); btn.removeAttribute('aria-busy'); }
+    }
   },
-  keep(){
-    if(!this.last) return;
-    const s = this.last.seed;
-    openEditor('fantasy', null, { skipInitialRender: true });
-    generateWorld(s);
-    S.paths = rollRivers(s, 7);
-    document.getElementById('mapName').value = rfTitle(s);
-    fitView(); render(); pushHistory();
-    toast(t('toast.k.world_kept_seed', {seed: s}));
+  async keep(){
+    if(!this.last || this.busy) return;
+    this.busy = true;
+    try {
+      const keepCfg = Object.assign({}, this.last.cfg);
+      if(typeof LW === 'undefined' || !LW.complete || LW._lastSeed !== this.last.seed){
+        await lwGenerate({ silent: true, cfg: keepCfg });
+      }
+      lwToEditor('final', {
+        cfg: keepCfg,
+        mapName: this.last.name,
+        toastMsg: t('toast.k.world_kept_seed', { seed: this.last.seed })
+      });
+      if(typeof fitView === 'function') fitView();
+    } finally {
+      this.busy = false;
+    }
   }
 };
 
@@ -727,7 +806,7 @@ const LW = window.LW = {
   temp:new Float32Array(GN), precip:new Float32Array(GN), flow:new Float32Array(GN),
   coastDist:new Float32Array(GN), habit:new Float32Array(GN),
   plate:new Uint8Array(GN), boundary:new Uint8Array(GN), biome:new Uint8Array(GN),
-  stress:new Float32Array(GN), bndDist:new Uint16Array(GN),
+  stress:new Float32Array(GN), ridge:new Float32Array(GN), bndDist:new Uint16Array(GN),
   culture:new Uint8Array(GN), realm:new Uint8Array(GN), lake:new Uint8Array(GN),
   riverCell:new Uint8Array(GN), seaLevel:0.5, plates:[], cultures:[], settlements:[], realms:[], rivers:[], events:[], snapshots:[]
 };
@@ -784,27 +863,34 @@ const LW_TEMPER={
    as `lw.stage.<id>` / `lw.stage.<id>.desc`, because they are read by a person,
    not by the generator — see t() there. */
 const LW_STAGES=[{id:'plates'}, {id:'height'}, {id:'erosion'}, {id:'climate'}, {id:'rivers'}, {id:'biomes'}, {id:'peoples'}, {id:'realms'}, {id:'roads'}, {id:'history'}, {id:'final'}];
-function lwBoxBlur(arr, radius, passes){
+function lwBoxBlur(arr, radius, passes, padVal){
   const tmp=new Float32Array(arr.length);
+  const hasPad = padVal !== undefined;
   for(let p=0;p<passes;p++){
     // horizontal
     for(let y=0;y<GH;y++){
       let sum=0; const row=y*GW;
-      for(let x=-radius;x<=radius;x++) sum+=arr[row+Math.max(0,Math.min(GW-1,x))];
+      for(let x=-radius;x<=radius;x++){
+        sum += hasPad ? ((x>=0&&x<GW) ? arr[row+x] : padVal) : arr[row+Math.max(0,Math.min(GW-1,x))];
+      }
       for(let x=0;x<GW;x++){
         tmp[row+x]=sum/(radius*2+1);
-        sum-=arr[row+Math.max(0,Math.min(GW-1,x-radius))];
-        sum+=arr[row+Math.max(0,Math.min(GW-1,x+radius+1))];
+        const lx=x-radius, rx=x+radius+1;
+        sum -= hasPad ? ((lx>=0&&lx<GW) ? arr[row+lx] : padVal) : arr[row+Math.max(0,Math.min(GW-1,lx))];
+        sum += hasPad ? ((rx>=0&&rx<GW) ? arr[row+rx] : padVal) : arr[row+Math.max(0,Math.min(GW-1,rx))];
       }
     }
     // vertical
     for(let x=0;x<GW;x++){
       let sum=0;
-      for(let y=-radius;y<=radius;y++) sum+=tmp[Math.max(0,Math.min(GH-1,y))*GW+x];
+      for(let y=-radius;y<=radius;y++){
+        sum += hasPad ? ((y>=0&&y<GH) ? tmp[y*GW+x] : padVal) : tmp[Math.max(0,Math.min(GH-1,y))*GW+x];
+      }
       for(let y=0;y<GH;y++){
         arr[y*GW+x]=sum/(radius*2+1);
-        sum-=tmp[Math.max(0,Math.min(GH-1,y-radius))*GW+x];
-        sum+=tmp[Math.max(0,Math.min(GH-1,y+radius+1))*GW+x];
+        const ty=y-radius, by=y+radius+1;
+        sum -= hasPad ? ((ty>=0&&ty<GH) ? tmp[ty*GW+x] : padVal) : tmp[Math.max(0,Math.min(GH-1,ty))*GW+x];
+        sum += hasPad ? ((by>=0&&by<GH) ? tmp[by*GW+x] : padVal) : tmp[Math.max(0,Math.min(GH-1,by))*GW+x];
       }
     }
   }

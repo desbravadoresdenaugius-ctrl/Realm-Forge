@@ -43,7 +43,7 @@ await page.goto('http://127.0.0.1:8001/index.html', { waitUntil: 'load', timeout
 await page.waitForTimeout(1200);
 await page.click('text=Create a world map');
 await page.waitForTimeout(1200);
-await page.click('#randomBtn');
+await page.click('#genMenuBtn'); await page.click('#randomBtn');
 await page.waitForTimeout(1500);
 
 /* -------------------------------------------------------- the type scale ---- */

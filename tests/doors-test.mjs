@@ -158,7 +158,7 @@ const seaMean = () => page.evaluate(() => {
 await page.evaluate(() => openEditor('dark'));
 await page.waitForTimeout(400);
 const darkBefore = await seaMean();
-await page.click('#randomBtn');
+await page.click('#genMenuBtn'); await page.click('#randomBtn');
 await page.waitForTimeout(2600);
 const darkAfter = await page.evaluate(() => ({ style: S.style }));
 const darkAfterSea = await seaMean();
@@ -227,7 +227,7 @@ console.log('\n— History, deletion and the grid, from the outside —');
 await goHome();
 await page.evaluate(() => openEditor('fantasy'));
 await page.waitForTimeout(600);
-await page.click('#randomBtn');
+await page.click('#genMenuBtn'); await page.click('#randomBtn');
 await page.waitForTimeout(2200);
 
 // the history is on screen without having to pick Stamp first

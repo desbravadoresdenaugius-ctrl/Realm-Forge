@@ -261,7 +261,7 @@ check('recents and the chosen band are part of the save snapshot',
 // passed through the path that records the strip.
 console.log('\n— Randomize fills the history —');
 await page.evaluate(() => { S.recentStamps = []; buildRecentStamps(); });
-await page.click('#randomBtn');
+await page.click('#genMenuBtn'); await page.click('#randomBtn');
 await page.waitForTimeout(3000);
 const afterRandom = await page.evaluate(() => {
   // one entry per id AND band, most recently placed first — the same rule the

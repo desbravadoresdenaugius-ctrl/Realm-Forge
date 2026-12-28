@@ -44,7 +44,7 @@ await page.waitForTimeout(400);
 await page.click('text=Create a world map');
 await page.evaluate(async () => { if (typeof ensureCanvasFonts === 'function') await ensureCanvasFonts(); });
 await page.waitForTimeout(1200);
-await page.click('#randomBtn'); await page.waitForTimeout(800);
+await page.click('#genMenuBtn'); await page.click('#randomBtn'); await page.waitForTimeout(800);
 
 const loaded = await page.evaluate(() => [...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family));
 check('4 fantasy fonts load', ['Cinzel','IMFellEnglish','UncialAntiqua','PirataOne'].every(f=>loaded.includes(f)), loaded.join(','));
@@ -82,10 +82,10 @@ const sample = await page.evaluate(() => {
 check('Canvas paints pixels', sample[3] === 255, JSON.stringify(sample));
 
 // filter persists save/load
-await page.click('#saveBtn'); await page.waitForTimeout(200);
+await page.click('#fileMenuBtn'); await page.click('#saveBtn'); await page.waitForTimeout(200);
 await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(1200);
 await page.click('text=Create a world map'); await page.waitForTimeout(1500);
-await page.click('#loadBtn'); await page.waitForTimeout(1000);
+await page.click('#fileMenuBtn'); await page.click('#loadBtn'); await page.waitForTimeout(1000);
 check('Filter persists through save', await page.evaluate(() => window.__rf.S.layers.find(l=>l.id==='water').filter) === 'sepia');
 
 // export with filter active (no crash)

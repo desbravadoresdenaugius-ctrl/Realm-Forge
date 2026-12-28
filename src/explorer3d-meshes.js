@@ -996,6 +996,175 @@
           addFrustum(opaque, xf, 0, 0, -0.012, pH, pR, pR * 0.08, 7, col, tint(col, 1.18), rng() * 0.5, 1.0, false);
         }
       }
+      else if(type.startsWith('rl_')){
+        const rxf = makeXform(wx, wz, baseY, o.rot || 0, !!(o.flip || meta.mirror));
+        const activePreset = (typeof S !== 'undefined' && S && S.atlasPreset) || '';
+        const activeStyle = (typeof S !== 'undefined' && S && S.style) || 'fantasy';
+        const bTone = meta.biomeTone || (activeStyle === 'desert' ? 'arid' : (activeStyle === 'arctic' ? 'arctic' : (activeStyle === 'dark' ? 'volcanic' : 'temperate')));
+        let rRock = activePreset === 'engraved' ? [0.64, 0.58, 0.49]
+          : (activePreset === 'atlas_biomes' ? [0.50, 0.52, 0.50]
+          : (activePreset === 'continental' ? [0.52, 0.50, 0.47]
+          : [0.58, 0.47, 0.31]));
+        let rHill = activePreset === 'engraved' ? [0.68, 0.62, 0.52]
+          : (activePreset === 'continental' ? [0.46, 0.48, 0.34]
+          : [0.50, 0.53, 0.30]);
+        let rSnow = activePreset === 'engraved' ? [0.88, 0.85, 0.78] : [0.91, 0.94, 0.96];
+        if(bTone === 'arid'){
+          rRock = mixCol(rRock, [0.66, 0.44, 0.27], 0.68);
+          rHill = mixCol(rHill, [0.68, 0.52, 0.30], 0.68);
+        } else if(bTone === 'arctic'){
+          rRock = mixCol(rRock, [0.52, 0.59, 0.66], 0.66);
+          rHill = mixCol(rHill, [0.68, 0.75, 0.81], 0.62);
+          rSnow = [0.93, 0.96, 0.99];
+        } else if(bTone === 'volcanic'){
+          rRock = mixCol(rRock, [0.30, 0.26, 0.26], 0.72);
+          rHill = mixCol(rHill, [0.34, 0.30, 0.27], 0.68);
+        }
+        const addPeak = (ox, oz, h, r, segs, snowFrac, phase, rxScale, rzScale) => {
+          const baseCol = tint(rRock, 0.92 + rng() * 0.16);
+          if(rxScale || rzScale){
+            const sx = rxScale || 1, sz2 = rzScale || 1;
+            const bot = [], mid = [];
+            const apex = rxf.pt(ox, h, oz);
+            const yMid = h * (snowFrac ? (1 - snowFrac) : 0.45);
+            for(let si = 0; si < segs; si++){
+              const a = phase + (si / segs) * Math.PI * 2;
+              const ca = Math.cos(a), sa = Math.sin(a);
+              const wob = 0.88 + rng() * 0.24;
+              bot.push(rxf.pt(ox + ca * r * sx * wob, -0.012, oz + sa * r * sz2 * wob));
+              mid.push(rxf.pt(ox + ca * r * sx * (snowFrac ? 0.48 : 0.52) * wob, yMid, oz + sa * r * sz2 * (snowFrac ? 0.48 : 0.52) * wob));
+            }
+            for(let si = 0; si < segs; si++){
+              const sj = (si + 1) % segs;
+              const am = phase + ((si + 0.5) / segs) * Math.PI * 2;
+              const hDir = rxf.dir(Math.cos(am), 0.42, Math.sin(am));
+              const hLen = Math.hypot(hDir[0], hDir[2]) || 1;
+              // NW -> SE directional lighting computed in transformed world space (mirror/rotation safe)
+              const nwDot = Math.max(-1, Math.min(1, ((hDir[0] / hLen) * -0.7071 + (hDir[2] / hLen) * -0.7071)));
+              const light = 0.82 + 0.26 * (nwDot * 0.5 + 0.5);
+              opaque.addQuad(bot[si], bot[sj], mid[sj], mid[si], tint(baseCol, light), 1.0, rxf.baseY, hDir);
+              const topCol = snowFrac ? tint(rSnow, 0.90 + 0.14 * (nwDot * 0.5 + 0.5)) : tint(baseCol, light * 1.06);
+              opaque.addTri(mid[si], mid[sj], apex, topCol, 1.0, rxf.baseY, hDir);
+            }
+          } else if(snowFrac){
+            addFrustum(opaque, rxf, ox, oz, -0.012, h * (1 - snowFrac * 0.9), r, r * 0.46, segs, baseCol, null, phase, 1.0, false);
+            addFrustum(opaque, rxf, ox, oz, h * (1 - snowFrac), h, r * 0.49, 0, segs, rSnow, null, phase, 1.0, false);
+          } else {
+            addFrustum(opaque, rxf, ox, oz, -0.012, h, r, r * 0.05, segs, baseCol, tint(baseCol, 1.15), phase, 1.0, false);
+          }
+        };
+
+        if(type === 'rl_mountain_spire'){
+          addPeak(-sz * 0.04, 0, sz * 0.96, sz * 0.38, 6, 0, 0.2, 1.05, 0.90);
+          addPeak(sz * 0.24, sz * 0.06, sz * 0.50, sz * 0.22, 5, 0, 0.8, 1.0, 0.9);
+        } else if(type === 'rl_mountain_twin'){
+          addPeak(-sz * 0.16, -sz * 0.03, sz * 0.86, sz * 0.38, 6, 0, 0.1, 1.0, 0.95);
+          addPeak(sz * 0.19, sz * 0.05, sz * 0.66, sz * 0.31, 6, 0, 0.6, 1.0, 0.92);
+        } else if(type === 'rl_mountain_ridge'){
+          addPeak(-sz * 0.29, sz * 0.03, sz * 0.62, sz * 0.26, 6, 0, 0.2, 1.15, 0.78);
+          addPeak(0, -sz * 0.02, sz * 0.84, sz * 0.34, 7, 0, 0.4, 1.25, 0.80);
+          addPeak(sz * 0.30, sz * 0.02, sz * 0.56, sz * 0.24, 6, 0, 0.9, 1.15, 0.78);
+        } else if(type === 'rl_mountain_broad'){
+          addPeak(0, 0, sz * 0.78, sz * 0.54, 8, 0, 0.3, 1.18, 0.92);
+        } else if(type === 'rl_mountain_crag'){
+          addPeak(sz * 0.10, -sz * 0.02, sz * 0.88, sz * 0.36, 5, 0, 0.4, 1.15, 0.82);
+          addPeak(-sz * 0.26, sz * 0.06, sz * 0.52, sz * 0.24, 5, 0, 1.0, 0.95, 0.88);
+        } else if(type === 'rl_snowpeak_horn'){
+          addPeak(-sz * 0.02, 0, sz * 1.06, sz * 0.42, 6, 0.58, 0.15, 1.0, 0.92);
+          addPeak(sz * 0.26, sz * 0.06, sz * 0.48, sz * 0.22, 5, 0, 0.7, 1.0, 0.9);
+        } else if(type === 'rl_snowpeak_twin'){
+          addPeak(-sz * 0.17, -sz * 0.02, sz * 0.96, sz * 0.38, 6, 0.56, 0.2, 1.0, 0.92);
+          addPeak(sz * 0.19, sz * 0.04, sz * 0.76, sz * 0.33, 6, 0.52, 0.7, 1.0, 0.92);
+        } else if(type === 'rl_snowpeak_ridge'){
+          addPeak(-sz * 0.28, sz * 0.02, sz * 0.68, sz * 0.27, 6, 0.50, 0.1, 1.15, 0.78);
+          addPeak(0, -sz * 0.02, sz * 0.92, sz * 0.35, 7, 0.58, 0.4, 1.25, 0.80);
+          addPeak(sz * 0.29, sz * 0.03, sz * 0.62, sz * 0.25, 6, 0.48, 0.8, 1.15, 0.78);
+        } else if(type === 'rl_snowpeak_broad'){
+          addPeak(0, 0, sz * 0.88, sz * 0.56, 8, 0.62, 0.25, 1.18, 0.92);
+        } else if(type === 'rl_snowpeak_arrete'){
+          addPeak(sz * 0.12, -sz * 0.03, sz * 0.98, sz * 0.38, 5, 0.60, 0.35, 1.28, 0.72);
+          addPeak(-sz * 0.22, sz * 0.04, sz * 0.66, sz * 0.26, 5, 0.52, 0.85, 1.10, 0.76);
+        } else if(type === 'rl_hill_dome'){
+          addBlob(opaque, rxf, 0, sz * 0.04, 0, sz * 0.46, sz * 0.24, sz * 0.36, 7, rHill, 1.0, rng);
+        } else if(type === 'rl_hill_twin'){
+          addBlob(opaque, rxf, -sz * 0.14, sz * 0.03, sz * 0.06, sz * 0.34, sz * 0.20, sz * 0.28, 6, rHill, 1.0, rng);
+          addBlob(opaque, rxf, sz * 0.16, sz * 0.04, -sz * 0.05, sz * 0.32, sz * 0.22, sz * 0.26, 6, tint(rHill, 0.94), 1.0, rng);
+        } else if(type === 'rl_hill_ridge'){
+          addBlob(opaque, rxf, 0, sz * 0.03, 0, sz * 0.58, sz * 0.21, sz * 0.22, 8, rHill, 1.0, rng);
+          addBlob(opaque, rxf, -sz * 0.28, sz * 0.02, sz * 0.04, sz * 0.28, sz * 0.15, sz * 0.18, 6, tint(rHill, 0.95), 1.0, rng);
+          addBlob(opaque, rxf, sz * 0.28, sz * 0.02, -sz * 0.04, sz * 0.26, sz * 0.14, sz * 0.17, 6, tint(rHill, 0.92), 1.0, rng);
+        } else if(type === 'rl_hill_cluster'){
+          addBlob(opaque, rxf, -sz * 0.18, sz * 0.03, -sz * 0.08, sz * 0.26, sz * 0.17, sz * 0.22, 6, rHill, 1.0, rng);
+          addBlob(opaque, rxf, sz * 0.18, sz * 0.03, -sz * 0.06, sz * 0.25, sz * 0.18, sz * 0.22, 6, tint(rHill, 0.93), 1.0, rng);
+          addBlob(opaque, rxf, -sz * 0.06, sz * 0.03, sz * 0.12, sz * 0.30, sz * 0.18, sz * 0.24, 6, tint(rHill, 1.03), 1.0, rng);
+          addBlob(opaque, rxf, sz * 0.22, sz * 0.02, sz * 0.12, sz * 0.22, sz * 0.13, sz * 0.18, 5, tint(rHill, 0.90), 1.0, rng);
+        } else if(type === 'rl_hill_wooded'){
+          addBlob(opaque, rxf, -sz * 0.12, sz * 0.03, sz * 0.04, sz * 0.36, sz * 0.21, sz * 0.28, 7, rHill, 1.0, rng);
+          addBlob(opaque, rxf, sz * 0.14, sz * 0.04, -sz * 0.06, sz * 0.32, sz * 0.22, sz * 0.26, 6, tint(rHill, 0.95), 1.0, rng);
+          for(let ti = 0; ti < 6; ti++){
+            const ta = (ti / 6) * Math.PI * 2 + rng() * 0.5;
+            const tr = sz * (0.14 + rng() * 0.22);
+            const tx = Math.cos(ta) * tr, tz = Math.sin(ta) * tr * 0.72;
+            const ty = sz * 0.14 + (1 - tr / (sz * 0.42)) * sz * 0.08;
+            addBlob(opaque, rxf, tx, ty, tz, sz * 0.055, sz * 0.048, sz * 0.055, 4, tint(defLeaf, 0.88 + rng() * 0.24), 1.0, rng);
+          }
+        } else if(type === 'rl_spur_rocky'){
+          addPeak(-sz * 0.06, 0, sz * 0.48, sz * 0.36, 5, 0, 0.3, 1.25, 0.85);
+        } else if(type === 'rl_spur_slope'){
+          addPeak(-sz * 0.14, -sz * 0.04, sz * 0.42, sz * 0.44, 5, 0, 0.2, 1.45, 0.78);
+        } else if(type === 'rl_spur_knoll'){
+          addBlob(opaque, rxf, 0, sz * 0.02, 0, sz * 0.36, sz * 0.16, sz * 0.30, 6, rHill, 1.0, rng);
+          addPeak(0, -sz * 0.02, sz * 0.36, sz * 0.22, 5, 0, 0.5, 1.0, 0.9);
+        } else if(type === 'rl_spur_saddle'){
+          addPeak(-sz * 0.26, 0, sz * 0.42, sz * 0.24, 5, 0, 0.2, 1.0, 0.85);
+          addPeak(sz * 0.26, 0, sz * 0.44, sz * 0.24, 5, 0, 0.6, 1.0, 0.85);
+          addBlob(opaque, rxf, 0, sz * 0.01, 0, sz * 0.28, sz * 0.12, sz * 0.20, 6, tint(rRock, 0.94), 1.0, rng);
+        } else if(type === 'rl_spur_scree'){
+          addFrustum(opaque, rxf, 0, 0.04 * sz, -0.008, sz * 0.16, sz * 0.46, sz * 0.22, 7, mixCol(rRock, rHill, 0.35), tint(rRock, 1.05), 0.1, 1.0, false);
+          addPeak(-sz * 0.08, -sz * 0.14, sz * 0.30, sz * 0.16, 5, 0, 0.4, 1.0, 0.8);
+          addPeak(sz * 0.10, -sz * 0.12, sz * 0.26, sz * 0.14, 5, 0, 0.9, 1.0, 0.8);
+        } else if(type === 'rl_valley_pass'){
+          // Twin flanking rocky cheeks with an open central floor for roads
+          addPeak(-sz * 0.32, 0, sz * 0.60, sz * 0.25, 6, 0, 0.2, 0.95, 1.15);
+          addPeak(sz * 0.32, 0, sz * 0.58, sz * 0.25, 6, 0, 0.7, 0.95, 1.15);
+          addBox(opaque, rxf, -sz * 0.16, -0.006, -sz * 0.26, sz * 0.16, 0.003, sz * 0.26, mixCol(rHill, rRock, 0.55), tint(rHill, 1.05), 1.0, true);
+        } else if(type === 'rl_canyon_gorge'){
+          // Carved tiered gorge walls flanking a recessed chasm floor
+          addBox(opaque, rxf, -sz * 0.48, -0.008, -sz * 0.32, sz * 0.48, sz * 0.16, -sz * 0.14, tint(rRock, 0.84), rHill, 1.0, true);
+          addBox(opaque, rxf, -sz * 0.48, -0.008, -sz * 0.14, sz * 0.48, sz * 0.08, -sz * 0.07, tint(rRock, 0.70), tint(rRock, 0.86), 1.0, true);
+          addBox(opaque, rxf, -sz * 0.48, -0.008, sz * 0.14, sz * 0.48, sz * 0.15, sz * 0.32, tint(rRock, 1.04), rHill, 1.0, true);
+          addBox(opaque, rxf, -sz * 0.48, -0.008, sz * 0.07, sz * 0.48, sz * 0.08, sz * 0.14, tint(rRock, 0.96), tint(rRock, 1.05), 1.0, true);
+          addBox(opaque, rxf, -sz * 0.48, -0.008, -sz * 0.07, sz * 0.48, 0.001, sz * 0.07, tint(rRock, 0.42), tint(rRock, 0.45), 1.0, true);
+        } else if(type === 'rl_plateau_mesa'){
+          // Flat-topped stepped tableland
+          addFrustum(opaque, rxf, 0, 0, -0.010, sz * 0.14, sz * 0.50, sz * 0.42, 7, tint(rRock, 0.88), rRock, 0.2, 1.0, false);
+          addFrustum(opaque, rxf, 0, 0, sz * 0.13, sz * 0.28, sz * 0.41, sz * 0.36, 7, rRock, rHill, 0.2, 1.0, false);
+        } else if(type === 'rl_basin_hollow'){
+          // Rimmed recessed bowl constructed from 10 angled rim segments
+          const segs = 10;
+          const rOut = sz * 0.44, rIn = sz * 0.28;
+          for(let si = 0; si < segs; si++){
+            const a0 = (si / segs) * Math.PI * 2;
+            const a1 = ((si + 1) / segs) * Math.PI * 2;
+            const o0 = rxf.pt(Math.cos(a0) * rOut, -0.004, Math.sin(a0) * rOut * 0.72);
+            const o1 = rxf.pt(Math.cos(a1) * rOut, -0.004, Math.sin(a1) * rOut * 0.72);
+            const rTop0 = rxf.pt(Math.cos(a0) * (rOut * 0.84), sz * 0.075, Math.sin(a0) * (rOut * 0.84) * 0.72);
+            const rTop1 = rxf.pt(Math.cos(a1) * (rOut * 0.84), sz * 0.075, Math.sin(a1) * (rOut * 0.84) * 0.72);
+            const in0 = rxf.pt(Math.cos(a0) * rIn, 0.001, Math.sin(a0) * rIn * 0.72);
+            const in1 = rxf.pt(Math.cos(a1) * rIn, 0.001, Math.sin(a1) * rIn * 0.72);
+            const am = (a0 + a1) * 0.5;
+            const inLight = 0.74 + 0.34 * (Math.cos(am - 0.78) * 0.5 + 0.5);
+            opaque.addQuad(o0, o1, rTop1, rTop0, tint(rRock, 0.94), 1.0, rxf.baseY, rxf.dir(Math.cos(am), 0.5, Math.sin(am)));
+            opaque.addQuad(rTop0, rTop1, in1, in0, tint(rRock, inLight), 1.0, rxf.baseY, rxf.dir(-Math.cos(am), 0.5, -Math.sin(am)));
+          }
+          addFrustum(opaque, rxf, 0, 0, -0.004, 0.002, rIn * 0.98, rIn * 0.92, segs, mixCol(rRock, rHill, 0.4), tint(rRock, 0.78), 0, 1.0, false);
+        } else if(type === 'rl_cliff_escarpment'){
+          // Sweeping stepped bluff ledge drop-off
+          addBox(opaque, rxf, -sz * 0.48, -0.010, -sz * 0.30, sz * 0.48, sz * 0.24, -sz * 0.04, tint(rRock, 0.94), rHill, 1.0, true);
+          addBox(opaque, rxf, -sz * 0.46, -0.010, -sz * 0.04, sz * 0.46, sz * 0.13, sz * 0.10, tint(rRock, 0.84), tint(rRock, 0.96), 1.0, true);
+          addBox(opaque, rxf, -sz * 0.44, -0.010, sz * 0.10, sz * 0.44, sz * 0.05, sz * 0.22, tint(rRock, 0.76), tint(rRock, 0.88), 1.0, true);
+        }
+      }
 
       // ── Classic World Settlements & Regional Mini-Clusters ──
       else if(type === 'city' || type === 'town' || type === 'village' || type === 'hamlet' || type === 'regional_village'){

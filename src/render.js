@@ -657,12 +657,24 @@ function drawLayerKind(g, kind, layerId){
       g.restore();
     });
     const _samplePolyline = (pts, dist) => {
+      if(!pts || pts.length < 2){
+        const p0 = (pts && pts[0]) || [0, 0];
+        return { x: p0[0], y: p0[1], ang: 0 };
+      }
+      if(dist < 0){
+        const ax = pts[0][0], ay = pts[0][1], bx = pts[1][0], by = pts[1][1];
+        const seg = Math.hypot(bx - ax, by - ay);
+        const ang = Math.atan2(by - ay, bx - ax);
+        const k = seg > 1e-4 ? dist / seg : 0;
+        return { x: ax + (bx - ax) * k, y: ay + (by - ay) * k, ang };
+      }
       let acc = 0;
       for(let i = 0; i < pts.length - 1; i++){
         const ax = pts[i][0], ay = pts[i][1], bx = pts[i + 1][0], by = pts[i + 1][1];
         const seg = Math.hypot(bx - ax, by - ay);
-        if(acc + seg >= dist || i === pts.length - 2){
-          const k = seg > 1e-4 ? Math.max(0, Math.min(1, (dist - acc) / seg)) : 0;
+        const isLast = (i === pts.length - 2);
+        if(acc + seg >= dist || isLast){
+          const k = seg > 1e-4 ? (isLast ? Math.max(0, (dist - acc) / seg) : Math.max(0, Math.min(1, (dist - acc) / seg))) : 0;
           return { x: ax + (bx - ax) * k, y: ay + (by - ay) * k, ang: Math.atan2(by - ay, bx - ax) };
         }
         acc += seg;
@@ -685,7 +697,8 @@ function drawLayerKind(g, kind, layerId){
         if(poly[0][0] > poly[poly.length - 1][0]) poly = poly.slice().reverse();
         let polyLen = 0;
         for(let i = 0; i < poly.length - 1; i++) polyLen += Math.hypot(poly[i+1][0]-poly[i][0], poly[i+1][1]-poly[i][1]);
-        let cursor = Math.max(0, (polyLen - totalW) * 0.5);
+        // Extend symmetrically along start/end tangents when text exceeds spine length
+        let cursor = (polyLen - totalW) * 0.5;
         for(let pass = 0; pass < 2; pass++){
           let s = cursor;
           for(let ci = 0; ci < chars.length; ci++){

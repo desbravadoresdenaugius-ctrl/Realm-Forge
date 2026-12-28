@@ -44,7 +44,7 @@ await page.waitForTimeout(1200);
 await settlePlates();
 await page.click('text=Create a world map');
 await page.waitForTimeout(1200);
-await page.click('#randomBtn');
+await page.click('#genMenuBtn'); await page.click('#randomBtn');
 await page.waitForTimeout(800);
 
 /* 1. Scale bar (P3) */

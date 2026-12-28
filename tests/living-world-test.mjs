@@ -35,8 +35,8 @@ await page.waitForTimeout(1500);
 await page.getByRole('button',{name:/^living world$/i}).first().click();
 await page.waitForTimeout(600);
 check('Living World view opens', await page.locator('#livingWorld').isVisible());
-// 11 now: the roads stage was inserted between realms and history
-check('Stage list has 11 stages', (await page.locator('.stage-row').count()) === 11, `got ${await page.locator('.stage-row').count()}`);
+// Phase 3 replaced the 11-step #lwStages list with 7 curated view tabs in #lwTabs
+check('Curated view tabs has 7 tabs', (await page.locator('#lwTabs .lw-tab').count()) === 7, `got ${await page.locator('#lwTabs .lw-tab').count()}`);
 await page.screenshot({ path: OUT + '10-lw-setup.png' });
 
 // Generate
@@ -91,15 +91,16 @@ check('Small holdings outnumber cities',
   (stampUse.hamlet || 0) + (stampUse.village || 0) >= (stampUse.city || 0),
   `village+hamlet=${(stampUse.hamlet||0)+(stampUse.village||0)} city=${stampUse.city||0}`);
 
-check('All stages done', (await page.locator('.stage-row.done').count()) === 11, `done=${await page.locator('.stage-row.done').count()}`);
+check('All stages complete (LW.complete === true)', await page.evaluate(() => LW.complete === true));
 await page.screenshot({ path: OUT + '11-lw-final.png' });
 
-// Debug views: click through stages
-for (const stage of ['plates','height','erosion','climate','rivers','biomes','peoples','realms','history']) {
-  await page.locator(`.stage-row[data-stage="${stage}"]`).click();
-  await page.waitForTimeout(250);
+// Debug views: click through curated tabs
+const tabCount = await page.locator('#lwTabs .lw-tab').count();
+for (let ti = 0; ti < tabCount; ti++) {
+  await page.locator('#lwTabs .lw-tab').nth(ti).click();
+  await page.waitForTimeout(200);
 }
-check('Debug views switch without error', true);
+check('Curated views switch without error', tabCount === 7);
 await page.screenshot({ path: OUT + '12-lw-history.png' });
 
 // Timeline scrub
@@ -149,6 +150,56 @@ const margin = await page.evaluate(() => {
 });
 check('the Living World keeps the sea at the margin',
   margin.total > 0 && margin.share <= 1, JSON.stringify(margin));
+
+// Multi-seed organic coastline gate: zero border land, <1% near-edge band, no straight clipped runs >=16 cells
+const multiSeedCoast = await page.evaluate(async () => {
+  const seeds = [424242, 777, 42, 1234, 8811, 9999];
+  const out = [];
+  for (const seed of seeds) {
+    const seedEl = document.getElementById('lwSeed');
+    if (seedEl) seedEl.value = String(seed);
+    const tcEl = document.getElementById('lwTargetCont');
+    if (tcEl) tcEl.value = '0';
+    const scEl = document.getElementById('lwScale');
+    if (scEl) scEl.value = 'continent';
+    await lwGenerate();
+    let total = 0, border3 = 0, band10 = 0;
+    const isLandCell = (x, y) => {
+      if (x < 0 || y < 0 || x >= GW || y >= GH) return false;
+      const i = y * GW + x;
+      return LW.height[i] > LW.seaLevel && !(LW.lake && LW.lake[i]);
+    };
+    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+      if (!isLandCell(x, y)) continue;
+      total++;
+      if (x < 3 || y < 3 || x >= GW - 3 || y >= GH - 3) border3++;
+      if (x < 10 || y < 10 || x >= GW - 10 || y >= GH - 10) band10++;
+    }
+    const maxRun = (outerLen, innerLen, fn) => {
+      let best = 0;
+      for (let a = 0; a < outerLen; a++) {
+        let cur = 0;
+        for (let b = 0; b < innerLen; b++) {
+          if (fn(a, b)) { cur++; if (cur > best) best = cur; }
+          else cur = 0;
+        }
+      }
+      return best;
+    };
+    const flatT = maxRun(14, GW, (y, x) => isLandCell(x, y) && !isLandCell(x, y - 1));
+    const flatB = maxRun(14, GW, (y, x) => isLandCell(x, GH - 1 - y) && !isLandCell(x, GH - y));
+    const flatL = maxRun(14, GH, (x, y) => isLandCell(x, y) && !isLandCell(x - 1, y));
+    const flatR = maxRun(14, GH, (x, y) => isLandCell(GW - 1 - x, y) && !isLandCell(GW - x, y));
+    const maxFlat = Math.max(flatT, flatB, flatL, flatR);
+    out.push({ seed, total, border3, band10Pct: +(band10 / Math.max(1, total) * 100).toFixed(2), maxFlat, flat: [flatT, flatB, flatL, flatR] });
+  }
+  return out;
+});
+for (const s of multiSeedCoast) {
+  check(`Coastline seed ${s.seed}: border3===0, band10<1%, maxFlat<16`,
+    s.border3 === 0 && s.band10Pct < 1 && s.maxFlat < 16,
+    JSON.stringify(s));
+}
 await page.screenshot({ path: OUT + '13-lw-in-editor.png' });
 
 check('No page errors', errors.length===0, errors.slice(0,3).join(' | ')||'clean');
