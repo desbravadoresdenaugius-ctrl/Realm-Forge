@@ -23,9 +23,7 @@ const results = [];
 const check = (name, ok, detail = '') => {
 // The plates bake in a worker; a test that then measures the map has to wait for
 // the last one to land, or it races the cancel path in abandonPlates().
-const settlePlates = () => page.waitForFunction(
-  () => document.querySelectorAll('#styleCards .card canvas').length === 6,
-  null, { timeout: 30000 }).catch(() => {});
+const settlePlates = () => page.waitForSelector('#cityShowcase', { timeout: 15000 }).catch(() => {});
   results.push({ name, ok });
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ' — ' + detail : ''}`);
 };

@@ -117,7 +117,11 @@ function renderOverlay(){
       const pt = S._hoverPt;
       og.save();
       og.globalAlpha = 0.54;
-      drawStamp(og, sid, pt.x, pt.y, sz, 0, false);
+      const rawSid = (typeof sid === 'string' && sid.startsWith('png:')) ? sid.slice(4) : sid;
+      const pvMeta = (typeof rawSid === 'string' && rawSid.startsWith('td_'))
+        ? { era: (S.cityMeta && S.cityMeta.era) || 'frontier', seed: 1337 }
+        : undefined;
+      drawStamp(og, sid, pt.x, pt.y, sz, 0, false, pvMeta);
       og.restore();
 
       const r = sz * (typeof STAMP_HIT === 'number' ? STAMP_HIT : 0.62);
@@ -607,10 +611,15 @@ canvas.addEventListener('pointerdown', e=>{
     const sameStroke = S.placeDrag && last && last.type===S.stamp && last.band===band;
     const spacing = (S.stampSize||S.brushSize) * 0.55;
     if(!(sameStroke && Math.hypot(p.x-last.x, p.y-last.y) < spacing)){
+      const rawType = (typeof S.stamp === 'string' && S.stamp.startsWith('png:')) ? S.stamp.slice(4) : S.stamp;
+      const objMeta = (typeof rawType === 'string' && rawType.startsWith('td_'))
+        ? { era: (S.cityMeta && S.cityMeta.era) || 'frontier', seed: ((Math.random() * 0xffffffff) >>> 0) || 1337 }
+        : undefined;
       S.objects.push(newObj({
         type:S.stamp, x:p.x, y:p.y, size:S.stampSize||S.brushSize,
         rot: jitter ? (Math.random()*2-1)*jitter : 0,
         flip:false, band,
+        ...(objMeta ? { meta: objMeta } : {})
       }));
     }
     if(S.placeMany){
@@ -809,10 +818,15 @@ canvas.addEventListener('pointermove', e=>{
     const spacing = (S.stampSize||S.brushSize) * 0.55;
     if(!last || Math.hypot(p.x-last.x, p.y-last.y) >= spacing){
       const jitter = (S.stampJitter ?? 7) * Math.PI / 180;
+      const rawType = (typeof S.stamp === 'string' && S.stamp.startsWith('png:')) ? S.stamp.slice(4) : S.stamp;
+      const objMeta = (typeof rawType === 'string' && rawType.startsWith('td_'))
+        ? { era: (S.cityMeta && S.cityMeta.era) || 'frontier', seed: ((Math.random() * 0xffffffff) >>> 0) || 1337 }
+        : undefined;
       S.objects.push(newObj({
         type:S.stamp, x:p.x, y:p.y, size:S.stampSize||S.brushSize,
         rot: jitter ? (Math.random()*2-1)*jitter : 0,
         flip:false, band,
+        ...(objMeta ? { meta: objMeta } : {})
       }));
       pushHistoryReplace();     // one step for the whole run; see history.js
       moved = true; scheduleRender();

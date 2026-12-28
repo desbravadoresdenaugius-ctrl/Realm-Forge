@@ -37,9 +37,7 @@ const check = (n, ok, extra='') => {
   console.log(`${ok?'PASS':'FAIL'}  ${n}${extra?' — '+extra:''}`);
 };
 
-const settlePlates = () => page.waitForFunction(
-  () => document.querySelectorAll('#styleCards .card canvas').length === 6,
-  null, { timeout: 30000 }).catch(() => {});
+const settlePlates = () => page.waitForSelector('#cityShowcase', { timeout: 15000 }).catch(() => {});
 
 await page.goto('http://127.0.0.1:8001/index.html?lang=en', { waitUntil: 'load', timeout: 120000 });
 await page.waitForTimeout(1200);

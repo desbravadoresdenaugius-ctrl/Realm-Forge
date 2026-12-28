@@ -30,9 +30,7 @@ const check = (name, ok, extra = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? ' — ' + extra : ''}`);
 };
 
-const settlePlates = () => page.waitForFunction(
-  () => document.querySelectorAll('#styleCards .card canvas').length === 6,
-  null, { timeout: 30000 }).catch(() => {});
+const settlePlates = () => page.waitForSelector('#cityShowcase', { timeout: 15000 }).catch(() => {});
 
 const mapToScreen = async (mx, my) => page.evaluate(([x, y]) => {
   const r = document.getElementById('mapCanvas').getBoundingClientRect();

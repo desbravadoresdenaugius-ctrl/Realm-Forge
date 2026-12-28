@@ -917,6 +917,10 @@
      ============================================================ */
 
   function drawCityStamp(g, key, size, meta){
+    if(typeof drawCityPixelStamp === 'function' && !(meta && meta.vectorFallback === true)){
+      drawCityPixelStamp(g, key, size, meta);
+      return;
+    }
     const P = _P();
     const s = (size || 64) * 0.5;
     const lw = Math.max(0.75, size * 0.020);

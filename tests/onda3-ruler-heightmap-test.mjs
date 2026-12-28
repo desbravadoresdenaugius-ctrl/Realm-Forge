@@ -36,7 +36,7 @@ const toScr = async (mx, my) => page.evaluate(([x, y]) => {
 }, [mx, my]);
 
 await page.goto('http://127.0.0.1:8001/index.html?lang=en', { waitUntil: 'load', timeout: 120000 });
-await page.waitForFunction(() => window.platesState && window.platesState().painted === 6, null, { timeout: 15000 }).catch(() => {});
+await page.waitForSelector('#cityShowcase', { timeout: 15000 });
 await page.click('text=Create a world map');
 await page.waitForTimeout(700);
 

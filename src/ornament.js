@@ -361,3 +361,283 @@ function drawScaleBar(g, w, h){
   g.restore();
 }
 
+/* Scroll banner title plate (Aram-Qaru / Eldoria style): folded parchment ribbon
+   with curled rear tails, shaded creases, double ink rule, and spaced serif capitals. */
+function drawScrollBanner(g, w, h, title, opts){
+  opts = opts || {};
+  const m = frameMetrics(w, h);
+  const s = Math.min(w, h);
+  const atlas = (typeof activeAtlasPreset === 'function') ? activeAtlasPreset() : null;
+  const isEngraved = atlas && atlas.id === 'engraved';
+  const pos = opts.pos || (atlas && atlas.bannerPos) || 'bottom-right';
+  const label = String(title || 'Untitled Realm').toUpperCase();
+  g.save();
+  const fs = Math.max(11, Math.round(s * (isEngraved ? 0.036 : 0.038)));
+  g.font = `700 ${fs}px Cinzel, Georgia, serif`;
+  const chars = Array.from(label);
+  const track = fs * (isEngraved ? 0.14 : 0.08);
+  let tw = 0;
+  for(let i = 0; i < chars.length; i++){
+    tw += g.measureText(chars[i]).width + (i < chars.length - 1 ? track : 0);
+  }
+  const bw = Math.max(fs * 5.6, Math.min((m.x1 - m.x0) * 0.44, tw + fs * 1.9));
+  const bh = Math.round(fs * 1.62);
+  const tailW = Math.round(bh * 0.72);
+  const marginX = Math.round(s * 0.038);
+  const marginY = Math.round(s * 0.032);
+  let cx = w / 2, cy = m.y1 - bh / 2 - marginY;
+  if (pos === 'top-left') {
+    cx = m.x0 + tailW + bw / 2 + marginX * 0.6;
+    cy = m.y0 + bh / 2 + marginY;
+  } else if (pos === 'bottom-right') {
+    cx = m.x1 - tailW - bw / 2 - marginX * 0.6;
+    cy = m.y1 - bh / 2 - marginY - (S.showScale ? Math.round(s * 0.056) : 0);
+  }
+  const bx = cx - bw / 2, by = cy - bh / 2;
+
+  // Color ramp (warm aged sepia for engraved, ivory-gold parchment for illustrated)
+  const faceTop = isEngraved ? '#cbb894' : '#e6d6aa';
+  const faceBot = isEngraved ? '#a9936d' : '#c4aa6d';
+  const foldDark = isEngraved ? '#6d5c43' : '#7b6334';
+  const tailCol = isEngraved ? '#9a8460' : '#a99056';
+  const inkCol = isEngraved ? '#261a0e' : '#2a1d0d';
+
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+
+  // Soft drop shadow
+  g.save();
+  g.shadowColor = 'rgba(20,14,8,0.42)';
+  g.shadowBlur = Math.max(6, s * 0.014);
+  g.shadowOffsetY = Math.max(3, s * 0.006);
+
+  // Back curled ribbon tails (left & right)
+  for (const dir of [-1, 1]) {
+    const tx0 = dir < 0 ? bx + bh * 0.14 : bx + bw - bh * 0.14;
+    const tx1 = dir < 0 ? bx - tailW : bx + bw + tailW;
+    const ty = by + bh * 0.24;
+    g.beginPath();
+    g.moveTo(tx0, ty);
+    g.quadraticCurveTo(tx0 + dir * tailW * 0.55, ty - bh * 0.08, tx1, ty + bh * 0.06);
+    g.lineTo(tx1 - dir * tailW * 0.26, ty + bh * 0.44);
+    g.lineTo(tx1, ty + bh * 0.80);
+    g.quadraticCurveTo(tx0 + dir * tailW * 0.52, ty + bh * 0.90, tx0, ty + bh * 0.72);
+    g.closePath();
+    g.fillStyle = tailCol;
+    g.fill();
+    g.strokeStyle = inkCol;
+    g.lineWidth = Math.max(1.4, s * 0.0028);
+    g.stroke();
+
+    // Inner ribbon fold shadow triangle
+    g.beginPath();
+    g.moveTo(tx0, by + bh * 0.84);
+    g.lineTo(dir < 0 ? bx : bx + bw, by + bh * 0.98);
+    g.lineTo(tx0 - dir * bh * 0.18, by + bh * 0.98);
+    g.closePath();
+    g.fillStyle = foldDark;
+    g.fill();
+    g.stroke();
+  }
+
+  // Main gently arched ribbon body
+  const arch = Math.round(bh * 0.11);
+  const bodyGrad = g.createLinearGradient(0, by - arch, 0, by + bh + arch);
+  bodyGrad.addColorStop(0, faceTop);
+  bodyGrad.addColorStop(0.55, faceTop);
+  bodyGrad.addColorStop(1, faceBot);
+
+  g.beginPath();
+  g.moveTo(bx, by + bh * 0.06);
+  g.quadraticCurveTo(cx, by - arch, bx + bw, by + bh * 0.06);
+  g.lineTo(bx + bw, by + bh * 0.98);
+  g.quadraticCurveTo(cx, by + bh - arch * 1.1, bx, by + bh * 0.98);
+  g.closePath();
+  g.fillStyle = bodyGrad;
+  g.fill();
+  g.restore();
+
+  g.strokeStyle = inkCol;
+  g.lineWidth = Math.max(1.8, s * 0.0032);
+  g.beginPath();
+  g.moveTo(bx, by + bh * 0.06);
+  g.quadraticCurveTo(cx, by - arch, bx + bw, by + bh * 0.06);
+  g.lineTo(bx + bw, by + bh * 0.98);
+  g.quadraticCurveTo(cx, by + bh - arch * 1.1, bx, by + bh * 0.98);
+  g.closePath();
+  g.stroke();
+
+  // Inner double rule
+  const inset = Math.max(4, bh * 0.11);
+  g.strokeStyle = isEngraved ? 'rgba(42,28,14,0.52)' : 'rgba(66,46,16,0.55)';
+  g.lineWidth = Math.max(1, s * 0.0016);
+  g.beginPath();
+  g.moveTo(bx + inset, by + bh * 0.06 + inset);
+  g.quadraticCurveTo(cx, by - arch + inset, bx + bw - inset, by + bh * 0.06 + inset);
+  g.lineTo(bx + bw - inset, by + bh * 0.98 - inset);
+  g.quadraticCurveTo(cx, by + bh - arch * 1.1 - inset, bx + inset, by + bh * 0.98 - inset);
+  g.closePath();
+  g.stroke();
+
+  // Spaced serif title following the subtle arch
+  g.fillStyle = inkCol;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  let curX = cx - tw / 2;
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    const cw = g.measureText(ch).width;
+    const midX = curX + cw / 2;
+    const u = (midX - cx) / Math.max(1, bw / 2);
+    const dy = u * u * (arch * 0.45) - arch * 0.18;
+    if (!isEngraved) {
+      g.strokeStyle = 'rgba(255,248,224,0.65)';
+      g.lineWidth = Math.max(1.5, fs * 0.08);
+      g.strokeText(ch, midX, cy + dy + fs * 0.04);
+    }
+    g.fillText(ch, midX, cy + dy + fs * 0.04);
+    curX += cw + track;
+  }
+  g.restore();
+}
+
+/* Cartographic Legend Box (Aram-Qaru style): double-bordered parchment or slate card
+   displaying code-drawn symbols for Capital, City, Port, Fortress, Road and Sea Lane.
+   Positioned safely clear of drawScaleBar() in the lower-left margin. */
+function drawCartoLegend(g, w, h, opts){
+  opts = opts || {};
+  const m = frameMetrics(w, h);
+  const s = Math.min(w, h);
+  const atlas = (typeof activeAtlasPreset === 'function') ? activeAtlasPreset() : null;
+  const isDark = atlas && (atlas.id === 'atlas_biomes' || atlas.id === 'continental');
+  const isEngraved = atlas && atlas.id === 'engraved';
+  const isPt = (typeof getLang === 'function' && getLang() === 'pt');
+  const L = (en, pt) => isPt ? pt : en;
+
+  const items = [
+    { kind: 'capital',  label: L('Great City', 'Capital') },
+    { kind: 'city',     label: L('City / Town', 'Cidade / Vila') },
+    { kind: 'port',     label: L('Port', 'Porto') },
+    { kind: 'fort',     label: L('Fortress', 'Fortaleza') },
+    { kind: 'road',     label: L('Road', 'Estrada') },
+    { kind: 'seaLane',  label: L('Sea Lane', 'Rota marítima') }
+  ];
+
+  const fsHead = Math.max(11, Math.round(s * 0.024));
+  const fs = Math.max(9, Math.round(s * 0.016));
+  const padX = Math.round(fs * 1.15);
+  const padY = Math.round(fs * 0.9);
+  const rowH = Math.round(fs * 1.72);
+  const boxW = Math.round(Math.max(148, s * 0.185));
+  const headH = Math.round(fsHead * 1.55);
+  const boxH = padY * 2 + headH + items.length * rowH;
+
+  const bx = m.x0 + Math.round(s * 0.022);
+  // Reserve room above drawScaleBar() when scale bar is visible
+  const scaleReserve = S.showScale ? Math.round(s * 0.088) : Math.round(s * 0.022);
+  const by = isEngraved
+    ? Math.max(m.y0 + Math.round(s * 0.04), Math.min(m.y1 - boxH - scaleReserve, Math.round(h * 0.44)))
+    : Math.max(m.y0 + Math.round(s * 0.04), m.y1 - boxH - scaleReserve);
+
+  const bg = isDark ? 'rgba(30,44,50,0.88)' : (isEngraved ? 'rgba(202,184,150,0.92)' : 'rgba(239,227,194,0.92)');
+  const borderOut = isDark ? 'rgba(182,202,208,0.82)' : 'rgba(43,30,14,0.86)';
+  const borderIn = isDark ? 'rgba(142,166,174,0.55)' : (isEngraved ? 'rgba(72,52,28,0.62)' : 'rgba(164,132,74,0.72)');
+  const textCol = isDark ? '#eff4f4' : '#261a0e';
+
+  g.save();
+  g.shadowColor = 'rgba(0,0,0,0.32)';
+  g.shadowBlur = Math.max(5, s * 0.01);
+  g.shadowOffsetY = 2;
+  g.fillStyle = bg;
+  g.fillRect(bx, by, boxW, boxH);
+  g.restore();
+
+  g.save();
+  g.strokeStyle = borderOut;
+  g.lineWidth = Math.max(1.8, s * 0.0028);
+  g.strokeRect(bx, by, boxW, boxH);
+  const ins = Math.max(4, s * 0.0055);
+  g.strokeStyle = borderIn;
+  g.lineWidth = Math.max(1, s * 0.0014);
+  g.strokeRect(bx + ins, by + ins, boxW - ins * 2, boxH - ins * 2);
+
+  // Header
+  g.fillStyle = textCol;
+  g.font = `700 ${fsHead}px Cinzel, Georgia, serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(L('Legend', 'Legenda'), bx + boxW / 2, by + padY + headH * 0.44);
+  g.strokeStyle = borderIn;
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(bx + padX, by + padY + headH * 0.88);
+  g.lineTo(bx + boxW - padX, by + padY + headH * 0.88);
+  g.stroke();
+
+  // Icon + label rows
+  const iconX = bx + padX + Math.round(fs * 1.1);
+  const textX = bx + padX + Math.round(fs * 2.55);
+  g.font = `600 ${fs}px Georgia, serif`;
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+
+  items.forEach((it, idx) => {
+    const ry = by + padY + headH + idx * rowH + rowH * 0.52;
+    g.save();
+    g.fillStyle = textCol;
+    g.strokeStyle = textCol;
+    if (it.kind === 'capital') {
+      const ro = fs * 0.42, ri = ro * 0.46;
+      g.beginPath();
+      for (let k = 0; k < 12; k++) {
+        const a = -Math.PI / 2 + k * Math.PI / 6;
+        const rr = k % 2 === 0 ? ro : ri;
+        k ? g.lineTo(iconX + Math.cos(a) * rr, ry + Math.sin(a) * rr) : g.moveTo(iconX + Math.cos(a) * rr, ry + Math.sin(a) * rr);
+      }
+      g.closePath();
+      g.fillStyle = isDark ? '#f2d98e' : textCol;
+      g.fill();
+    } else if (it.kind === 'city') {
+      g.beginPath();
+      g.arc(iconX, ry, fs * 0.23, 0, Math.PI * 2);
+      g.fill();
+    } else if (it.kind === 'port') {
+      const ar = fs * 0.36;
+      g.lineWidth = Math.max(1.2, fs * 0.10);
+      g.beginPath();
+      g.moveTo(iconX, ry - ar); g.lineTo(iconX, ry + ar * 0.75);
+      g.moveTo(iconX - ar * 0.58, ry - ar * 0.35); g.lineTo(iconX + ar * 0.58, ry - ar * 0.35);
+      g.stroke();
+      g.beginPath();
+      g.arc(iconX, ry + ar * 0.18, ar * 0.62, Math.PI * 0.15, Math.PI * 0.85);
+      g.stroke();
+    } else if (it.kind === 'fort') {
+      const fs2 = fs * 0.30;
+      g.fillRect(iconX - fs2, ry - fs2, fs2 * 2, fs2 * 2);
+      g.strokeStyle = isDark ? '#1a262c' : '#efe3c2';
+      g.lineWidth = 1;
+      g.strokeRect(iconX - fs2 * 0.48, ry - fs2 * 0.48, fs2 * 0.96, fs2 * 0.96);
+    } else if (it.kind === 'road') {
+      g.lineWidth = Math.max(1.4, fs * 0.12);
+      g.setLineDash([4, 3]);
+      g.beginPath();
+      g.moveTo(iconX - fs * 0.85, ry + 1);
+      g.quadraticCurveTo(iconX, ry - fs * 0.24, iconX + fs * 0.85, ry + 1);
+      g.stroke();
+    } else if (it.kind === 'seaLane') {
+      g.strokeStyle = isEngraved ? '#f6edd8' : (isDark ? '#cfe4ea' : '#2a6f8f');
+      g.lineWidth = Math.max(1.4, fs * 0.12);
+      g.setLineDash([2, 4]);
+      g.beginPath();
+      g.moveTo(iconX - fs * 0.85, ry + 1);
+      g.quadraticCurveTo(iconX, ry - fs * 0.24, iconX + fs * 0.85, ry + 1);
+      g.stroke();
+    }
+    g.restore();
+
+    g.fillStyle = textCol;
+    g.fillText(it.label, textX, ry + 0.5);
+  });
+  g.restore();
+}
+

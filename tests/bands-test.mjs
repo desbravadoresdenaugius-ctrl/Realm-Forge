@@ -40,8 +40,7 @@ await page.goto(BASE, { waitUntil: 'load', timeout: 120000 });
 // The home is lazy now: plates finish drawing after first paint, and a click on
 // the map while they are still baking lands wherever the scroll happened to be.
 // plates are baked in a worker and arrive over a few seconds, two at a time
-await page.waitForFunction(() => document.querySelectorAll('#styleCards .card canvas').length === 6,
-  null, { timeout: 30000 });
+await page.waitForSelector('#cityShowcase', { timeout: 15000 });
 await page.evaluate(() => openEditor('fantasy'));
 await page.waitForTimeout(1500);
 

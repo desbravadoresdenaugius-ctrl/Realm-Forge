@@ -401,7 +401,8 @@ function setTool(t, opts){
      list sets Select, and the pane the person is looking at would close under
      their hand. `keepSelection` marks that path. */
   if(!(opts && opts.keepSelection) && typeof paneFollowTool==='function') paneFollowTool(t);
-  updateStatus(); render();
+  updateStatus();
+  if(!(opts && opts.skipRender)) render();
 }
 document.querySelectorAll('.tool-btn[data-tool]').forEach(b=>b.addEventListener('click',()=>{
   setTool(b.dataset.tool);
@@ -447,7 +448,8 @@ if(_subSel){
     S.customPalette = null;
     paintWater();
     if(typeof paintShelf==='function') paintShelf();
-    if(typeof buildSpriteGrid==='function') buildSpriteGrid();
+    if(typeof syncStampScopeToMap==='function') syncStampScopeToMap();
+    else if(typeof buildSpriteGrid==='function') buildSpriteGrid();
     render();
     pushHistory();
   });
@@ -486,6 +488,14 @@ function syncFrameUI(){
   if (cys){ cys.value = (C.y*100).toFixed(1); document.getElementById('compassYVal').textContent = (C.y*100).toFixed(0); }
   const st = document.getElementById('showTitle');
   if (st) st.checked = S.showTitle;
+  const ap = document.getElementById('atlasPresetSelect');
+  if (ap) ap.value = S.atlasPreset || '';
+  const ts = document.getElementById('titleStyleSelect');
+  if (ts) ts.value = S.titleStyle || 'box';
+  const sl = document.getElementById('showLegend');
+  if (sl) sl.checked = !!S.showLegend;
+  const sb2 = document.getElementById('showRegionBorders');
+  if (sb2) sb2.checked = !!S.showRegionBorders;
   const ag = document.getElementById('agedCheck');
   if (ag) ag.checked = S.aged;
   const ss = document.getElementById('showScale');
@@ -604,6 +614,19 @@ function syncCompassUI(){
 }
 document.getElementById('showCompass').addEventListener('change',e=>{S.showCompass=e.target.checked;syncCompassUI();render();pushHistory()});
 document.getElementById('showTitle').addEventListener('change',e=>{S.showTitle=e.target.checked;render();pushHistory()});
+{
+  const ap = document.getElementById('atlasPresetSelect');
+  if(ap) ap.addEventListener('change', e=>{
+    if(typeof applyAtlasPreset === 'function') applyAtlasPreset(e.target.value, { syncDefaults: false });
+    else { S.atlasPreset = e.target.value || null; paintWater(); if(typeof paintShelf==='function') paintShelf(); render(); pushHistory(); }
+  });
+  const ts = document.getElementById('titleStyleSelect');
+  if(ts) ts.addEventListener('change', e=>{ S.titleStyle = e.target.value === 'scroll' ? 'scroll' : 'box'; render(); pushHistory(); });
+  const sl = document.getElementById('showLegend');
+  if(sl) sl.addEventListener('change', e=>{ S.showLegend = e.target.checked; render(); pushHistory(); });
+  const sb = document.getElementById('showRegionBorders');
+  if(sb) sb.addEventListener('change', e=>{ S.showRegionBorders = e.target.checked; render(); pushHistory(); });
+}
 document.getElementById('agedCheck').addEventListener('change',e=>{S.aged=e.target.checked;render();pushHistory()});
 {
   const ss = document.getElementById('showScale');
@@ -1179,6 +1202,10 @@ function exportStylePreset(opts){
     showCompass: !!S.showCompass,
     compass: { r: Number(C.r) || 0.088, rot: Number(C.rot) || 0, rhumb: C.rhumb !== false },
     showTitle: !!S.showTitle,
+    atlasPreset: S.atlasPreset || null,
+    titleStyle: S.titleStyle || 'box',
+    showLegend: !!S.showLegend,
+    showRegionBorders: !!S.showRegionBorders,
     showScale: !!S.showScale,
     scaleWidth: Number(S.scaleWidth) || 1000,
     scaleUnit: S.scaleUnit || 'mi',
@@ -1236,6 +1263,12 @@ function importStylePreset(rawOrObj){
     S.compass = C;
   }
   if(typeof parsed.showTitle === 'boolean') S.showTitle = parsed.showTitle;
+  if(parsed.atlasPreset === null || (typeof parsed.atlasPreset === 'string' && typeof ATLAS_PRESETS !== 'undefined' && ATLAS_PRESETS[parsed.atlasPreset])){
+    S.atlasPreset = parsed.atlasPreset || null;
+  }
+  if(typeof parsed.titleStyle === 'string' && ['box','scroll'].includes(parsed.titleStyle)) S.titleStyle = parsed.titleStyle;
+  if(typeof parsed.showLegend === 'boolean') S.showLegend = parsed.showLegend;
+  if(typeof parsed.showRegionBorders === 'boolean') S.showRegionBorders = parsed.showRegionBorders;
   if(typeof parsed.showScale === 'boolean') S.showScale = parsed.showScale;
   if(typeof parsed.scaleWidth === 'number' && isFinite(parsed.scaleWidth) && parsed.scaleWidth >= 10 && parsed.scaleWidth <= 50000) S.scaleWidth = Math.round(parsed.scaleWidth);
   if(typeof parsed.scaleUnit === 'string' && ['mi','km','leagues'].includes(parsed.scaleUnit)) S.scaleUnit = parsed.scaleUnit;
@@ -1696,42 +1729,180 @@ document.addEventListener('DOMContentLoaded', () => {
     pickTerrain(CUSTOM_PREFIX + e.target.value);
   });
 });
-function spriteCategories(){
-  const cats=[...new Set(Object.values(SPRITE_META).map(m=>m.cat))].sort();
-  return ['All', ...cats];
+const CITY_STAMP_SUBCATS = {
+  // Buildings (7)
+  td_house_gable: 'Buildings',
+  td_house_thatch: 'Buildings',
+  td_house_lshape: 'Buildings',
+  td_suburb_house: 'Buildings',
+  td_villa_atrium: 'Buildings',
+  td_barn: 'Buildings',
+  td_skyscraper: 'Buildings',
+  // Civic & Defense (4)
+  td_temple: 'Civic & Defense',
+  td_watchtower: 'Civic & Defense',
+  td_fort_bastion: 'Civic & Defense',
+  td_market_stall: 'Civic & Defense',
+  // Harbour & Industry (9)
+  td_warehouse: 'Harbour & Industry',
+  td_sawmill: 'Harbour & Industry',
+  td_factory: 'Harbour & Industry',
+  td_windmill: 'Harbour & Industry',
+  td_log_pile: 'Harbour & Industry',
+  td_lumber_stack: 'Harbour & Industry',
+  td_log_raft: 'Harbour & Industry',
+  td_crane: 'Harbour & Industry',
+  td_pier_dock: 'Harbour & Industry',
+  // Bridges & Transport (7)
+  td_station: 'Bridges & Transport',
+  td_barge: 'Bridges & Transport',
+  td_boat: 'Bridges & Transport',
+  td_cart: 'Bridges & Transport',
+  td_bridge_wood: 'Bridges & Transport',
+  td_bridge_stone: 'Bridges & Transport',
+  td_bridge_steel: 'Bridges & Transport',
+  // Fields & Nature (6)
+  td_field_plowed: 'Fields & Nature',
+  td_orchard: 'Fields & Nature',
+  td_pine_cluster: 'Fields & Nature',
+  td_tree_cluster: 'Fields & Nature',
+  td_cliff_outcrop: 'Fields & Nature',
+  td_boulder: 'Fields & Nature',
+  // Props & FX (3)
+  td_well: 'Props & FX',
+  td_fountain: 'Props & FX',
+  td_smoke_wisp: 'Props & FX'
+};
+const CITY_CAT_ORDER = [
+  'Buildings',
+  'Civic & Defense',
+  'Harbour & Industry',
+  'Bridges & Transport',
+  'Fields & Nature',
+  'Props & FX'
+];
+let _stampScope = 'world';
+
+function stampBelongsToScope(id, scope){
+  const isCity = typeof id === 'string' && id.startsWith('td_');
+  if(scope === 'city') return isCity;
+  if(scope === 'world') return !isCity;
+  return true;
+}
+function stampCategoryForScope(id, meta, scope){
+  if(typeof id === 'string' && id.startsWith('td_') && CITY_STAMP_SUBCATS[id]){
+    if(scope === 'city' || scope === 'all') return CITY_STAMP_SUBCATS[id];
+  }
+  return (meta && meta.cat) || 'Custom';
+}
+function _allKnownStampIds(){
+  return [...new Set([
+    ...SPRITE_IDS,
+    ...Object.keys(SPRITE_META),
+    ...Object.keys(spriteImages)
+  ])];
+}
+function _bindStampScopeSwitch(){
+  const sw = document.getElementById('stampScopeSwitch');
+  if(!sw || sw.dataset.bound === '1') return;
+  sw.dataset.bound = '1';
+  const tabs = [...sw.querySelectorAll('.stamp-scope-tab[data-scope]')];
+  tabs.forEach((btn, idx) => {
+    btn.addEventListener('click', () => setStampScope(btn.dataset.scope));
+    btn.addEventListener('keydown', e => {
+      if(e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
+      e.preventDefault();
+      let ni = idx;
+      if(e.key === 'ArrowRight') ni = (idx + 1) % tabs.length;
+      else if(e.key === 'ArrowLeft') ni = (idx - 1 + tabs.length) % tabs.length;
+      else if(e.key === 'Home') ni = 0;
+      else if(e.key === 'End') ni = tabs.length - 1;
+      tabs[ni].focus();
+      setStampScope(tabs[ni].dataset.scope);
+    });
+  });
+}
+function _syncStampScopeTabs(){
+  const sw = document.getElementById('stampScopeSwitch');
+  if(!sw) return;
+  _bindStampScopeSwitch();
+  sw.dataset.scope = _stampScope;
+  sw.querySelectorAll('.stamp-scope-tab[data-scope]').forEach(btn => {
+    const active = btn.dataset.scope === _stampScope;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    btn.tabIndex = active ? 0 : -1;
+  });
+}
+function setStampScope(scope, opts){
+  const norm = (scope === 'world' || scope === 'city' || scope === 'all') ? scope : 'world';
+  const changed = norm !== _stampScope;
+  _stampScope = norm;
+  _syncStampScopeTabs();
+  const sel = document.getElementById('spriteCat');
+  if(changed && sel) sel.value = 'All';
+  buildSpriteCatSelect(true);
+  if(!(opts && opts.skipGrid)) buildSpriteGrid();
+  return _stampScope;
+}
+function syncStampScopeToMap(forceScope){
+  const target = (forceScope === 'world' || forceScope === 'city' || forceScope === 'all')
+    ? forceScope
+    : ((typeof S !== 'undefined' && S.subtheme === 'cityTopdown') ? 'city' : 'world');
+  return setStampScope(target);
+}
+if(typeof window !== 'undefined'){
+  window.setStampScope = setStampScope;
+  window.syncStampScopeToMap = syncStampScopeToMap;
+  window.getStampScope = () => _stampScope;
+  window.CITY_STAMP_SUBCATS = CITY_STAMP_SUBCATS;
+}
+
+function spriteCategories(scope){
+  const useScope = scope || _stampScope;
+  const set = new Set();
+  _allKnownStampIds().forEach(id => {
+    if(!stampBelongsToScope(id, useScope)) return;
+    const meta = SPRITE_META[id];
+    const isCustom = !SPRITE_IDS.includes(id) && !meta;
+    if(!meta && !isCustom) return;
+    set.add(stampCategoryForScope(id, meta, useScope));
+  });
+  const ordered = [];
+  if(useScope === 'city'){
+    CITY_CAT_ORDER.forEach(c => { if(set.has(c)) { ordered.push(c); set.delete(c); } });
+  }
+  [...set].sort().forEach(c => ordered.push(c));
+  return ['All', ...ordered];
 }
 function buildSpriteCatSelect(force){
   const sel=document.getElementById('spriteCat'); if(!sel) return;
+  _syncStampScopeTabs();
   const alreadyBound = !!sel.dataset.built;
   if(alreadyBound && !force) return;
   const prevVal = sel.value || 'All';
   sel.innerHTML = '';
-  /* "Forest (8)" instead of "Forest": the question "how many trees are there"
-     should not need a filter and a scroll to answer. Inkarnate's catalogue does
-     this and it costs one pass over SPRITE_META. The counts are per ART PACK —
-     the vector kit is missing one file, so the number is honest about which
-     pack you are looking at. */
-  /* Count the CATALOGUE, not what has finished downloading. The first version
-     filtered on `spriteImages`, which is a cache of loaded bitmaps — the panel is
-     built while the art is still arriving, so every option read "(0)". A count
-     that depends on network timing is worse than no count. The total is
-     SPRITE_IDS, which is the list the grid itself iterates. */
+  /* Count the CATALOGUE for the active scope (world / city / all), not what
+     has finished downloading. */
   const counts={};
-  const all = [...new Set([...SPRITE_IDS, ...Object.keys(SPRITE_META)])];
+  const all = _allKnownStampIds();
   all.forEach(id => {
+    if(!stampBelongsToScope(id, _stampScope)) return;
     const meta = SPRITE_META[id];
-    if(!meta) return;
-    const c = meta.cat || 'Custom';
+    const isCustom = !SPRITE_IDS.includes(id) && !!spriteImages[id];
+    if(!meta && !isCustom) return;
+    const c = stampCategoryForScope(id, meta, _stampScope);
     counts[c] = (counts[c]||0)+1;
     counts.__all = (counts.__all||0)+1;
   });
-  const cats = spriteCategories();
+  const cats = spriteCategories(_stampScope);
   cats.forEach(c=>{
     const o=document.createElement('option'); o.value=c;
     o.textContent = c + ' (' + (c==='All' ? (counts.__all||0) : (counts[c]||0)) + ')';
     sel.appendChild(o);
   });
   sel.value = cats.includes(prevVal) ? prevVal : 'All';
+  if(typeof translateEditorUi === 'function') translateEditorUi(sel);
   if(alreadyBound) return;
   sel.dataset.built='1';
   sel.addEventListener('change',buildSpriteGrid);
@@ -1759,41 +1930,40 @@ function buildSpriteGrid(){
   const ids=[...SPRITE_IDS, ...Object.keys(spriteImages).filter(k=>!SPRITE_IDS.includes(k))];
   let shown=0;
   ids.forEach(id=>{
+    if(!stampBelongsToScope(id, _stampScope)) return;
     const isVec = (typeof isVectorStamp === 'function') ? isVectorStamp(id) : (typeof id === 'string' && (id.startsWith('regional_') || id.startsWith('td_')));
     const img = spriteImages[id];
     const isMissing = !isVec && !img && spriteSource[id]==='missing';
     if(!img && !isMissing && !isVec) return;
     if(isVec && !spriteSource[id]) spriteSource[id] = 'vector';
     const meta=SPRITE_META[id]||{name:id.charAt(0).toUpperCase()+id.slice(1),cat:'Custom'};
-    if(cat!=='All'&&meta.cat!==cat) return;
+    const displayCat = stampCategoryForScope(id, meta, _stampScope);
+    if(cat!=='All'&&displayCat!==cat) return;
     // tags go last, in the same lowercase haystack: a name or category match
     // still wins, and an entry with no tags behaves exactly as before.
-    if(q&&!(meta.name+' '+id+' '+meta.cat+' '+(meta.tags||'')).toLowerCase().includes(q)) return;
+    if(q&&!(meta.name+' '+id+' '+displayCat+' '+(meta.cat||'')+' '+(meta.tags||'')).toLowerCase().includes(q)) return;
     shown++;
     const d=document.createElement('div');
-    d.className='stamp-item'+(('png:'+id)===S.stamp?' active':'');
+    const isCityPx = typeof id === 'string' && id.startsWith('td_');
+    d.className='stamp-item'+(isCityPx?' is-pixel':'')+(('png:'+id)===S.stamp?' active':'');
     d.dataset.stampId='png:'+id;
-    // A div with a click handler is invisible to the keyboard and silent to a
-    // screen reader. These 52 items were the last <div onclick> surfaces left
-    // after the a11y pass: 0 of 52 were reachable by Tab. A listbox with
-    // roving tabindex is the pattern that keeps one Tab stop for the whole
-    // catalogue and arrow keys inside it, instead of 52 stops to wade through.
     d.setAttribute('role','option');
     d.tabIndex=-1;
     d.setAttribute('aria-selected',('png:'+id)===S.stamp ? 'true' : 'false');
-    d.setAttribute('aria-label', meta.name + ' stamp, ' + meta.cat + ' category, id ' + 'png:'+id);
+    d.setAttribute('aria-label', meta.name + ' stamp, ' + displayCat + ' category, id ' + 'png:'+id);
     const im=document.createElement('img');
     if(img && !isVec){
       im.src=img.src;
     } else if(isVec){
+      // Lazy thumbnail generation: only renders stamps visible in active scope/filter.
       const cityEra = (S.cityMeta && S.cityMeta.era) || 'frontier';
-      const thumbKey = (S.style || 'fantasy') + '|' + (S.subtheme || '') + '|' + cityEra + '|' + id;
+      const thumbKey = (isCityPx ? 'px1|' : '') + (S.style || 'fantasy') + '|' + (S.subtheme || '') + '|' + cityEra + '|' + id;
       if(!_vecThumbCache[thumbKey]){
-        const tc=document.createElement('canvas'); tc.width=96; tc.height=96;
+        const tc=document.createElement('canvas'); tc.width=isCityPx ? 128 : 96; tc.height=isCityPx ? 128 : 96;
         const tg=tc.getContext('2d');
-        tg.imageSmoothingEnabled=true;
-        if('imageSmoothingQuality' in tg) tg.imageSmoothingQuality='high';
-        if(typeof drawStamp==='function') drawStamp(tg, id, 48, 48, 72, 0, false, id.startsWith('td_') ? { era: cityEra } : undefined);
+        tg.imageSmoothingEnabled=!isCityPx;
+        if(!isCityPx && 'imageSmoothingQuality' in tg) tg.imageSmoothingQuality='high';
+        if(typeof drawStamp==='function') drawStamp(tg, id, tc.width/2, tc.height/2, isCityPx ? tc.width : 72, 0, false, isCityPx ? { era: cityEra } : undefined);
         _vecThumbCache[thumbKey]=tc.toDataURL('image/png');
       }
       im.src=_vecThumbCache[thumbKey];
@@ -1802,9 +1972,7 @@ function buildSpriteGrid(){
       if(typeof drawStamp==='function') drawStamp(tc.getContext('2d'), id, 24, 24, 34, 0, false);
       im.src=tc.toDataURL('image/png');
     }
-    im.alt=''; im.loading='lazy'; im.title=meta.name+' \u00b7 '+meta.cat;
-    // alt is empty on purpose: the parent option already carries the name, and
-    // a labelled image inside a labelled option is read out twice.
+    im.alt=''; im.loading='lazy'; im.title=meta.name+' \u00b7 '+displayCat;
     d.appendChild(im);
     if(spriteSource[id]==='classic' || isMissing){
       const badge=document.createElement('span'); badge.className='kit-badge';
@@ -1827,11 +1995,6 @@ function buildSpriteGrid(){
     const selIdx=items.findIndex(x=>x.dataset.stampId===S.stamp);
     items[Math.max(0,selIdx)].tabIndex=0;
   }
-  /* An empty grid with no explanation is a dead end: you search "griffin", every
-     tile disappears, and nothing on screen says whether the catalogue is empty,
-     the pack failed to load, or the word simply is not there. Measured: the
-     counter did read "0 stamps", but it sits at the far end of the row and the
-     grid — the thing the eye is on — said nothing at all. */
   if(!items.length){
     const empty=document.createElement('p');
     empty.className='stamp-empty';

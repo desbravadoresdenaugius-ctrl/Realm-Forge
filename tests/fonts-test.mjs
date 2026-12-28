@@ -9,6 +9,7 @@ async function openPane(page, name, tool){
     await btn.click();
     await page.waitForTimeout(150);
   }
+  if (name === 'tool') return;
   const tab = page.locator(`.pane-tab[data-pane="${name}"]`);
   await tab.click();
   await page.waitForTimeout(140);
@@ -36,20 +37,13 @@ page.on('pageerror', e => errors.push('PAGEERROR: ' + e.message));
 page.on('console', m => { if (m.type() === 'error') errors.push('CONSOLE: ' + m.text()); });
 let pass = 0, fail = 0;
 const check = (n, ok, extra='') => { ok ? pass++ : fail++; console.log(`${ok?'PASS':'FAIL'}  ${n}${extra?' — '+extra:''}`); };
-// The plates bake in a worker. Opening a door is safe while they are in flight —
-// the door cancels them — but a test that then measures *the map* has to wait for
-// the last plate to land, or it races the cancel path.
-const settlePlates = () => page.waitForFunction(
-  () => document.querySelectorAll('#styleCards .card canvas').length === 6,
-  null, { timeout: 30000 }).catch(() => {});
-
 // 'load' rather than 'networkidle': the page keeps fetching stamp art,
 // so networkidle waits for 100+ requests and can time out.
 await page.goto('http://127.0.0.1:8001/index.html', { waitUntil: 'load', timeout: 120000 });
-await page.waitForTimeout(1500);
-await settlePlates();
+await page.waitForTimeout(400);
 await page.click('text=Create a world map');
-await page.waitForTimeout(2500);
+await page.evaluate(async () => { if (typeof ensureCanvasFonts === 'function') await ensureCanvasFonts(); });
+await page.waitForTimeout(1200);
 await page.click('#randomBtn'); await page.waitForTimeout(800);
 
 const loaded = await page.evaluate(() => [...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family));

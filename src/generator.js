@@ -212,6 +212,17 @@ function generateWorld(seed, opts){
   // that follows the actual slopes — instead of blobs that only suggest relief.
   LW_WORLD.height = flat; LW_WORLD.heightW = NX; LW_WORLD.heightH = NY;
   LW_WORLD.seaLevel = seaLevel;
+  LW_WORLD.biome = null; LW_WORLD.temp = null; LW_WORLD.precip = null;
+  LW_WORLD.coastDist = null; LW_WORLD.flow = null; LW_WORLD.realm = null; LW_WORLD.lake = null;
+  const _genAtlas = (typeof activeAtlasPreset === 'function') ? activeAtlasPreset() : null;
+  LW_WORLD.atlasPreset = _genAtlas ? _genAtlas.id : null;
+  if(_genAtlas && typeof synthesizeAtlasTerrain === 'function'){
+    synthesizeAtlasTerrain(terrainCtx, _genAtlas.id, LW_WORLD, W, H);
+    terrainCtx.save();
+    terrainCtx.globalCompositeOperation = 'destination-in';
+    terrainCtx.drawImage(landMask, 0, 0);
+    terrainCtx.restore();
+  } else {
   // base terrain fill (no white gaps) — style-aware so each preset has its own world palette
   const baseTerrainKey = stId === 'dark'    ? 'rock'
                        : stId === 'vintage' ? 'land'
@@ -319,6 +330,7 @@ function generateWorld(seed, opts){
     if(!nearWater) continue;
     softBlob(x,y,12+rng()*34, coastColor, .22+rng()*.30);
   }
+  } // end classic biome fill when no Atlas preset is active
   // Pick a point by the height of the field under it, not uniformly at random.
   // Uniform placement is why earlier maps looked scattered: as many pines on a
   // flood plain as on a mountain shoulder. Each stamp type now has a band of the
@@ -842,7 +854,18 @@ function generateWorld(seed, opts){
       if(!fits(lx, ly, size, names[li])) continue;
       const hw = textHalfW(names[li], size) + 10, hh = size * 0.8;
       placed.push({ l: lx - hw, r: lx + hw, t: ly - hh, b: ly + hh });
-      S.texts.push({text:names[li++],x:lx,y:ly,size,font:'Georgia',color:INK});
+      const _lp = (_genAtlas && _genAtlas.labelPalette) || null;
+      S.texts.push({
+        text: (_genAtlas && _genAtlas.id === 'engraved') ? names[li].toUpperCase() : names[li],
+        x:lx, y:ly, size,
+        font: _genAtlas ? 'Cinzel, Georgia, serif' : 'Georgia',
+        color: _lp ? _lp.realm : INK,
+        halo: _lp ? _lp.halo : undefined,
+        arc: _genAtlas && _genAtlas.id !== 'engraved' ? 10 : 0,
+        tracking: _genAtlas ? (_genAtlas.id === 'engraved' ? 4 : 1.5) : 0,
+        labelKind: 'realm'
+      });
+      li++;
     }
     if(li>=names.length) break;
   }

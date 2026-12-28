@@ -88,11 +88,16 @@ check('…while the page itself is whole: the hero is decoded',
 check('…and the deferral is on record, not accidental',
   atLoad.calls.length === 0, `calls at load: ${atLoad.calls.length}`);
 
-// the plates are the proof that "no art" does not mean "no map": they are maps
-await page.waitForFunction(() => document.querySelectorAll('#styleCards .card canvas').length === 6,
-  null, { timeout: 30000 });
-const plates = await page.evaluate(() => document.querySelectorAll('#styleCards .card canvas').length);
-check('…six plates still draw on the home', plates === 6, `${plates} plates`);
+// Home replaces the 6 old #styleCards plates with the lean City showcase (zero plate-*.jpg downloads)
+await page.waitForSelector('#cityShowcase .city-era-btn', { timeout: 15000 });
+const homeLayout = await page.evaluate(() => ({
+  styleCards: document.querySelectorAll('#styleCards .card').length,
+  cityShowcase: !!document.getElementById('cityShowcase'),
+  eraBtns: document.querySelectorAll('#cityShowcase .city-era-btn').length,
+}));
+check('…six old #styleCards plates removed in favour of City showcase',
+  homeLayout.styleCards === 0 && homeLayout.cityShowcase && homeLayout.eraBtns === 6,
+  JSON.stringify(homeLayout));
 
 console.log('\n— And the editor is not starved by the deferral —');
 // openEditor is synchronous in the part that matters (it asks for the art on

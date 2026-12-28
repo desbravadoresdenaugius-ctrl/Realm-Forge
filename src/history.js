@@ -106,6 +106,11 @@ function _statePayload(){
     style: S.style, subtheme: S.subtheme || null,
     cityMeta: S.cityMeta ? Object.assign({}, S.cityMeta) : null,
     renderMode: S.renderMode || 'vivid',
+    atlasPreset: S.atlasPreset || null,
+    titleStyle: S.titleStyle || 'box',
+    showLegend: !!S.showLegend,
+    showRegionBorders: !!S.showRegionBorders,
+    regionBorders: Array.isArray(S.regionBorders) ? S.regionBorders : [],
     customPalette: S.customPalette ? Object.assign({}, S.customPalette) : null,
     // The colour in the hand. It was never saved: reopening a map put the brush
     // back on grass even if you had been painting lava. With a custom colour it
@@ -120,7 +125,7 @@ function _statePayload(){
     stampBand: S.stampBand || null,
     recentStamps: S.recentStamps || [],
     grid: { show: S.showGrid, shape: S.gridShape, size: S.gridSize },
-    frame: { compass: S.showCompass, title: S.showTitle, aged: S.aged, border: S.border, style: typeof frameStyle === 'function' ? frameStyle() : (S.frame || S.border || 'none'), compassState: S.compass },
+    frame: { compass: S.showCompass, title: S.showTitle, titleStyle: S.titleStyle || 'box', legend: !!S.showLegend, regionBorders: !!S.showRegionBorders, aged: S.aged, border: S.border, style: typeof frameStyle === 'function' ? frameStyle() : (S.frame || S.border || 'none'), compassState: S.compass },
     scale: { show: !!S.showScale, width: Number(S.scaleWidth) || 1000, unit: S.scaleUnit || 'mi' },
     mapName: (typeof document !== 'undefined' && document.getElementById('mapName')) ? document.getElementById('mapName').value : undefined
   };
@@ -285,6 +290,7 @@ function restore(snap){
 
   const prevStyle = S.style;
   const prevSubtheme = S.subtheme || null;
+  const prevAtlas = S.atlasPreset || null;
   const prevPaletteKey = S.customPalette ? JSON.stringify(S.customPalette) : '';
   S.objects = d.objects; S.texts = d.texts; S.paths = d.paths; S.lines = d.lines || []; S.shapes = d.shapes || []; S.style = d.style;
   S.subtheme = (typeof d.subtheme === 'string' && typeof SUBTHEMES !== 'undefined' && SUBTHEMES[d.subtheme]) ? d.subtheme : null;
@@ -292,13 +298,19 @@ function restore(snap){
   S.lore = Array.isArray(d.lore) ? d.lore : [];
   S.routes = Array.isArray(d.routes) ? d.routes : [];
   S.renderMode = (typeof d.renderMode === 'string' && typeof RENDER_MODES !== 'undefined' && RENDER_MODES[d.renderMode]) ? d.renderMode : 'vivid';
+  S.atlasPreset = (typeof d.atlasPreset === 'string' && typeof ATLAS_PRESETS !== 'undefined' && ATLAS_PRESETS[d.atlasPreset]) ? d.atlasPreset : null;
+  if(typeof LW_WORLD !== 'undefined' && LW_WORLD) LW_WORLD.atlasPreset = S.atlasPreset;
+  if(typeof d.titleStyle === 'string') S.titleStyle = d.titleStyle;
+  if(typeof d.showLegend === 'boolean') S.showLegend = d.showLegend;
+  if(typeof d.showRegionBorders === 'boolean') S.showRegionBorders = d.showRegionBorders;
+  if(Array.isArray(d.regionBorders)) S.regionBorders = d.regionBorders;
   const rmEl = document.getElementById('renderModeSelect');
   if(rmEl) rmEl.value = S.renderMode;
   if(S.selectedLore && !S.lore.some(e => e.id === S.selectedLore)) S.selectedLore = S.lore[0] ? S.lore[0].id : null;
   if(typeof buildLorePanel === 'function') buildLorePanel();
   S.customPalette = (d.customPalette && typeof d.customPalette === 'object') ? Object.assign({}, d.customPalette) : null;
   const nextPaletteKey = S.customPalette ? JSON.stringify(S.customPalette) : '';
-  const waterStyleChanged = prevStyle !== S.style || prevSubtheme !== S.subtheme || prevPaletteKey !== nextPaletteKey;
+  const waterStyleChanged = prevStyle !== S.style || prevSubtheme !== S.subtheme || prevAtlas !== (S.atlasPreset || null) || prevPaletteKey !== nextPaletteKey;
   if(Array.isArray(d.customSprites) && d.customSprites.length && typeof registerCustomSprite === 'function'){
     Promise.all(d.customSprites.map(cs => registerCustomSprite(cs))).then(() => {
       if(typeof buildSpriteCatSelect === 'function') buildSpriteCatSelect(true);
@@ -337,6 +349,9 @@ function restore(snap){
     const cg = document.getElementById('showGrid'); if(cg) cg.checked = S.showGrid; }
   if(d.frame){
     S.showCompass = d.frame.compass !== false; S.showTitle = !!d.frame.title; S.aged = d.frame.aged !== false;
+    if(typeof d.frame.titleStyle === 'string') S.titleStyle = d.frame.titleStyle;
+    if(typeof d.frame.legend === 'boolean') S.showLegend = d.frame.legend;
+    if(typeof d.frame.regionBorders === 'boolean') S.showRegionBorders = d.frame.regionBorders;
     if(typeof d.frame.border === 'string') S.border = d.frame.border;
     if(typeof d.frame.style === 'string') S.frame = d.frame.style;
     else if(typeof d.frame.border === 'string') S.frame = d.frame.border === 'thin' ? 'ink' : d.frame.border === 'gold' ? 'gold' : 'none';
@@ -362,6 +377,7 @@ function restore(snap){
   document.getElementById('styleSelect').value = d.style;
   const subEl = document.getElementById('subthemeSelect');
   if(subEl) subEl.value = S.subtheme || '';
+  if(prevSubtheme !== S.subtheme && typeof syncStampScopeToMap === 'function') syncStampScopeToMap();
   const waterNeedsPaint = waterStyleChanged || !waterC || waterC.width !== W || waterC.height !== H ||
     (typeof waterCtx !== 'undefined' && waterCtx && waterCtx.getImageData(0, 0, 1, 1).data[3] === 0);
   if(waterNeedsPaint && pending === 0 && !landChanged) repaintWaterAndShelf();

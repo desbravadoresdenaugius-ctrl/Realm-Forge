@@ -38,8 +38,15 @@ await page.addInitScript(() => {
 
 await page.goto(URL + '?lang=en', { waitUntil: 'load', timeout: 60000 });
 await page.waitForTimeout(500);
-await page.click('#styleCards .card:first-child');
-await page.waitForTimeout(900);
+await page.evaluate(() => openEditor('fantasy', 101));
+await page.waitForFunction(() => {
+  if (typeof isLand !== 'function' || typeof worldPending === 'function' && worldPending()) return false;
+  for (let y = 120; y < H - 120; y += 64) {
+    for (let x = 140; x < W - 140; x += 64) if (isLand(x, y)) return true;
+  }
+  return false;
+}, null, { timeout: 20000 });
+await page.waitForTimeout(250);
 
 // 1. F2a: Relief-following river (#riverAutoFlow)
 await page.click('.tool-btn[data-tool="river"]');
@@ -135,7 +142,7 @@ check('F2c: Book print 6x9 spread B&W renders at exact 3600x2700 monochrome with
 // 4. PT-BR localization check
 await page.goto(URL + '?lang=pt', { waitUntil: 'load', timeout: 60000 });
 await page.waitForTimeout(500);
-await page.click('#styleCards .card:first-child');
+await page.click('.hero-acts button[onclick*="openEditor"]');
 await page.waitForTimeout(700);
 await page.click('.pane-tab[data-pane="scene"]');
 await page.waitForTimeout(150);
