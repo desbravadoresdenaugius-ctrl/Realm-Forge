@@ -11341,14 +11341,14 @@ function drawStamp(g,id,x,y,size,rot,flip,meta){
       // Watchtower on SW elevated mesa with commanding SE shadow
       const wtX = archetype === 'river_bend' ? W * 0.21 : hf.hills[0].x;
       const wtY = archetype === 'river_bend' ? H * 0.61 : hf.hills[0].y;
-      tryPlaceBuilding('td_watchtower', wtX, wtY, 46 * sScale, 15, 'defense', { ignoreSlope: true, ignoreRoad: true, maxSlope: 9, pad: 4 });
-      labelsQueue.push([N.dist.tower, wtX, wtY + 36 * sScale, 11]);
+      tryPlaceBuilding('td_watchtower', wtX, wtY, 54 * sScale, 15, 'defense', { ignoreSlope: true, ignoreRoad: true, maxSlope: 9, pad: 4 });
+      labelsQueue.push([N.dist.tower, wtX, wtY + 40 * sScale, 11]);
 
-      // Village well, market stalls & cart
+      // Village well, market stalls & cart (scaled proportionally smaller than houses)
       const sqX = W * 0.51, sqY = H * 0.60;
-      tryPlaceBuilding('td_well', sqX, sqY, 28 * sScale, 0, 'civic', { pad: 2 });
-      tryPlaceBuilding('td_market_stall', sqX + 30 * sScale, sqY - 10 * sScale, 36 * sScale, 26, 'commercial', { pad: 2 });
-      tryPlaceBuilding('td_cart', sqX - 24 * sScale, sqY + 14 * sScale, 26 * sScale, -22, 'commercial', { band: 'stampDetail', pad: 1 });
+      tryPlaceBuilding('td_well', sqX, sqY, 18 * sScale, 0, 'civic', { pad: 2 });
+      tryPlaceBuilding('td_market_stall', sqX + 26 * sScale, sqY - 10 * sScale, 22 * sScale, 26, 'commercial', { pad: 2 });
+      tryPlaceBuilding('td_cart', sqX - 22 * sScale, sqY + 12 * sScale, 20 * sScale, -22, 'commercial', { band: 'stampDetail', pad: 1 });
 
       // Piers, barges, boats, chained log rafts
       placeWatercraftAndPiers(0.28, 0.53, 1, densityKey === 'compact' ? 2 : 3, 5, 2, 0);
@@ -11360,13 +11360,13 @@ function drawStamp(g,id,x,y,size,rot,flip,meta){
       const smPlaced = [];
       smSpots.forEach(([sx, sy, sa], idx) => {
         if(idx === 1 && densityKey === 'compact') return;
-        const sm = tryPlaceBuilding('td_sawmill', sx, sy, 56 * sScale, sa, 'industrial', { minWater: 6 * sScale, maxSlope: 0.45, pad: 3 });
+        const sm = tryPlaceBuilding('td_sawmill', sx, sy, 74 * sScale, sa, 'industrial', { minWater: 6 * sScale, maxSlope: 0.45, pad: 3 });
         if(sm){
           smPlaced.push(sm);
           addSmoke(sm.x - 10 * sScale, sm.y - 10 * sScale, 60 * sScale);
         }
       });
-      if(smPlaced.length) labelsQueue.push([N.dist.sawmill, smPlaced[0].x, smPlaced[0].y + 36 * sScale, 11]);
+      if(smPlaced.length) labelsQueue.push([N.dist.sawmill, smPlaced[0].x, smPlaced[0].y + 42 * sScale, 11]);
       tryPlaceBuilding('td_crane', yardCx - 48 * sScale, yardCy - 68 * sScale, 36 * sScale, -25, 'port', { minWater: 4 * sScale, maxSlope: 0.45, ignoreRoad: true });
 
       // Rich diagonal lumber stacks & raw log heaps (iconic image.png yard!)
@@ -11377,11 +11377,11 @@ function drawStamp(g,id,x,y,size,rot,flip,meta){
       const stackRows = densityKey === 'large' ? 5 : (densityKey === 'compact' ? 3 : 4);
       for(let r = -1; r < stackRows; r++){
         for(let c = -2; c <= 2; c++){
-          const px = yardCx + ux * c * 42 * sScale + vx * r * 30 * sScale + (rng() - 0.5) * 4 * sScale;
-          const py = yardCy + uy * c * 42 * sScale + vy * r * 30 * sScale + (rng() - 0.5) * 4 * sScale;
+          const px = yardCx + ux * c * 36 * sScale + vx * r * 26 * sScale + (rng() - 0.5) * 4 * sScale;
+          const py = yardCy + uy * c * 36 * sScale + vy * r * 26 * sScale + (rng() - 0.5) * 4 * sScale;
           if(water.distToWater(px, py) < 12 * sScale) continue;
           const type = (r + c) % 2 === 0 ? 'td_lumber_stack' : 'td_log_pile';
-          tryPlaceBuilding(type, px, py, (type === 'td_log_pile' ? 44 : 42) * sScale, yAng + (rng() - 0.5) * 12, 'industrial', {
+          tryPlaceBuilding(type, px, py, (type === 'td_log_pile' ? 36 : 34) * sScale, yAng + (rng() - 0.5) * 12, 'industrial', {
             minWater: 10 * sScale, minRoad: 4 * sScale, maxSlope: 0.45, pad: 2, band: type === 'td_lumber_stack' ? 'stampDetail' : 'stampProps'
           });
         }
@@ -11397,14 +11397,14 @@ function drawStamp(g,id,x,y,size,rot,flip,meta){
         }
       };
       const frontierHouses = ['td_house_gable','td_house_gable','td_house_thatch','td_house_lshape'];
-      placeAlongRoad(mainRoad, -1, frontierHouses, { tStart:0.05, tEnd:0.48, step:35, setback:16, minSize:33, maxSize:43, prob:0.93, onPlace:onHouse });
-      placeAlongRoad(mainRoad,  1, frontierHouses, { tStart:0.07, tEnd:0.50, step:36, setback:17, minSize:32, maxSize:42, prob:0.90, onPlace:onHouse });
-      placeAlongRoad(wharfLane, 1, ['td_house_gable','td_house_lshape','td_warehouse'], { tStart:0.04, tEnd:0.90, step:36, setback:15, minSize:33, maxSize:44, prob:0.90, onPlace:onHouse });
-      placeAlongRoad(wharfLane,-1, ['td_warehouse','td_house_gable','td_house_thatch'], { tStart:0.04, tEnd:0.48, step:36, setback:15, minSize:34, maxSize:44, prob:0.86 });
-      placeAlongRoad(southLane,-1, ['td_house_gable','td_house_thatch','td_house_lshape'], { tStart:0.06, tEnd:0.82, step:38, setback:17, minSize:31, maxSize:40, prob:0.80 });
-      placeAlongRoad(southLane, 1, ['td_house_gable','td_house_thatch'], { tStart:0.08, tEnd:0.74, step:42, setback:17, minSize:30, maxSize:38, prob:0.72 });
-      placeAlongRoad(westLane,  1, ['td_house_gable','td_house_thatch'], { tStart:0.08, tEnd:0.84, step:38, setback:16, minSize:30, maxSize:38, prob:0.80 });
-      placeAlongRoad(westLane, -1, ['td_house_gable','td_house_thatch'], { tStart:0.12, tEnd:0.74, step:42, setback:16, minSize:29, maxSize:37, prob:0.72 });
+      placeAlongRoad(mainRoad, -1, frontierHouses, { tStart:0.05, tEnd:0.48, step:46, setback:20, minSize:44, maxSize:56, prob:0.93, onPlace:onHouse });
+      placeAlongRoad(mainRoad,  1, frontierHouses, { tStart:0.07, tEnd:0.50, step:48, setback:21, minSize:44, maxSize:56, prob:0.90, onPlace:onHouse });
+      placeAlongRoad(wharfLane, 1, ['td_house_gable','td_house_lshape','td_warehouse'], { tStart:0.04, tEnd:0.90, step:48, setback:19, minSize:44, maxSize:58, prob:0.90, onPlace:onHouse });
+      placeAlongRoad(wharfLane,-1, ['td_warehouse','td_house_gable','td_house_thatch'], { tStart:0.04, tEnd:0.48, step:48, setback:19, minSize:46, maxSize:58, prob:0.86 });
+      placeAlongRoad(southLane,-1, ['td_house_gable','td_house_thatch','td_house_lshape'], { tStart:0.06, tEnd:0.82, step:48, setback:20, minSize:40, maxSize:52, prob:0.80 });
+      placeAlongRoad(southLane, 1, ['td_house_gable','td_house_thatch'], { tStart:0.08, tEnd:0.74, step:52, setback:20, minSize:40, maxSize:50, prob:0.72 });
+      placeAlongRoad(westLane,  1, ['td_house_gable','td_house_thatch'], { tStart:0.08, tEnd:0.84, step:48, setback:19, minSize:38, maxSize:50, prob:0.80 });
+      placeAlongRoad(westLane, -1, ['td_house_gable','td_house_thatch'], { tStart:0.12, tEnd:0.74, step:52, setback:19, minSize:38, maxSize:48, prob:0.72 });
 
       // Fenced plowed fields & orchards in flat outer terraces
       const fieldsList = [
@@ -11423,7 +11423,7 @@ function drawStamp(g,id,x,y,size,rot,flip,meta){
         const c = _polyCentroid(pts);
         if(water.distToWater(c[0], c[1]) > 30 * sScale){
           addFarm(pts, kind, ang);
-          tryPlaceBuilding('td_barn', c[0] - 32 * sScale, c[1] - 28 * sScale, 36 * sScale, _deg(ang), 'agricultural', { ignoreFarm: true, pad: 4 });
+          tryPlaceBuilding('td_barn', c[0] - 32 * sScale, c[1] - 28 * sScale, 50 * sScale, _deg(ang), 'agricultural', { ignoreFarm: true, pad: 4 });
         }
       });
       orchardList.slice(0, dens.orchardCount).forEach(([pts, kind, ang]) => {
@@ -11463,32 +11463,32 @@ function drawStamp(g,id,x,y,size,rot,flip,meta){
       // Soft cobble town ground + central market square
       yardPads.push({ x: cx, y: cy, rx: rx * 0.92, ry: ry * 0.90, soft: false, color: 'rgba(104,98,86,0.52)' });
       yardPads.push({ x: cx, y: cy, rx: 68 * sScale, ry: 52 * sScale, soft: false, color: 'rgba(136,128,112,0.78)', stroke: 'rgba(42,36,30,0.45)', lineWidth: 1.5 });
-      tryPlaceBuilding('td_temple', cx, cy - 38 * sScale, 60 * sScale, 0, 'civic', { ignoreRoad: true, maxSlope: 9, height: 15, roof: 'dome' });
-      tryPlaceBuilding('td_well', cx, cy + 8 * sScale, 28 * sScale, 0, 'civic', { ignoreRoad: true });
-      tryPlaceBuilding('td_market_stall', cx - 34 * sScale, cy + 16 * sScale, 38 * sScale, -18, 'commercial', { ignoreRoad: true });
-      tryPlaceBuilding('td_market_stall', cx + 34 * sScale, cy + 16 * sScale, 38 * sScale, 22, 'commercial', { ignoreRoad: true });
-      tryPlaceBuilding('td_fort_bastion', cx - rx * 0.52, cy - ry * 0.40, 56 * sScale, -125, 'defense', { ignoreRoad: true, maxSlope: 9, height: 13 });
-      labelsQueue.push([N.dist.market, cx, cy + 44 * sScale, 11]);
-      labelsQueue.push([N.dist.keep, cx - rx * 0.52, cy - ry * 0.40 + 36 * sScale, 11]);
+      tryPlaceBuilding('td_temple', cx, cy - 42 * sScale, 76 * sScale, 0, 'civic', { ignoreRoad: true, maxSlope: 9, height: 15, roof: 'dome' });
+      tryPlaceBuilding('td_well', cx, cy + 8 * sScale, 18 * sScale, 0, 'civic', { ignoreRoad: true });
+      tryPlaceBuilding('td_market_stall', cx - 28 * sScale, cy + 16 * sScale, 22 * sScale, -18, 'commercial', { ignoreRoad: true });
+      tryPlaceBuilding('td_market_stall', cx + 28 * sScale, cy + 16 * sScale, 22 * sScale, 22, 'commercial', { ignoreRoad: true });
+      tryPlaceBuilding('td_fort_bastion', cx - rx * 0.50, cy - ry * 0.36, 96 * sScale, -125, 'defense', { ignoreRoad: true, maxSlope: 9, height: 13 });
+      labelsQueue.push([N.dist.market, cx, cy + 42 * sScale, 11]);
+      labelsQueue.push([N.dist.keep, cx - rx * 0.50, cy - ry * 0.36 + 52 * sScale, 11]);
 
       // Dense medieval street fabric
       let mSmoke = 0;
       const mOn = h => { if(mSmoke < 4 && rng() < 0.14){ addSmoke(h.x, h.y, 40 * sScale); mSmoke++; } };
       const mTypes = ['td_house_gable','td_house_gable','td_house_thatch','td_house_lshape'];
-      placeAlongRoad(ringRd, -1, mTypes, { step:30, setback:12, minSize:31, maxSize:40, prob:0.95, maxSlope:9, onPlace:mOn });
-      placeAlongRoad(ringRd,  1, mTypes, { step:32, setback:12, minSize:31, maxSize:40, prob:0.93, maxSlope:9, onPlace:mOn });
-      placeAlongRoad(rNS, -1, mTypes, { tStart:0.08, tEnd:0.92, step:34, setback:15, minSize:30, maxSize:38, prob:0.84 });
-      placeAlongRoad(rNS,  1, mTypes, { tStart:0.08, tEnd:0.92, step:34, setback:15, minSize:30, maxSize:38, prob:0.84 });
-      placeAlongRoad(rEW, -1, mTypes, { tStart:0.08, tEnd:0.92, step:34, setback:15, minSize:30, maxSize:38, prob:0.84 });
-      placeAlongRoad(rEW,  1, mTypes, { tStart:0.08, tEnd:0.92, step:34, setback:15, minSize:30, maxSize:38, prob:0.84 });
+      placeAlongRoad(ringRd, -1, mTypes, { step:38, setback:15, minSize:40, maxSize:50, prob:0.95, maxSlope:9, onPlace:mOn });
+      placeAlongRoad(ringRd,  1, mTypes, { step:40, setback:15, minSize:40, maxSize:50, prob:0.93, maxSlope:9, onPlace:mOn });
+      placeAlongRoad(rNS, -1, mTypes, { tStart:0.08, tEnd:0.92, step:44, setback:19, minSize:40, maxSize:50, prob:0.84 });
+      placeAlongRoad(rNS,  1, mTypes, { tStart:0.08, tEnd:0.92, step:44, setback:19, minSize:40, maxSize:50, prob:0.84 });
+      placeAlongRoad(rEW, -1, mTypes, { tStart:0.08, tEnd:0.92, step:44, setback:19, minSize:40, maxSize:50, prob:0.84 });
+      placeAlongRoad(rEW,  1, mTypes, { tStart:0.08, tEnd:0.92, step:44, setback:19, minSize:40, maxSize:50, prob:0.84 });
 
       placeWatercraftAndPiers(0.28, 0.56, 1, 2, 3, 0, 0);
 
       // Outer windmills placed clearly OUTSIDE orchards & fields!
       const wmSpots = [[W*0.18, H*0.36], [W*0.84, H*0.44]];
       wmSpots.slice(0, densityKey === 'compact' ? 1 : 2).forEach(([wx, wy], i) => {
-        const wm = tryPlaceBuilding('td_windmill', wx, wy, 48 * sScale, rng() * 360, 'agricultural', { maxSlope: 0.45 });
-        if(wm && i === 0) labelsQueue.push([N.dist.mill, wm.x, wm.y + 34 * sScale, 11]);
+        const wm = tryPlaceBuilding('td_windmill', wx, wy, 62 * sScale, rng() * 360, 'agricultural', { maxSlope: 0.45 });
+        if(wm && i === 0) labelsQueue.push([N.dist.mill, wm.x, wm.y + 40 * sScale, 11]);
       });
       [
         [[[W*0.04,H*0.66],[W*0.20,H*0.60],[W*0.22,H*0.84],[W*0.04,H*0.88]], 'field', 0.14],
@@ -11499,7 +11499,7 @@ function drawStamp(g,id,x,y,size,rot,flip,meta){
         const c = _polyCentroid(pts);
         if(water.distToWater(c[0], c[1]) > 26 * sScale && !_inPoly(c[0], c[1], wallPts)){
           addFarm(pts, k, ang);
-          if(k === 'field') tryPlaceBuilding('td_barn', c[0] - 28 * sScale, c[1] - 24 * sScale, 38 * sScale, _deg(ang), 'agricultural', { ignoreFarm:true });
+          if(k === 'field') tryPlaceBuilding('td_barn', c[0] - 28 * sScale, c[1] - 24 * sScale, 52 * sScale, _deg(ang), 'agricultural', { ignoreFarm:true });
         }
       });
       scatterForests(dens.treeScale * 1.0, (x, y) => _inPoly(x, y, wallPts));
@@ -11561,29 +11561,29 @@ function drawStamp(g,id,x,y,size,rot,flip,meta){
         points: [[cx - 76*sScale, cy - 58*sScale],[cx + 76*sScale, cy - 58*sScale],[cx + 76*sScale, cy + 58*sScale],[cx - 76*sScale, cy + 58*sScale]],
         fill: 'solid', fillColor: '#a69d8b', fillOp: 0.84, stroke: 'solid', color: '#4a4239', width: 2
       });
-      tryPlaceBuilding('td_fountain', cx, cy, 38 * sScale, 0, 'civic', { ignoreRoad: true, maxSlope: 9 });
-      tryPlaceBuilding('td_temple', cx, cy - 42 * sScale, 66 * sScale, 0, 'civic', { ignoreRoad: true, maxSlope: 9, roof: 'gable', height: 14 });
-      tryPlaceBuilding('td_warehouse', cx - 52 * sScale, cy + 40 * sScale, 46 * sScale, 0, 'civic', { ignoreRoad: true, maxSlope: 9 });
-      tryPlaceBuilding('td_warehouse', cx + 52 * sScale, cy + 40 * sScale, 46 * sScale, 0, 'civic', { ignoreRoad: true, maxSlope: 9 });
+      tryPlaceBuilding('td_fountain', cx, cy, 24 * sScale, 0, 'civic', { ignoreRoad: true, maxSlope: 9 });
+      tryPlaceBuilding('td_temple', cx, cy - 42 * sScale, 84 * sScale, 0, 'civic', { ignoreRoad: true, maxSlope: 9, roof: 'gable', height: 14 });
+      tryPlaceBuilding('td_warehouse', cx - 54 * sScale, cy + 40 * sScale, 58 * sScale, 0, 'civic', { ignoreRoad: true, maxSlope: 9 });
+      tryPlaceBuilding('td_warehouse', cx + 54 * sScale, cy + 40 * sScale, 58 * sScale, 0, 'civic', { ignoreRoad: true, maxSlope: 9 });
       labelsQueue.push([N.dist.forum, cx, cy + 28 * sScale, 11]);
 
-      // Rich packed Roman courtyard villas filling insulae!
+      // Rich Roman courtyard villas filling insulae (larger, fewer, cleaner!)
       for(let j = 0; j < rows; j++){
         for(let i = 0; i < cols; i++){
           const bx = cx - halfW + (i + 0.5) * stepX;
           const by = cy - halfH + (j + 0.5) * stepY;
           if(Math.hypot(bx - cx, by - cy) < 88 * sScale) continue;
-          const slots = [[-44,-22],[0,-22],[44,-22],[-44,22],[0,22],[44,22]];
+          const slots = [[-36,-20],[36,-20],[-36,20],[36,20]];
           slots.forEach(([ox, oy]) => {
-            if(rng() > (dens.houseScale > 0.9 ? 0.92 : 0.78)) return;
+            if(rng() > (dens.houseScale > 0.9 ? 0.94 : 0.84)) return;
             const px = bx + ox * sScale, py = by + oy * sScale;
             const vType = rng() < 0.72 ? 'td_villa_atrium' : 'td_house_gable';
-            tryPlaceBuilding(vType, px, py, (vType === 'td_villa_atrium' ? 48 : 38) * sScale, 0, 'residential', { pad: 2, maxSlope: 9 });
+            tryPlaceBuilding(vType, px, py, (vType === 'td_villa_atrium' ? 62 : 48) * sScale, 0, 'residential', { pad: 2, maxSlope: 9 });
           });
         }
       }
-      placeAlongRoad(decum, -1, ['td_villa_atrium','td_house_gable'], { tStart:0.05, tEnd:0.22, step:46, setback:20, minSize:40, maxSize:50, prob:0.84 });
-      placeAlongRoad(decum,  1, ['td_villa_atrium','td_house_gable'], { tStart:0.78, tEnd:0.95, step:46, setback:20, minSize:40, maxSize:50, prob:0.84 });
+      placeAlongRoad(decum, -1, ['td_villa_atrium','td_house_gable'], { tStart:0.05, tEnd:0.22, step:58, setback:24, minSize:52, maxSize:64, prob:0.84 });
+      placeAlongRoad(decum,  1, ['td_villa_atrium','td_house_gable'], { tStart:0.78, tEnd:0.95, step:58, setback:24, minSize:52, maxSize:64, prob:0.84 });
       placeWatercraftAndPiers(0.28, 0.58, -1, 3, 3, 0, 0);
 
       [
@@ -11664,8 +11664,8 @@ function drawStamp(g,id,x,y,size,rot,flip,meta){
         points: [[cx-56*sScale,cy-56*sScale],[cx+56*sScale,cy-56*sScale],[cx+56*sScale,cy+56*sScale],[cx-56*sScale,cy+56*sScale]],
         fill: 'solid', fillColor: '#9c927d', fillOp: 0.84, stroke: 'solid', color: '#3b322b', width: 2
       });
-      tryPlaceBuilding('td_fountain', cx, cy, 40 * sScale, 0, 'civic', { ignoreRoad: true });
-      tryPlaceBuilding('td_temple', cx, cy - 42 * sScale, 54 * sScale, 0, 'civic', { ignoreRoad: true, roof: 'dome', height: 16 });
+      tryPlaceBuilding('td_fountain', cx, cy, 24 * sScale, 0, 'civic', { ignoreRoad: true });
+      tryPlaceBuilding('td_temple', cx, cy - 42 * sScale, 68 * sScale, 0, 'civic', { ignoreRoad: true, roof: 'dome', height: 16 });
       labelsQueue.push([N.dist.plaza, cx, cy + 36 * sScale, 11]);
 
       // Dense colonial manor courtyards & townhouses inside octagonal wedges
@@ -11676,11 +11676,11 @@ function drawStamp(g,id,x,y,size,rot,flip,meta){
           const px = cx + Math.cos(a + 0.14) * rad * dFrac;
           const py = cy + Math.sin(a + 0.14) * rad * dFrac;
           const type = pick(rTypes);
-          tryPlaceBuilding(type, px, py, (type === 'td_villa_atrium' ? 38 : 32) * sScale, _deg(a) + 90, 'residential', { maxSlope: 9, pad: 2 });
+          tryPlaceBuilding(type, px, py, (type === 'td_villa_atrium' ? 48 : 40) * sScale, _deg(a) + 90, 'residential', { maxSlope: 9, pad: 2 });
         }
       }
-      placeAlongRoad(aveEW, -1, ['td_house_gable','td_warehouse'], { tStart:0.04, tEnd:0.16, step:40, setback:18, minSize:34, maxSize:42, prob:0.84 });
-      placeAlongRoad(aveEW,  1, ['td_house_gable','td_warehouse'], { tStart:0.70, tEnd:0.95, step:40, setback:18, minSize:34, maxSize:42, prob:0.84 });
+      placeAlongRoad(aveEW, -1, ['td_house_gable','td_warehouse'], { tStart:0.04, tEnd:0.16, step:50, setback:22, minSize:44, maxSize:54, prob:0.84 });
+      placeAlongRoad(aveEW,  1, ['td_house_gable','td_warehouse'], { tStart:0.70, tEnd:0.95, step:50, setback:22, minSize:44, maxSize:54, prob:0.84 });
 
       // Harbor piers & customs warehouses facing coastal bay or river!
       if(water.bayLine){
@@ -11748,26 +11748,26 @@ function drawStamp(g,id,x,y,size,rot,flip,meta){
           break;
         }
       }
-      tryPlaceBuilding('td_station', stX, stY - 29 * sScale, 58 * sScale, stAng, 'transport', { ignoreRoad: true, ignoreRail: true, maxSlope: 9, height: 8 });
-      labelsQueue.push([N.dist.station, stX, stY - 56 * sScale, 11]);
+      tryPlaceBuilding('td_station', stX, stY - 38 * sScale, 128 * sScale, stAng, 'transport', { ignoreRoad: true, ignoreRail: true, maxSlope: 9, height: 8 });
+      labelsQueue.push([N.dist.station, stX, stY - 70 * sScale, 11]);
 
       // Heavy industrial factory district downwind (SE) near rail & river
       yardPads.push({
         x: W * 0.70, y: H * 0.66, rx: W * 0.14, ry: H * 0.13, soft: true,
         color: 'rgba(84,82,86,0.72)', colorMid: 'rgba(72,70,74,0.32)'
       });
-      const facSpots = [[W*0.64,H*0.63],[W*0.75,H*0.63],[W*0.64,H*0.76],[W*0.75,H*0.76],[W*0.70,H*0.70]];
+      const facSpots = [[W*0.62,H*0.61],[W*0.76,H*0.61],[W*0.62,H*0.76],[W*0.76,H*0.76],[W*0.69,H*0.68]];
       facSpots.forEach(([fx, fy], i) => {
-        const f = tryPlaceBuilding(i < 3 ? 'td_factory' : 'td_warehouse', fx, fy, (i < 3 ? 62 : 54) * sScale, 0, 'industrial', { ignoreRoad: true, maxSlope: 9, pad: 3 });
+        const f = tryPlaceBuilding(i < 3 ? 'td_factory' : 'td_warehouse', fx, fy, (i < 3 ? 112 : 82) * sScale, 0, 'industrial', { ignoreRoad: true, maxSlope: 9, pad: 2 });
         if(f && i < 3) addSmoke(f.x - 6 * sScale, f.y - 6 * sScale, 58 * sScale);
       });
-      tryPlaceBuilding('td_crane', W * 0.79, H * 0.64, 36 * sScale, 18, 'industrial', { ignoreRoad: true, maxSlope: 9 });
+      tryPlaceBuilding('td_crane', W * 0.79, H * 0.64, 44 * sScale, 18, 'industrial', { ignoreRoad: true, maxSlope: 9 });
       labelsQueue.push([N.dist.factory, W * 0.70, H * 0.87, 11]);
 
       const wTypes = ['td_house_gable','td_house_lshape','td_house_gable'];
       gridRoads.forEach(rd => {
-        placeAlongRoad(rd, -1, wTypes, { tStart:0.12, tEnd:0.86, step:32, setback:13, minSize:28, maxSize:36, prob:0.80, jitterDeg:1 });
-        placeAlongRoad(rd,  1, wTypes, { tStart:0.12, tEnd:0.86, step:34, setback:13, minSize:28, maxSize:36, prob:0.75, jitterDeg:1 });
+        placeAlongRoad(rd, -1, wTypes, { tStart:0.12, tEnd:0.86, step:42, setback:17, minSize:38, maxSize:48, prob:0.80, jitterDeg:1 });
+        placeAlongRoad(rd,  1, wTypes, { tStart:0.12, tEnd:0.86, step:44, setback:17, minSize:38, maxSize:48, prob:0.75, jitterDeg:1 });
       });
 
       const parkP = [[W*0.36,H*0.73],[W*0.44,H*0.73],[W*0.44,H*0.81],[W*0.36,H*0.81]];
@@ -11803,7 +11803,7 @@ function drawStamp(g,id,x,y,size,rot,flip,meta){
         shapes.push({ points:pk, fill:'solid', fillColor:'#5b6e52', fillOp:0.90, stroke:'solid', color:'#333d33', width:1.8 });
       });
       const pk1C = _polyCentroid(park1);
-      tryPlaceBuilding('td_fountain', pk1C[0], pk1C[1] - 10 * sScale, 34 * sScale, 0, 'park', { ignoreRoad: true, maxSlope: 9 });
+      tryPlaceBuilding('td_fountain', pk1C[0], pk1C[1] - 10 * sScale, 22 * sScale, 0, 'park', { ignoreRoad: true, maxSlope: 9 });
       labelsQueue.push([N.dist.park, pk1C[0], pk1C[1] + 28 * sScale, 11]);
 
       // Dark concrete paved CBD block base + towering varied skyscrapers!
@@ -11812,36 +11812,37 @@ function drawStamp(g,id,x,y,size,rot,flip,meta){
         soft: false, color: 'rgba(72,78,88,0.68)', stroke: 'rgba(32,37,46,0.52)', lineWidth: 1.5
       });
       const skySlots = [
-        [-115,-82],[-52,-82],[52,-82],[115,-82],
-        [-115,-24],[-52,-24],[52,-24],[115,-24],
-        [-115, 34],[-52, 34],[52, 34],[115, 34],
-        [-115, 92],[-52, 92],[52, 92],[115, 92]
+        [-126,-92],[-56,-92],[56,-92],[126,-92],
+        [-126,-30],[-56,-30],[56,-30],[126,-30],
+        [-126, 32],[-56, 32],[56, 32],[126, 32],
+        [-126, 94],[-56, 94],[56, 94],[126, 94]
       ];
       const skyCount = densityKey === 'large' ? 16 : (densityKey === 'compact' ? 10 : 14);
       let placedSky = 0;
       for(let i = 0; i < skySlots.length && placedSky < skyCount; i++){
         const [ox, oy] = skySlots[i];
-        const distNorm = Math.hypot(ox, oy) / (155 * sScale);
+        const distNorm = Math.hypot(ox, oy) / (165 * sScale);
         const floors = Math.max(8, Math.round((30 - distNorm * 14) + (rng() - 0.5) * 8));
-        const sz = (50 + (1 - _clamp(distNorm, 0, 1)) * 26 + rng() * 6) * sScale;
-        const ok = tryPlaceBuilding('td_skyscraper', cbdX + ox * sScale, cbdY + oy * sScale, sz, 0, 'cbd', {
+        const sz = (58 + (1 - _clamp(distNorm, 0, 1)) * 22 + rng() * 5) * sScale;
+        const rot90 = Math.floor(rng() * 4) * 90;
+        const ok = tryPlaceBuilding('td_skyscraper', cbdX + ox * sScale, cbdY + oy * sScale, sz, rot90, 'cbd', {
           ignoreRoad: true, maxSlope: 9, pad: 4, floors, height: floors * 3.6, roof: rng() < 0.6 ? 'setback' : 'flat'
         });
         if(ok) placedSky++;
       }
       labelsQueue.push([N.dist.cbd, cbdX, cbdY - 126 * sScale, 11]);
 
-      tryPlaceBuilding('td_station', W*0.40, H*0.51, 56 * sScale, 0, 'transport', { ignoreRoad: true, maxSlope: 9 });
-      tryPlaceBuilding('td_warehouse', W*0.60, H*0.51, 52 * sScale, 0, 'commercial', { ignoreRoad: true, maxSlope: 9 });
+      tryPlaceBuilding('td_station', W*0.60, H*0.515, 114 * sScale, 0, 'transport', { ignoreRoad: true, maxSlope: 9, pad: 0 });
+      tryPlaceBuilding('td_warehouse', W*0.39, H*0.525, 76 * sScale, 0, 'commercial', { ignoreRoad: true, maxSlope: 9, pad: 0 });
 
       // Planned suburbs along outer boulevards
       const subTypes = ['td_suburb_house'];
-      placeAlongRoad(blvdEW, -1, subTypes, { tStart:0.04, tEnd:0.25, step:42, setback:22, minSize:38, maxSize:46, prob:0.90, jitterDeg:0.5 });
-      placeAlongRoad(blvdEW,  1, subTypes, { tStart:0.04, tEnd:0.25, step:42, setback:22, minSize:38, maxSize:46, prob:0.90, jitterDeg:0.5 });
-      placeAlongRoad(blvdEW, -1, subTypes, { tStart:0.75, tEnd:0.96, step:42, setback:22, minSize:38, maxSize:46, prob:0.90, jitterDeg:0.5 });
-      placeAlongRoad(blvdEW,  1, subTypes, { tStart:0.75, tEnd:0.96, step:42, setback:22, minSize:38, maxSize:46, prob:0.90, jitterDeg:0.5 });
-      placeAlongRoad(blvdNS, -1, subTypes, { tStart:0.76, tEnd:0.95, step:44, setback:22, minSize:38, maxSize:46, prob:0.86, jitterDeg:0.5 });
-      placeAlongRoad(blvdNS,  1, subTypes, { tStart:0.76, tEnd:0.95, step:44, setback:22, minSize:38, maxSize:46, prob:0.86, jitterDeg:0.5 });
+      placeAlongRoad(blvdEW, -1, subTypes, { tStart:0.04, tEnd:0.25, step:54, setback:25, minSize:48, maxSize:58, prob:0.90, jitterDeg:0.5 });
+      placeAlongRoad(blvdEW,  1, subTypes, { tStart:0.04, tEnd:0.25, step:54, setback:25, minSize:48, maxSize:58, prob:0.90, jitterDeg:0.5 });
+      placeAlongRoad(blvdEW, -1, subTypes, { tStart:0.75, tEnd:0.96, step:54, setback:25, minSize:48, maxSize:58, prob:0.90, jitterDeg:0.5 });
+      placeAlongRoad(blvdEW,  1, subTypes, { tStart:0.75, tEnd:0.96, step:54, setback:25, minSize:48, maxSize:58, prob:0.90, jitterDeg:0.5 });
+      placeAlongRoad(blvdNS, -1, subTypes, { tStart:0.76, tEnd:0.95, step:56, setback:25, minSize:48, maxSize:58, prob:0.86, jitterDeg:0.5 });
+      placeAlongRoad(blvdNS,  1, subTypes, { tStart:0.76, tEnd:0.95, step:56, setback:25, minSize:48, maxSize:58, prob:0.86, jitterDeg:0.5 });
       labelsQueue.push([N.dist.suburb, W*0.14, cbdY + 58 * sScale, 11]);
 
       placeWatercraftAndPiers(0.28, 0.56, -1, 3, 3, 0, 0);
