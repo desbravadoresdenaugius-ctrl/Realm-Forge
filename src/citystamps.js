@@ -919,7 +919,10 @@
   const CITY_WATERCOLOUR_IDS = new Set([
     'td_house_gable', 'td_house_thatch', 'td_house_lshape',
     'td_sawmill', 'td_warehouse', 'td_barn',
-    'td_watchtower', 'td_villa_atrium', 'td_temple'
+    'td_watchtower', 'td_villa_atrium', 'td_temple',
+    'td_log_pile', 'td_lumber_stack', 'td_bridge_wood',
+    'td_pine_cluster', 'td_orchard', 'td_field_plowed',
+    'td_bridge_steel', 'td_bridge_stone'
   ]);
   const _cityWcImgs = {};
   const _cityWcWanted = {};
