@@ -922,7 +922,11 @@
     'td_watchtower', 'td_villa_atrium', 'td_temple',
     'td_log_pile', 'td_lumber_stack', 'td_bridge_wood',
     'td_pine_cluster', 'td_orchard', 'td_field_plowed',
-    'td_bridge_steel', 'td_bridge_stone'
+    'td_bridge_steel', 'td_bridge_stone',
+    'td_skyscraper', 'td_station', 'td_barge', 'td_boat',
+    'td_cart', 'td_windmill', 'td_suburb_house', 'td_market_stall',
+    'td_tree_cluster', 'td_log_raft', 'td_crane', 'td_pier_dock',
+    'td_smoke_wisp', 'td_fountain', 'td_cliff_outcrop', 'td_boulder'
   ]);
   const _cityWcImgs = {};
   const _cityWcWanted = {};
