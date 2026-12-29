@@ -926,7 +926,8 @@
     'td_skyscraper', 'td_station', 'td_barge', 'td_boat',
     'td_cart', 'td_windmill', 'td_suburb_house', 'td_market_stall',
     'td_tree_cluster', 'td_log_raft', 'td_crane', 'td_pier_dock',
-    'td_smoke_wisp', 'td_fountain', 'td_cliff_outcrop', 'td_boulder'
+    'td_smoke_wisp', 'td_fountain', 'td_cliff_outcrop', 'td_boulder',
+    'td_fort_bastion', 'td_factory', 'td_well'
   ]);
   const _cityWcImgs = {};
   const _cityWcWanted = {};
