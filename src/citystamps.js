@@ -916,7 +916,73 @@
      36 TOP-DOWN PROCEDURAL VECTOR STAMPS (`td_*`)
      ============================================================ */
 
+  const CITY_WATERCOLOUR_IDS = new Set([
+    'td_house_gable', 'td_house_thatch', 'td_house_lshape',
+    'td_sawmill', 'td_warehouse', 'td_barn',
+    'td_watchtower', 'td_villa_atrium', 'td_temple'
+  ]);
+  const _cityWcImgs = {};
+  const _cityWcWanted = {};
+  const _cityWcPromises = {};
+  let _cityWcRenderQueued = false;
+
+  function _scheduleCityWcRepaint(){
+    if(_cityWcRenderQueued) return;
+    if(typeof requestAnimationFrame !== 'function' || typeof render !== 'function') return;
+    _cityWcRenderQueued = true;
+    requestAnimationFrame(() => {
+      _cityWcRenderQueued = false;
+      try { render(); } catch(e){}
+    });
+  }
+
+  function _requestCityWcImg(key){
+    if(_cityWcImgs[key]) return _cityWcPromises[key] || Promise.resolve(_cityWcImgs[key]);
+    if(typeof Image === 'undefined') return Promise.resolve(null);
+    if(_cityWcWanted[key]) return _cityWcPromises[key] || Promise.resolve(null);
+    _cityWcWanted[key] = true;
+    const p = new Promise(resolve => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        _cityWcImgs[key] = img;
+        _scheduleCityWcRepaint();
+        resolve(img);
+      };
+      img.onerror = () => {
+        _cityWcImgs[key] = null;
+        resolve(null);
+      };
+      img.src = `sprites/ai/${key}.png`;
+    });
+    _cityWcPromises[key] = p;
+    return p;
+  }
+
+  function ensureCityWatercolourStamps(){
+    if(typeof Image === 'undefined') return Promise.resolve([]);
+    return Promise.all([...CITY_WATERCOLOUR_IDS].map(id => _requestCityWcImg(id)));
+  }
+
   function drawCityStamp(g, key, size, meta){
+    if(CITY_WATERCOLOUR_IDS.has(key) && !(meta && (meta.vectorFallback === true || meta.forcePixel === true))){
+      const img = _cityWcImgs[key];
+      if(img){
+        const sz = size || 64;
+        const prevSmooth = g.imageSmoothingEnabled;
+        const prevQuality = ('imageSmoothingQuality' in g) ? g.imageSmoothingQuality : undefined;
+        try {
+          g.imageSmoothingEnabled = true;
+          if('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'high';
+          g.drawImage(img, -sz * 0.5, -sz * 0.5, sz, sz);
+        } finally {
+          g.imageSmoothingEnabled = prevSmooth;
+          if(prevQuality !== undefined) g.imageSmoothingQuality = prevQuality;
+        }
+        return;
+      }
+      _requestCityWcImg(key);
+    }
     if(typeof drawCityPixelStamp === 'function' && !(meta && meta.vectorFallback === true)){
       drawCityPixelStamp(g, key, size, meta);
       return;
@@ -1722,4 +1788,6 @@
   _G.drawCityOrchard = drawCityOrchard;
   _G.drawCityAtmosphere = drawCityAtmosphere;
   _G.citySubthemeStyle = citySubthemeStyle;
+  _G.CITY_WATERCOLOUR_IDS = CITY_WATERCOLOUR_IDS;
+  _G.ensureCityWatercolourStamps = ensureCityWatercolourStamps;
 })();

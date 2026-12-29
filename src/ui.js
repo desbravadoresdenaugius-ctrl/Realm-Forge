@@ -2066,10 +2066,11 @@ function buildSpriteGrid(){
     shown++;
     const d=document.createElement('div');
     const isCityPx = typeof id === 'string' && id.startsWith('td_');
+    const isCityWc = isCityPx && (typeof CITY_WATERCOLOUR_IDS !== 'undefined' && CITY_WATERCOLOUR_IDS.has(id));
     const isRelief = typeof id === 'string' && id.startsWith('rl_');
     const isReg = typeof id === 'string' && id.startsWith('regional_');
-    const isWatercolourExtra = isRelief || isReg;
-    d.className='stamp-item'+(isCityPx?' is-pixel':'')+(isRelief?' is-relief':'')+(('png:'+id)===S.stamp?' active':'');
+    const isWatercolourExtra = isRelief || isReg || isCityWc;
+    d.className='stamp-item'+((isCityPx && !isCityWc)?' is-pixel':'')+(isRelief?' is-relief':'')+(('png:'+id)===S.stamp?' active':'');
     d.dataset.stampId='png:'+id;
     d.setAttribute('role','option');
     d.tabIndex=-1;

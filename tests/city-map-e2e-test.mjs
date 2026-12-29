@@ -100,7 +100,7 @@ const catalogInfo = await page.evaluate(() => {
   const tdVecSources = tdIds.filter(id => spriteSource[id] === 'vector').length;
   const regVecSources = regIds.filter(id => spriteSource[id] === 'vector').length;
   const rlVecSources = rlIds.filter(id => spriteSource[id] === 'vector').length;
-  const thumbImgs = [...document.querySelectorAll('#spriteGrid img')].filter(im => im.src && (im.src.startsWith('data:image/') || /sprites\/ai\/(rl_|regional_)/.test(im.src))).length;
+  const thumbImgs = [...document.querySelectorAll('#spriteGrid img')].filter(im => im.src && (im.src.startsWith('data:image/') || /sprites\/ai\/(rl_|regional_|td_)/.test(im.src))).length;
   S.subtheme = prevSub;
   if (subSel) subSel.value = prevSub || '';
   if (typeof setStampScope === 'function') setStampScope(prevScope);
