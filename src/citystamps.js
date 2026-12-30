@@ -944,39 +944,42 @@
     });
   }
 
-  function _requestCityWcImg(key){
-    if(_cityWcImgs[key]) return _cityWcPromises[key] || Promise.resolve(_cityWcImgs[key]);
+  function _requestCityWcImg(key, useSmall){
+    const cacheKey = useSmall ? `${key}-128` : key;
+    if(_cityWcImgs[cacheKey]) return _cityWcPromises[cacheKey] || Promise.resolve(_cityWcImgs[cacheKey]);
     if(typeof Image === 'undefined') return Promise.resolve(null);
-    if(_cityWcWanted[key]) return _cityWcPromises[key] || Promise.resolve(null);
-    _cityWcWanted[key] = true;
+    if(_cityWcWanted[cacheKey]) return _cityWcPromises[cacheKey] || Promise.resolve(null);
+    _cityWcWanted[cacheKey] = true;
     const p = new Promise(resolve => {
       const img = new Image();
       img.decoding = 'async';
       img.onload = () => {
-        _cityWcImgs[key] = img;
+        _cityWcImgs[cacheKey] = img;
         _scheduleCityWcRepaint();
         resolve(img);
       };
       img.onerror = () => {
-        _cityWcImgs[key] = null;
+        _cityWcImgs[cacheKey] = null;
         resolve(null);
       };
-      img.src = `sprites/ai/${key}.png`;
+      img.src = `sprites/ai/${cacheKey}.png`;
     });
-    _cityWcPromises[key] = p;
+    _cityWcPromises[cacheKey] = p;
     return p;
   }
 
-  function ensureCityWatercolourStamps(){
+  function ensureCityWatercolourStamps(useSmall){
     if(typeof Image === 'undefined') return Promise.resolve([]);
-    return Promise.all([...CITY_WATERCOLOUR_IDS].map(id => _requestCityWcImg(id)));
+    return Promise.all([...CITY_WATERCOLOUR_IDS].map(id => _requestCityWcImg(id, !!useSmall)));
   }
 
   function drawCityStamp(g, key, size, meta){
     if(CITY_WATERCOLOUR_IDS.has(key) && !(meta && (meta.vectorFallback === true || meta.forcePixel === true))){
-      const img = _cityWcImgs[key];
+      const sz = size || 64;
+      const useSmall = sz <= 96;
+      const cacheKey = useSmall ? `${key}-128` : key;
+      const img = _cityWcImgs[cacheKey] || _cityWcImgs[key];
       if(img){
-        const sz = size || 64;
         const prevSmooth = g.imageSmoothingEnabled;
         const prevQuality = ('imageSmoothingQuality' in g) ? g.imageSmoothingQuality : undefined;
         try {
@@ -989,7 +992,7 @@
         }
         return;
       }
-      _requestCityWcImg(key);
+      _requestCityWcImg(key, useSmall);
     }
     if(typeof drawCityPixelStamp === 'function' && !(meta && meta.vectorFallback === true)){
       drawCityPixelStamp(g, key, size, meta);

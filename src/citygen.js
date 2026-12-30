@@ -1882,7 +1882,7 @@
       scatterForests(dens.treeScale * 0.85, (x, y) => x > W * 0.17 && x < W * 0.83 && y > H * 0.34 && y < H * 0.88 && !inAnyPark(x, y));
 
     } else {
-      // === CONTEMPORARY METROPOLIS (Bold CBD Skyscrapers + Boulevards + Greenbelt + Suburbs) ===
+      // === CONTEMPORARY METROPOLIS (Block-Aligned CBD + Skyline Step-Down + Rail Spur + Suburban Collectors) ===
       const cbdX = W * 0.50, cbdY = archetype === 'flat_plain' ? H * 0.38 : H * 0.40;
       const blvdNS = addRoad(trimRoadToLand(_samplePolyline([[cbdX, H*0.02], [cbdX, cbdY], [cbdX, H*0.98]], 48)), 18, 'asphalt', 'primary');
       const blvdEW = addRoad([[W*0.02, cbdY], [W*0.98, cbdY]], 18, 'asphalt', 'primary');
@@ -1896,6 +1896,18 @@
       // Horizontal collector roads strictly north of the river channel (zero submerged asphalt!)
       [0.24, 0.32, 0.48, 0.54].forEach(yf => addRoad([[W*0.26, H*yf], [W*0.74, H*yf]], 10, 'asphalt', 'local'));
 
+      // Suburban collector streets branching into NW, NE, SW, SE quadrants
+      const subColNW = addRoad(trimRoadToLand(_samplePolyline([[W*0.16, H*0.16], [W*0.16, cbdY]], 16)), 9, 'asphalt', 'local');
+      const subColNE = addRoad(trimRoadToLand(_samplePolyline([[W*0.84, H*0.16], [W*0.84, cbdY]], 16)), 9, 'asphalt', 'local');
+      const subColSW = addRoad(trimRoadToLand(_samplePolyline([[W*0.16, cbdY], [W*0.16, H*0.56]], 16)), 9, 'asphalt', 'local');
+      const subColSE = addRoad(trimRoadToLand(_samplePolyline([[W*0.84, cbdY], [W*0.84, H*0.56]], 16)), 9, 'asphalt', 'local');
+
+      // Surface commuter rail spur feeding the south-CBD transit station
+      const railW = 10 * sScale;
+      const railPts = _samplePolyline([[W*0.605, H*0.575], [W*0.82, H*0.59], [W*1.04, H*0.62]], 36);
+      paths.push({ kind: 'rail', points: railPts, width: railW, seed: useSeed + 109 });
+      railCorridors.push({ points: railPts, width: railW });
+
       placeBridgesForRoads(bridgeRoads, 'td_bridge_steel');
 
       // Lush greenbelt public parks flanking CBD
@@ -1906,46 +1918,78 @@
         shapes.push({ points:pk, fill:'solid', fillColor:'#5b6e52', fillOp:0.90, stroke:'solid', color:'#333d33', width:1.8 });
       });
       const pk1C = _polyCentroid(park1);
+      const pk2C = _polyCentroid(park2);
       tryPlaceBuilding('td_fountain', pk1C[0], pk1C[1] - 10 * sScale, 22 * sScale, 0, 'park', { ignoreRoad: true, maxSlope: 9 });
+      tryPlaceBuilding('td_fountain', pk2C[0], pk2C[1], 20 * sScale, 0, 'park', { ignoreRoad: true, maxSlope: 9 });
       labelsQueue.push([N.dist.park, pk1C[0], pk1C[1] + 28 * sScale, 11]);
 
-      // Dark concrete paved CBD block base + towering varied skyscrapers!
+      // Dark concrete paved CBD block base + block-centered skyline with natural step-down
       yardPads.push({
         x: cbdX, y: cbdY, pts: [[W*0.36,H*0.24],[W*0.64,H*0.24],[W*0.64,H*0.54],[W*0.36,H*0.54]],
         soft: false, color: 'rgba(72,78,88,0.68)', stroke: 'rgba(32,37,46,0.52)', lineWidth: 1.5
       });
-      const skySlots = [
-        [-126,-92],[-56,-92],[56,-92],[126,-92],
-        [-126,-30],[-56,-30],[56,-30],[126,-30],
-        [-126, 32],[-56, 32],[56, 32],[126, 32],
-        [-126, 94],[-56, 94],[56, 94],[126, 94]
-      ];
-      const skyCount = densityKey === 'large' ? 16 : (densityKey === 'compact' ? 10 : 14);
+      const blockXs = [0.395, 0.465, 0.535, 0.605];
+      const blockYs = [0.28, 0.35, 0.43, 0.51];
+      const cbdBlocks = [];
+      for(let yi = 0; yi < blockYs.length; yi++){
+        for(let xi = 0; xi < blockXs.length; xi++){
+          const isInnerX = (xi === 1 || xi === 2);
+          const isInnerY = (yi === 1 || yi === 2);
+          const tier = (isInnerX && isInnerY) ? 0 : ((isInnerX || isInnerY) ? 1 : 2);
+          cbdBlocks.push({ bx: W * blockXs[xi], by: H * blockYs[yi], tier });
+        }
+      }
+      // Place inner core first so tallest towers always claim prime blocks
+      cbdBlocks.sort((a, b) => a.tier - b.tier);
+      const skyCount = densityKey === 'large' ? 16 : (densityKey === 'compact' ? 12 : 16);
       let placedSky = 0;
-      for(let i = 0; i < skySlots.length && placedSky < skyCount; i++){
-        const [ox, oy] = skySlots[i];
-        const distNorm = Math.hypot(ox, oy) / (165 * sScale);
-        const floors = Math.max(8, Math.round((30 - distNorm * 14) + (rng() - 0.5) * 8));
-        const sz = (58 + (1 - _clamp(distNorm, 0, 1)) * 22 + rng() * 5) * sScale;
+      for(let i = 0; i < cbdBlocks.length && placedSky < skyCount; i++){
+        const { bx, by, tier } = cbdBlocks[i];
         const rot90 = Math.floor(rng() * 4) * 90;
-        const ok = tryPlaceBuilding('td_skyscraper', cbdX + ox * sScale, cbdY + oy * sScale, sz, rot90, 'cbd', {
-          ignoreRoad: true, maxSlope: 9, pad: 4, floors, height: floors * 3.6, roof: rng() < 0.6 ? 'setback' : 'flat'
+        let bType = 'td_skyscraper';
+        let sz, floors, roof;
+        if(tier === 0){
+          // Inner CBD core: tallest landmark skyscrapers
+          sz = (72 + rng() * 16) * sScale;
+          floors = Math.round(22 + rng() * 10);
+          roof = rng() < 0.65 ? 'setback' : 'flat';
+        } else if(tier === 1){
+          // Mid-ring CBD: medium skyscrapers stepping down
+          sz = (54 + rng() * 12) * sScale;
+          floors = Math.round(12 + rng() * 8);
+          roof = rng() < 0.5 ? 'setback' : 'flat';
+        } else {
+          // Outer CBD corners: mid-rise commercial/mixed-use step-down
+          bType = rng() < 0.55 ? 'td_house_lshape' : 'td_warehouse';
+          sz = (46 + rng() * 12) * sScale;
+          floors = Math.round(4 + rng() * 3);
+          roof = 'flat';
+        }
+        const ok = tryPlaceBuilding(bType, bx, by, sz, rot90, 'cbd', {
+          ignoreRoad: true, maxSlope: 9, pad: 3.5 * sScale, floors, height: floors * 3.6, roof
         });
         if(ok) placedSky++;
       }
       labelsQueue.push([N.dist.cbd, cbdX, cbdY - 126 * sScale, 11]);
 
-      tryPlaceBuilding('td_station', W*0.60, H*0.515, 114 * sScale, 0, 'transport', { ignoreRoad: true, maxSlope: 9, pad: 0 });
-      tryPlaceBuilding('td_warehouse', W*0.39, H*0.525, 76 * sScale, 0, 'commercial', { ignoreRoad: true, maxSlope: 9, pad: 0 });
+      // Transit hub aligned with commuter rail spur + commercial warehouse
+      tryPlaceBuilding('td_station', W*0.605, H*0.575, 92 * sScale, 0, 'transport', { ignoreRoad: true, maxSlope: 9, pad: 3.5 * sScale });
+      tryPlaceBuilding('td_warehouse', W*0.395, H*0.575, 62 * sScale, 0, 'commercial', { ignoreRoad: true, maxSlope: 9, pad: 3.5 * sScale });
 
-      // Planned suburbs along outer boulevards
-      const subTypes = ['td_suburb_house'];
-      placeAlongRoad(blvdEW, -1, subTypes, { tStart:0.04, tEnd:0.25, step:54, setback:25, minSize:48, maxSize:58, prob:0.90, jitterDeg:0.5 });
-      placeAlongRoad(blvdEW,  1, subTypes, { tStart:0.04, tEnd:0.25, step:54, setback:25, minSize:48, maxSize:58, prob:0.90, jitterDeg:0.5 });
-      placeAlongRoad(blvdEW, -1, subTypes, { tStart:0.75, tEnd:0.96, step:54, setback:25, minSize:48, maxSize:58, prob:0.90, jitterDeg:0.5 });
-      placeAlongRoad(blvdEW,  1, subTypes, { tStart:0.75, tEnd:0.96, step:54, setback:25, minSize:48, maxSize:58, prob:0.90, jitterDeg:0.5 });
-      placeAlongRoad(blvdNS, -1, subTypes, { tStart:0.76, tEnd:0.95, step:56, setback:25, minSize:48, maxSize:58, prob:0.86, jitterDeg:0.5 });
-      placeAlongRoad(blvdNS,  1, subTypes, { tStart:0.76, tEnd:0.95, step:56, setback:25, minSize:48, maxSize:58, prob:0.86, jitterDeg:0.5 });
+      // Planned suburbs along outer boulevards & suburban collector streets
+      const subTypes = ['td_suburb_house', 'td_suburb_house', 'td_suburb_house', 'td_house_lshape'];
+      const subOpts = { step: 42, setback: 18, minSize: 34, maxSize: 44, prob: 0.88, jitterDeg: 0.8 };
+      placeAlongRoad(blvdEW, -1, subTypes, { ...subOpts, tStart:0.04, tEnd:0.25 });
+      placeAlongRoad(blvdEW,  1, subTypes, { ...subOpts, tStart:0.04, tEnd:0.25 });
+      placeAlongRoad(blvdEW, -1, subTypes, { ...subOpts, tStart:0.75, tEnd:0.96 });
+      placeAlongRoad(blvdEW,  1, subTypes, { ...subOpts, tStart:0.75, tEnd:0.96 });
+      placeAlongRoad(blvdNS, -1, subTypes, { ...subOpts, tStart:0.74, tEnd:0.95, prob:0.84 });
+      placeAlongRoad(blvdNS,  1, subTypes, { ...subOpts, tStart:0.74, tEnd:0.95, prob:0.84 });
+      [subColNW, subColNE, subColSW, subColSE].forEach(col => {
+        if(!col || col.length < 2) return;
+        placeAlongRoad(col, -1, ['td_suburb_house', 'td_suburb_house', 'td_tree_cluster'], { ...subOpts, tStart:0.10, tEnd:0.88, prob:0.82 });
+        placeAlongRoad(col,  1, ['td_suburb_house', 'td_suburb_house', 'td_tree_cluster'], { ...subOpts, tStart:0.10, tEnd:0.88, prob:0.82 });
+      });
       labelsQueue.push([N.dist.suburb, W*0.14, cbdY + 58 * sScale, 11]);
 
       placeWatercraftAndPiers(0.28, 0.56, -1, 3, 3, 0, 0);

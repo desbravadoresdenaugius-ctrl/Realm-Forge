@@ -106,6 +106,24 @@ Autoteste embutido, sem servidor: Dashboard → **Run Self-Test** (11 verificaç
 > Uma falha aqui merece uma investigação, não um segundo `run`. Em 2026-11-23 a falha intermitente de `panel` (1 em 10) tinha causa real: o clique e o menu de contexto tinham duas regras diferentes para a caixa de um rótulo. `plates` e `doors` continuam sensíveis a carga, mas "rode de novo até passar" é como um bug fica enterrado.
 <!-- END GENERATED -->
 
+### Suítes recentes (Fase 1–3, Cidades & World Upgrade)
+
+Além das 44 suítes medidas acima por `tools/test_table.py`, o diretório `tests/` conta com **9 suítes adicionais** (total de 53 arquivos `*-test.mjs`):
+
+| Suíte | Cobre |
+|---|---|
+| `atlas-lore-test.mjs` | Aba `Lore` / Atlas Vivo, segredos do Mestre, links `@Nome` e exportação Gazetteer |
+| `cartographer-user-test.mjs` | Fluxo ponta a ponta de cartografia do usuário (desenho, rótulos, exportação) |
+| `city-map-e2e-test.mjs` | Gerador de Cidades Multi-Era (6 eras, 36 estampas `td_*`, SAT-OBB 0-overlap, Undo/Redo) |
+| `feedback-cheap-test.mjs` | Regressões de feedback (rosa dos ventos, continentes exatos, rios orgânicos, nomes PT-BR) |
+| `no-english-pt-test.mjs` | Varredura de ausência de texto em inglês na interface PT-BR (Home, Ajuda, Editor, Living World) |
+| `onda3-packs-labels-test.mjs` | Pacotes de estampas customizadas, presets de estilo e rótulos sem sobreposição |
+| `phase2-studio-test.mjs` | Rios que seguem o relevo (`#riverAutoFlow`) e Estúdio de Impressão 300 DPI |
+| `phase3-e2e-test.mjs` | Explorador 3D WebGL, Sub-mapa Regional, lock-in/lock-out e remoção da Névoa de Guerra |
+| `world-upgrade-e2e-test.mjs` | Estampas de relevo `rl_*` e upgrade do mapa mundi |
+
+*(Para incorporar as contagens medidas destas suítes na tabela gerada acima, rode `python3 tools/test_table.py` com o servidor local ativo.)*
+
 ### A suíte de estampas pequenas
 
 Mede o que a estampa pequena tem de pior: a **borda semitransparente**. Reduzir
@@ -167,11 +185,11 @@ então continua valendo depois de qualquer refatoração:
 
 ### Como medir antes de corrigir
 
-`tests/probe.mjs` não é uma suíte: é o instrumento. Ele mede cada suspeita e
-imprime os números crus, sem passar nem falhar. Serve para descobrir **quais**
-das contradições são reais antes de gastar tempo escrevendo checks — de oito
-suspeitas iniciais, três eram falsas e uma escondia um defeito maior do que o
-suspeitado.
+Antes de escrever checks definitivos, scripts de diagnóstico temporários medem
+cada suspeita e imprimem os números crus, sem passar nem falhar. Isso permite
+descobrir **quais** contradições são reais antes de gastar tempo escrevendo
+verificações — de oito suspeitas iniciais, três eram falsas e uma escondia um
+defeito maior do que o suspeitado.
 
 Quando um check falha aqui, não é sinal de que uma função nova quebrou: é sinal
 de que duas partes do app discordam sobre quem manda.

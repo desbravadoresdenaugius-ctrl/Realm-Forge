@@ -10,11 +10,11 @@ lugar nenhum. Um mundo inteiro sai de uma semente.
 
 ```bash
 python3 -m http.server 8001 --bind 0.0.0.0
-# abra http://localhost:8000
+# abra http://localhost:8001 (worktree phase3 usa porta 8002)
 ```
 
 Não há build para usar o app, não há dependências de runtime, não há servidor de
-aplicação. `index.html` é o produto inteiro.
+aplicação. `index.html` (~1,67 MB) é o produto inteiro.
 
 ---
 
@@ -31,7 +31,7 @@ Não há arquivos auxiliares obrigatórios em runtime — basta abrir `index.htm
 |---|---|
 | **Land + / Land −** | Esculpe a costa. Modo *Edge* produz borda angulosa de largura variável; *Island* derruba uma ilha inteira num clique |
 | **Brush / Erase** | Pinta terreno (grama, areia, rocha, neve…) só sobre a terra |
-| **Stamp** | 52 estampas em aguada, com busca e 8 categorias |
+| **Stamp** | 116 estampas em aguada (80 mundo/regional/relevo + 36 cidade `td_*`), com busca e categorias |
 | **Text** | Rótulos em 6 fontes, com contorno para não sumirem no fundo |
 | **River / Road / Line** | Rios, e estradas em **três classes** (trilha de carroça, estrada, rodovia), cada uma com largura, cor e traço próprios |
 | **Shape** | Regiões com preenchimento em textura de terreno |
@@ -75,10 +75,36 @@ janela interna e as regras e o ornamento ficam **por cima da borda do recorte** 
 - **Rótulos** reescrevíveis: clique num texto e o painel traz o conteúdo, o
   tamanho e a cor; duplo-clique no mapa abre o mesmo editor
 
-### Exportar
+### Exportar & Estúdio de Impressão (300 DPI)
 
 PNG ou JPG até 8000 px, seis proporções de mapa (paisagem, panorama, retrato,
-quadrado), e JSON do projeto. Salva no navegador automaticamente.
+quadrado), presets de livro em 300 DPI (*6×9" Página dupla/simples*, *A4*, *A5*
+com guia de dobra da lombada e modo *Miolo P&B de alto contraste*) e JSON do
+projeto. Salva no navegador automaticamente.
+
+### Gerador de Cidades Multi-Era (`src/citygen.js`)
+
+Gera mapas urbanos top-down editáveis com verificação geométrica SAT-OBB (0
+sobreposições) em **6 eras** (*Medieval*, *Clássica*, *Renascença*, *Fronteira /
+Industrial*, *Moderna* e *Contemporânea*) e **6 arquétipos de terreno** (curva
+de rio, desfiladeiro, baía costeira, vale/colina, planície e rios gêmeos),
+usando a biblioteca de **36 estampas `td_*`** em aquarela cartográfica com
+sombras escuras `-80%`.
+
+### Explorador 3D WebGL (`src/explorer3d.js` + `src/explorer3d-meshes.js`)
+
+Cena 3D orbitável em WebGL1 que funciona em qualquer mapa (com fallback
+automático de relevo), extrudando **malhas 3D procedurais reais em batch** para
+35 estampas `td_*` (mais `td_field_plowed` assado plano no terreno), 24 relevos
+`rl_*` e estampas de mundo, com assentamento sensível à inclinação (slope-aware
+grounding), elevação padrão `1.0x` e rótulos flutuantes `S.texts`.
+
+### Sub-mapa Regional, Atlas / Lore & Modos de Renderização
+
+- **Sub-mapa Regional (`src/regional.js`):** recorta qualquer região do mapa mundi em um novo mapa de detalhe editável.
+- **Aba Lore / Atlas Vivo (`src/lore.js`):** fichas com *Lore pública*, *Segredos do Mestre*, links `@Nome` clicáveis e exportação **Gazetteer (`.md`)**.
+- **5 Modos de Renderização não-destrutivos:** *Colorido*, *Tinta (Livro P&B)*, *Gravura*, *Pergaminho* e *Atlas Político*.
+- **Carregamento Preguiçoso em 3 Camadas:** World (`spritesDeferred`), Relief (`ensureReliefStamps`) e City (`_requestCityWcImg` com seleção `128 px` / `256 px`), garantindo 0 downloads de sprites na tela inicial.
 
 ---
 
@@ -122,26 +148,40 @@ antigos continuam funcionando.
 ## Estrutura do projeto
 
 ```
-index.html            o produto: gerado, não editado
-src/                  a fonte
-  00-core.js          estado compartilhado e constantes
-  fonts.js            @font-face
-  stamps.js           o kit procedural (fallback)
-  sprites.js          catálogo e carregamento das 52 estampas
-  terrain.js          água e sombreado costeiro
-  land.js             máscaras de terra, dab de borda, pincel de costa
-  render.js           composição das camadas
-  light.js            dois buffers de luz (screen e multiply)
-  grid.js             grades e moldura
-  generator.js        o botão Randomize
-  interaction.js      pan, zoom, todo o ponteiro
-  history.js          desfazer e refazer
-  ui.js               abas, seções por ferramenta, editor de pixel
-  world.js            miniaturas da home e autoteste
-  livingworld.js      gerador completo: 10 estágios, estradas, história
-  style.css           estilos
-  template.html       o esqueleto do arquivo final
-tools/build.py        monta index.html a partir de src/
+index.html                  o produto (~1,67 MB): gerado, não editado
+src/                        a fonte (29 módulos JS em src/build-order.json)
+  lang.js                   dicionário EN / PT-BR e i18n
+  00-core.js                estado compartilhado S, estilos e constantes
+  fonts.js                  @font-face
+  sprites.js                catálogo e carregamento das 116 estampas
+  relief-stamps.js          24 estampas de relevo/bioma rl_* em aquarela
+  citystamps-pixel.js       fallback procedural top-down para td_*
+  citystamps.js             36 estampas de cidade td_* (CITY_WATERCOLOUR_IDS)
+  citygen.js                gerador de cidades multi-era (6 eras × 6 arquétipos)
+  terrain.js                água e sombreado costeiro
+  land.js                   máscaras de terra, dab de borda, pincel de costa
+  render.js                 composição das camadas e modos de renderização
+  relief.js                 relevo sombreado (hillshade) com cache
+  compass.js                rosa dos ventos interativa
+  frames.js                 molduras cartográficas
+  ornament.js               cantoneiras, ornamentos e envelhecimento
+  light.js                  dois buffers de luz (screen e multiply)
+  grid.js                   grades quadrada e hexagonal
+  generator.js              o botão Randomize
+  interaction.js            pan, zoom, ferramentas, lock-in/lock-out e menu
+  history.js                desfazer e refazer incremental
+  ui.js                     abas, seções por ferramenta, exportação
+  lore.js                   Atlas Vivo / Lore e exportação Gazetteer
+  phase2.js                 rios por relevo e Estúdio de Impressão 300 DPI
+  world.js                  miniaturas da home e autoteste
+  livingworld.js            gerador completo: 10 estágios, estradas, história
+  responsive.js             layout desktop-first e gavetas retráteis
+  explorer3d-meshes.js      malhas 3D procedurais em batch WebGL1
+  explorer3d.js             explorador 3D WebGL1 híbrido
+  regional.js               recorte de Sub-mapa Regional
+  style.css                 estilos
+  template.html             o esqueleto do arquivo final
+tools/build.py              monta index.html a partir de src/
 ```
 
 **Editar `index.html` não adianta**: ele é sobrescrito. A regra é editar `src/` e
@@ -153,7 +193,7 @@ python3 tools/build.py --check   # falha se index.html estiver desatualizado
 ```
 
 O motivo de existir assim: o app precisa ser um arquivo que abre com duplo clique
-e funciona de um pendrive. Isso tornou o código um monólito de 240 KB — bom para
+e funciona de um pendrive. Isso tornou o código um monólito de ~1,67 MB — bom para
 entregar, ruim para navegar. Os módulos são scripts simples que dividem um escopo,
 não um sistema de módulos; o build é uma concatenação com manifesto.
 
@@ -165,7 +205,7 @@ não um sistema de módulos; o build é uma concatenação com manifesto.
 node tests/browser-test.mjs        # e cada uma das outras, arquivo por arquivo
 ```
 
-Precisa de um servidor rodando na porta 8001. Cada suíte abre um Chromium real e
+Precisa de um servidor rodando na porta 8001 (`main`) ou 8002 (`phase3`). Cada suíte abre um Chromium real e
 verifica comportamento, não implementação.
 
 Não há tabela de contagens aqui de propósito, e também não há um total escrito à
@@ -188,18 +228,21 @@ registra os padrões de interação que guiam a próxima fila de trabalho.
 
 ## Arte
 
-As 52 estampas são pintadas em aguada, geradas para este projeto, em
-`sprites/ai/` (256 px e 128 px). O kit vetorial original em `sprites/` continua
-no disco como fallback automático: se um arquivo faltar, a estampa degrada para
-o desenho procedural em vez de virar um buraco no mapa.
+As **116 estampas** (80 de mundo/regional/relevo + 36 de cidade `td_*` com
+sombras escuras `-80%`) são pintadas em aguada cartográfica em `sprites/ai/` em
+**três resoluções** (`256 px`, `128 px` e `64 px` — **348 PNGs** ao todo). O kit
+original em `sprites/` e o fallback procedural em `src/citystamps-pixel.js`
+continuam disponíveis: se um arquivo faltar, a estampa degrada suavemente em vez
+de virar um buraco no mapa.
 
 `ART-STYLE.md` é a bíblia de estilo — linguagem de forma, paleta de 12 cores com
 regra de rampa, três níveis de valor, luz no canto superior esquerdo, orçamento
-de 12 marcas de detalhe.
+de 12 marcas de detalhe e (§11) o pipeline de aquarela IA e sombras `-80%` para
+cidades top-down.
 
 O pipeline de produção fica em `tools/`: os prompts em `tools/PROMPTS.md`, o recorte em
-`process_batch.py`, e o portão de aceitação em `qa_stamps.py`, que rejeita
-estampa que não lê a 32 px.
+`tools/cutout_ai.py` e `tools/process_batch.py`, os mips em `tools/make_small_sprites.py`,
+e o portão de aceitação em `tools/qa_stamps.py`, que rejeita estampa que não lê a 32 px.
 
 ---
 

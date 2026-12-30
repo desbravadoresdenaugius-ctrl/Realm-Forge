@@ -584,11 +584,22 @@
       const baseY = isFloating ? Math.max(groundY, seaRaw) : groundY;
       const xf = makeXform(wx, wz, baseY, o.rot || 0, !!o.flip);
 
+      // Slope-aware 4-corner foundation skirt so downhill corners stay grounded even at uExag = 2.0
+      const du = hw / (halfX * 2);
+      const dv = hd / (halfZ * 2);
+      const h00 = sampleRawY(Math.max(0, u - du), Math.max(0, v - dv));
+      const h10 = sampleRawY(Math.min(1, u + du), Math.max(0, v - dv));
+      const h01 = sampleRawY(Math.max(0, u - du), Math.min(1, v + dv));
+      const h11 = sampleRawY(Math.min(1, u + du), Math.min(1, v + dv));
+      const slopeDrop = Math.max(0, groundY - Math.min(h00, h10, h01, h11));
+      const localSkirt = Math.min(-0.008, -(slopeDrop * 2.0 + 0.006));
+      const skirt = localSkirt;
+
       // ── City / Top-Down Buildings ──
       if(type === 'td_skyscraper'){
-        const tw = Math.max(0.011, hw * 1.05);
-        const td = Math.max(0.011, hd * 1.05);
-        const totH = Math.max(0.048, rawH * 1.25);
+        const tw = Math.max(0.007, hw * 1.05);
+        const td = Math.max(0.007, hd * 1.05);
+        const totH = Math.max(0.032, rawH * 1.25);
         const glassCol = mixCol(wallCol, [0.34, 0.44, 0.54], 0.58);
         const winCol = [0.68, 0.78, 0.88];
         if(roofStyle === 'setback' || rng() < 0.6){
@@ -610,8 +621,8 @@
         }
       }
       else if(type === 'td_house_gable' || type === 'td_suburb_house' || type === 'td_house_thatch'){
-        const wH = Math.max(0.008, rawH * 0.66);
-        const rH = Math.max(0.007, rawH * 0.56);
+        const wH = Math.max(0.005, rawH * 0.66);
+        const rH = Math.max(0.004, rawH * 0.56);
         if(type === 'td_house_thatch'){
           const thatch = parseColor(meta.roofColor, [0.58, 0.49, 0.34]);
           addBox(opaque, xf, -hw, skirt, -hd, hw, wH * 0.88, hd, tint(wallCol, 1.05), null, 1.0, true);

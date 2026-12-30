@@ -5,11 +5,12 @@
 
 ---
 
-## 1. Em aberto — Próximos passos (Roadmap ForgeTales + LegendKeeper)
+## 1. Em aberto — Próximos passos (Próximas Ordens)
 
 | ID | Fase | Item | Resumo | Esforço | Dependências / Pendências |
 |---|---|---|---|---|---|
-| *(nenhuma pendência crítica aberta)* | — | — | Itens da Fase 3 e correções do Living World / Exportação PNG concluídos | — | — |
+| **C1** | Atenção | Refino visual da Era Contemporânea (`contemporary`) | Ponto de atenção pós-rebalanceamento: validar composição visual, densidade de subúrbios e proporção CBD após refino em `src/citygen.js` | P | `node tests/city-map-e2e-test.mjs` |
+| **G1** | Release | Push para o GitHub (`origin/phase3` & `origin/main`) | Repositório preparado (`.gitignore`, `docaudit.py` verde, `HANDOVER.md` atualizado); enviar commits locais quando o plugin/remoto GitHub estiver conectado | P | Conexão GitHub |
 
 ---
 
@@ -25,13 +26,13 @@
 
 - **Fase 2 — Cartografia Inteligente, Névoa de Guerra & Estúdio de Impressão (`src/phase2.js`, `phase2-studio-test.mjs` 10/10):**
   - **F2a — Rios que seguem o relevo:** opção *Seguir relevo automaticamente (clique na nascente)* (`#riverAutoFlow`) na ferramenta `Rio`, traçando rios suaves com afinamento nascente→foz relevo abaixo (`LW_WORLD.height` ou fallback em mapas esculpidos) com `Ctrl+Z`.
-  - **F2b — Névoa de Guerra (Fog of War):** nova camada dedicada (`fogC`) na aba `Mapa` com pincéis *Revelar* / *Cobrir*, *Cobrir tudo* / *Revelar tudo*, *Visão dos jogadores (névoa opaca)* que oculta pinos do Mestre (ideal com Modo Apresentação `F`) e persistência completa em `Undo/Redo` e JSON.
+  - **F2b — Névoa de Guerra (Fog of War):** implementada na Fase 2 e posteriormente **descartada/removida** na Fase 3 (commit `8b1804e`) a pedido do usuário.
   - **F2c — Estúdio de Impressão de Livro (300 DPI):** na aba `Cena`, presets *6×9" Página dupla (3600×2700)*, *6×9" Página simples*, *A4* e *A5*, guia visual *Dobra da lombada* (não exportado) e modo *Miolo P&B de alto contraste* monocromático puro (`maxChroma = 0`).
 - **Fase 1 — Atlas Vivo (ForgeTales + LegendKeeper) + Limpeza de código morto:**
   - Nova 4ª aba **`Lore`** (`src/lore.js`): Índice do Atlas buscável/filtrável, fichas com **Lore pública**, **Segredos do Mestre (privado)**, ligações **`@Nome`** clicáveis, preenchimento automático pelo Living World e exportação **Gazetteer (`.md`)**.
   - **5 Modos de Renderização Não-Destrutivos** (`#renderModeSelect`): *Colorido*, *Tinta (Livro P&B)*, *Gravura*, *Pergaminho* e *Atlas Político*.
   - **Rotas de Viagem Fixadas pela Régua (`M`):** botão *Fixar rota* (`Cavalo`, `A pé`, `Navio`) desenhando jornadas tracejadas exportáveis com cartucho de tempo de viagem.
-  - **Otimização / remoção de código morto:** removidos `src/stamps.js` (vetores legados), `src/plates.js`, `src/worker-order.json`, `realmforge-plates.js` (313 KB), pool morto de Web Worker em `src/world.js` e scripts temporários em `tests/`.
+  - **Otimização / remoção de código morto:** removidos src/stamps.js (vetores legados), src/plates.js, src/worker-order.json, realmforge-plates.js (313 KB), pool morto de Web Worker em `src/world.js` e scripts temporários em `tests/`.
 - **FB3b (Estilo de nomes + trava):** seletor *Estilo de nomes* (`Automático`, `Lusófono/PT`, `Alta Fantasia`, `Nórdico`, `Deserto`, `Arcano`) e botão de trava (`🔒`) no nome do mundo no Living World.
 - **UX1 (Paleta personalizada):** seletores visuais de cor (*Água rasa*, *Água média*, *Mar profundo*, *Moldura*) + *Restaurar paleta* na aba Cena, sincronizados com Presets e `Ctrl+Z`.
 - **R4 (Proxy de IA opcional):** opção *URL de Proxy de IA (sem chave)* no Living World + Cloudflare Worker pronto em [`tools/ai-proxy-worker.js`](tools/ai-proxy-worker.js) e guia em [`tools/AI-PROXY.md`](tools/AI-PROXY.md).

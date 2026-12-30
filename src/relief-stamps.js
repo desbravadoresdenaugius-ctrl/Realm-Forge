@@ -1,10 +1,10 @@
-/* RealmForge — Hand-painted Watercolour Relief Stamps (25 variants)
+/* RealmForge — Hand-painted Watercolour Relief Stamps (24 variants)
    --------------------------------------------------------------------
-   Replaces the legacy vector/pixel-art relief placers with 25 antique
+   Replaces the legacy vector/pixel-art relief placers with 24 antique
    watercolour + dark-brown ink PNG stamps in sprites/ai/rl_*.png, matching
    the original hand-painted RealmForge map pack.
 
-   Categories (25 IDs, 5 per group):
+   Categories (24 IDs):
    - Mountains (5):          rl_mountain_spire, rl_mountain_twin, rl_mountain_ridge, rl_mountain_broad, rl_mountain_crag
    - Snowpeaks (5):          rl_snowpeak_horn, rl_snowpeak_twin, rl_snowpeak_ridge, rl_snowpeak_broad, rl_snowpeak_arrete
    - Hills (5):              rl_hill_dome, rl_hill_twin, rl_hill_ridge, rl_hill_cluster, rl_hill_wooded
@@ -208,9 +208,12 @@
     try {
       g.imageSmoothingEnabled = true;
       if('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'high';
-      g.shadowColor = 'rgba(0,0,0,0.28)';
-      g.shadowBlur = 4;
-      g.shadowOffsetY = 2;
+      const omitShadow = typeof id === 'string' && (id.startsWith('rl_spur_') || id.startsWith('rl_hill_'));
+      if(!omitShadow){
+        g.shadowColor = 'rgba(42,32,20,0.12)';
+        g.shadowBlur = 2;
+        g.shadowOffsetY = 1;
+      }
       g.drawImage(spr, -sz * 0.5, -sz * 0.5, sz, sz);
     } finally {
       g.imageSmoothingEnabled = prevSmooth;

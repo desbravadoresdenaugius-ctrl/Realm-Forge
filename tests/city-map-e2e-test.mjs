@@ -247,6 +247,8 @@ const eraResults = await page.evaluate(() => {
     if (c.era === 'frontier') {
       firstFrontierObjs = JSON.stringify(S.objects);
       firstFrontierMeta = JSON.stringify(S.cityMeta);
+    }
+    if (c.era === 'frontier' || c.era === 'contemporary') {
       for (let i = 0; i < bldgs.length; i++) {
         for (let j = i + 1; j < bldgs.length; j++) {
           if (obbOverlap(bldgs[i], bldgs[j])) overlaps++;
@@ -309,6 +311,9 @@ for (const era of ['frontier', 'medieval', 'classical', 'renaissance', 'modern',
 check('CityGen [frontier]: 0 SAT-OBB overlaps between buildings',
   eraResults.out.frontier.overlaps === 0,
   `overlaps=${eraResults.out.frontier.overlaps} across ${eraResults.out.frontier.buildings} buildings`);
+check('CityGen [contemporary]: 0 SAT-OBB overlaps between buildings',
+  eraResults.out.contemporary.overlaps === 0,
+  `overlaps=${eraResults.out.contemporary.overlaps} across ${eraResults.out.contemporary.buildings} buildings`);
 check('CityGen [medieval]: wall ring closed on SE/NW (12 segments: 10 edges + 2 N/S road gates)',
   eraResults.out.medieval.wallCount === 12,
   `wallCount=${eraResults.out.medieval.wallCount}`);

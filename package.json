@@ -1,13 +1,16 @@
 {
   "name": "fantasy-map-maker",
   "version": "1.0.0",
-  "description": "An **original** educational clone inspired by [Inkarnate](https://www.inkarnate.com)'s workflow. No Inkarnate code, images, fonts, or assets are used — all art is drawn procedurally in code.",
-  "main": "index.js",
+  "description": "RealmForge — single-file offline fantasy world, regional & top-down city map editor with 116 watercolour stamps, 6-era city generator, and WebGL 3D explorer (EN + PT-BR).",
+  "main": "index.html",
   "directories": {
     "test": "tests"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "python3 tools/build.py",
+    "build:check": "python3 tools/build.py --check",
+    "docaudit": "python3 tools/docaudit.py",
+    "test": "node tests/city-map-e2e-test.mjs"
   },
   "keywords": [],
   "author": "",
